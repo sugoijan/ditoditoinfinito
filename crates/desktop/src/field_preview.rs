@@ -476,7 +476,7 @@ impl Field {
             self.hand.release_targets();
             return;
         };
-        let ready = self.ready();
+        let ready = self.skin.drawable() && self.staging.is_none();
         let Some(preview) = &mut self.preview else {
             return;
         };

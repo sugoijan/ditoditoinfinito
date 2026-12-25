@@ -939,7 +939,12 @@ fn shell_call(shared: &Rc<Shared>, call: SelectCall, cx: &mut ddi_ui::Cx) {
                         entry, chart, &settings,
                     )?;
                     crate::songs::note_shown_chart(entry, chart, c.layout.clone());
-                    Some(c)
+                    // In a room, as the stage's own skin.
+                    let stage = shared
+                        .room
+                        .as_ref()
+                        .map(|which| which.room().borrow().stage_may_have_shocks());
+                    Some(c.on_stage(stage))
                 });
                 if let Some(c) = controls {
                     *shared.warm.borrow_mut() = Some(Rc::new(c));

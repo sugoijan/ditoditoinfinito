@@ -5345,6 +5345,13 @@ impl RoomClient {
         }
     }
 
+    /// Whether the stage a song picked now is played as may be given a
+    /// battle's shocks: what its order will say
+    /// ([`StageOrder::may_have_shocks`]), for its skin readied ahead.
+    pub fn stage_may_have_shocks(&self) -> bool {
+        self.attacks_on() || development().mines_at_beat.is_some()
+    }
+
     /// The rules of the stage the running match is on (gathering,
     /// counting down, playing, or next after an intermission), which a
     /// change during the match may have made other than the match's.
@@ -7575,6 +7582,24 @@ mod tests {
         let order = room.take_stage_order().unwrap();
         assert_eq!(order.cpus.len(), 8);
         assert!(order.cpus.iter().all(|c| c.level == 4));
+    }
+
+    /// The skin song select readies ahead is told of the shocks as the
+    /// stage's order then says, with attacks and without.
+    #[test]
+    fn the_stage_picked_now_has_shocks_as_its_order_says() {
+        for attacks in [true, false] {
+            let mut room = RoomClient::new(0, 1);
+            let mut rules = room.rules().clone();
+            rules.set_attacks(attacks);
+            room.save_rules(rules).unwrap();
+            assert_eq!(room.stage_may_have_shocks(), attacks);
+            let s = song("a");
+            room.pick(&s, &s.charts[0]).unwrap();
+            assert_eq!(room.stage_may_have_shocks(), attacks);
+            let order = room.take_stage_order().unwrap();
+            assert_eq!(order.may_have_shocks(), attacks);
+        }
     }
 
     #[test]

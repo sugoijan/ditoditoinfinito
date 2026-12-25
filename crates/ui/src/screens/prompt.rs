@@ -315,18 +315,23 @@ pub struct PromptState {
 }
 
 impl PromptState {
+    /// The chart's controls on `layout` under `settings`, and the room's
+    /// stage it is, if any (`super::prompt_controls::Controls::stage`).
     pub fn set_bindings(
         &mut self,
         layout: Option<&ddi_chart::Layout>,
         settings: &crate::state::settings::Settings,
+        stage: Option<bool>,
     ) {
         if let (Some(layout), Some(old)) = (layout, self.bindings.as_ref())
             && old.layout == *layout
             && old.settings == *settings
+            && old.stage == stage
         {
             return;
         }
-        let fresh = layout.map(|l| Rc::new(super::prompt_controls::Controls::new(l, settings)));
+        let fresh = layout
+            .map(|l| Rc::new(super::prompt_controls::Controls::new(l, settings).on_stage(stage)));
         if self.bindings != fresh {
             self.bindings = fresh;
             self.version += 1;
@@ -3287,7 +3292,9 @@ mod tests {
         let state = SharedPrompt::default();
         let settings = crate::state::settings::Settings::default();
         let layout = ddi_chart::Layout::builtin("danoni-7").unwrap();
-        state.borrow_mut().set_bindings(Some(&layout), &settings);
+        state
+            .borrow_mut()
+            .set_bindings(Some(&layout), &settings, None);
         super::super::prompt_options::PlayOptions::new(
             settings,
             &layout.id,

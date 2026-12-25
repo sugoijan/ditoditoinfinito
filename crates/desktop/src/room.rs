@@ -959,7 +959,8 @@ fn select(
         // Moving no singleplayer place or style.
         SelectCall::Place(p) => {
             ddi_ui::state::place::apply_room(&p, &mut place.borrow_mut());
-            songs.warm_shown(&p, &Settings::cached());
+            let shocks = r.borrow().stage_may_have_shocks();
+            songs.warm_shown(&p, &Settings::cached(), Some(shocks));
         }
         _ => {}
     });

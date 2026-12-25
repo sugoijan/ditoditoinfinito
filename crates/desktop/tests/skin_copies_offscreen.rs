@@ -1,0 +1,200 @@
+//! One copy of a skin's textures where several were made
+//! (`ddi_render::skin_store`), on this machine's GPU: a room's stage's
+//! start prompt's diagram readied as the stage's own skin, so that the
+//! play adopts its copy, drawing the same diagram as before.
+//! Skipped where there is no GPU adapter (CI).
+
+mod common;
+
+use std::rc::Rc;
+
+use ddi_chart::Layout;
+use ddi_desktop::field_preview::Field;
+use ddi_desktop::gpu;
+use ddi_desktop::play::skins::{Prepared, prepare};
+use ddi_noteskin::lua::Env;
+use ddi_render::field_preview::{FieldPreview, ReceptorPreview};
+use ddi_render::{Painter, Renderer, SkinBlending, skin_store};
+use ddi_ui::screens::prompt_controls::{Controls, Picture};
+use ddi_ui::state::settings::Settings;
+
+struct Rig {
+    device: wgpu::Device,
+    queue: wgpu::Queue,
+}
+
+impl Rig {
+    /// A device of its own, so a store of its own.
+    fn new() -> Option<Rig> {
+        common::indexes();
+        let adapter = common::gpu::adapter_or_skip()?;
+        let (device, queue) = gpu::device(&adapter).unwrap();
+        Some(Rig { device, queue })
+    }
+
+    fn stats(&self) -> skin_store::Stats {
+        skin_store::stats(&self.device)
+    }
+
+    fn submit(&self, encoder: wgpu::CommandEncoder) {
+        self.queue.submit(Some(encoder.finish()));
+        let _ = self.device.poll(wgpu::PollType::wait_indefinitely());
+    }
+
+    /// `skin` put on `renderer`, as a play's or a preview's is.
+    fn upload(
+        &self,
+        renderer: &mut Renderer,
+        skin: Prepared,
+    ) -> ddi_render::noteskin::NoteskinPlay {
+        let Prepared { play, images, .. } = skin;
+        renderer
+            .install_noteskin(&self.device, &self.queue, Some(play), |r, p| {
+                ddi_shell::stage::upload_noteskin(
+                    r,
+                    &self.device,
+                    &self.queue,
+                    p,
+                    images.iter().map(Option::as_ref),
+                );
+            })
+            .expect("a skin")
+    }
+
+    /// The diagram of `controls` drawn at rest with the skin `env` readied.
+    fn diagram(&self, controls: &Controls) -> Vec<u8> {
+        let (options, want, layout) = ddi_shell::receptor_skin(controls);
+        let skin = read(&layout, want.env(&layout));
+        let mut preview = FieldPreview::new(
+            &self.device,
+            &self.queue,
+            Some(wgpu::TextureFormat::Rgba16Float),
+            &[ddi_render::HUD_FONT],
+        );
+        preview.set_noteskin(&self.device, &self.queue, Some(skin.play), |r, p| {
+            ddi_shell::stage::upload_noteskin(
+                r,
+                &self.device,
+                &self.queue,
+                p,
+                skin.images.iter().map(Option::as_ref),
+            );
+        });
+        preview.set_options(options);
+        preview.set_receptors(Some(ReceptorPreview {
+            layout: Rc::new(layout),
+            time: 0.0,
+            active: None,
+        }));
+        self.picture(&mut preview, [256, 64])
+    }
+
+    /// `preview`'s next frame, of `size` pixels (rows of a multiple of 64).
+    fn picture(&self, preview: &mut FieldPreview, size: [u32; 2]) -> Vec<u8> {
+        let mut encoder = self.device.create_command_encoder(&Default::default());
+        preview.draw(&self.device, &self.queue, &mut encoder, size, 0.0);
+        self.submit(encoder);
+        gpu::read_rgba(&self.device, &self.queue, preview.texture().expect("drawn"))
+    }
+}
+
+fn read(layout: &Layout, env: Env) -> Prepared {
+    let skins = ddi_desktop::library::noteskins::bundled();
+    prepare(ddi_noteskin::bundled::INFINITO, layout, env, &skins).expect("Infinito reads")
+}
+
+/// A stage's skin for a play that may be given shocks: what the play
+/// readies for itself.
+fn stages_skin(settings: &Settings, layout: &Layout) -> Prepared {
+    let song = ddi_engine::demo::song(&layout.id, 120.0).expect("a demo");
+    let mut wants = ddi_shell::play_skins(settings, &song, &song.charts[0], layout, 0.0);
+    ddi_shell::stage_skin_env(&mut wants.env, true);
+    let (key, env) = ddi_shell::first_there(wants, &[]);
+    assert_eq!(key, ddi_noteskin::bundled::INFINITO);
+    read(layout, env)
+}
+
+/// The prompt's diagram of a stage that may be given shocks, warmed by
+/// song select, is drawn from the copy its play then draws from.
+#[test]
+fn a_stages_play_adopts_its_prompts_skin() {
+    let Some(rig) = Rig::new() else {
+        return;
+    };
+    let mut painter = Painter::new(&rig.device, &rig.queue, wgpu::TextureFormat::Rgba8Unorm);
+    let (settings, layout) = (Settings::default(), Layout::dance_single());
+    let mut field = Field::default();
+    let mut draw = |field: &mut Field| {
+        let mut encoder = rig.device.create_command_encoder(&Default::default());
+        field.draw(&rig.device, &rig.queue, &mut encoder, &mut painter);
+        rig.submit(encoder);
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    };
+    let picture = |stage| Picture {
+        controls: Rc::new(Controls::new(&layout, &settings).on_stage(stage)),
+        size: [320.0, 64.0],
+        ready: Rc::default(),
+        time: 0.0,
+        active: None,
+    };
+    // Out of a room first, as the loader readies it.
+    let alone = picture(None);
+    field.set_receptors(Some(&alone));
+    let mut frames = 0;
+    while !alone.ready.get() {
+        draw(&mut field);
+        frames += 1;
+        assert!(frames < common::SKIN_FRAMES, "the skin never came");
+    }
+    assert_eq!((rig.stats().shared, rig.stats().skins), (1, 1));
+    // The stage's: the diagram there from its first frame, drawn with the
+    // skin it has until the stage's is in.
+    let stage = picture(Some(true));
+    field.set_receptors(Some(&stage));
+    draw(&mut field);
+    assert!(stage.ready.get(), "the diagram on its first frame");
+    let mut frames = 0;
+    while !field.ready() {
+        assert!(field.animating(), "frames go on while the skin is read");
+        draw(&mut field);
+        frames += 1;
+        assert!(frames < common::SKIN_FRAMES, "the stage's skin never came");
+    }
+    draw(&mut field);
+    let prompt = rig.stats();
+    assert_eq!(
+        prompt.skins, 1,
+        "the stage's in place of the other: {prompt:?}"
+    );
+    // Then the play.
+    let mut play = Renderer::new(
+        &rig.device,
+        &rig.queue,
+        wgpu::TextureFormat::Rgba8UnormSrgb,
+        SkinBlending::PlainView(wgpu::TextureFormat::Rgba8Unorm),
+        &[ddi_render::HUD_FONT],
+    );
+    let _skin = rig.upload(&mut play, stages_skin(&settings, &layout));
+    let now = rig.stats();
+    assert_eq!(
+        now.adopted,
+        prompt.adopted + 1,
+        "the play adopts it: {now:?}"
+    );
+    assert_eq!((now.skins, now.users, now.shared), (1, 2, prompt.shared));
+}
+
+/// A stage's diagram is the same picture as any other play's.
+#[test]
+fn a_stages_diagram_is_drawn_the_same() {
+    let Some(rig) = Rig::new() else {
+        return;
+    };
+    let controls = Controls::new(&Layout::dance_single(), &Settings::default());
+    let alone = rig.diagram(&controls);
+    assert!(alone.chunks(4).any(|p| p[3] > 0), "something is drawn");
+    for shocks in [false, true] {
+        let stage = rig.diagram(&controls.clone().on_stage(Some(shocks)));
+        assert!(stage == alone, "shocks {shocks}");
+    }
+}

@@ -1858,7 +1858,7 @@ impl Host {
         };
         r.prompt
             .borrow_mut()
-            .set_bindings(layout.as_ref(), &settings);
+            .set_bindings(layout.as_ref(), &settings, stage_shocks(&r.request));
         if r.view.is_none() {
             let _made = crate::start_log::Timed::new("prompt: view made");
             // The one made ahead under the loader where it was made for
@@ -2179,7 +2179,7 @@ impl Host {
         };
         r.prompt
             .borrow_mut()
-            .set_bindings(layout.as_ref(), &settings);
+            .set_bindings(layout.as_ref(), &settings, stage_shocks(&r.request));
         if r.view_made.is_none() {
             r.view_made = Some(Instant::now());
             self.tell_prompt(r, loaded, &settings);
@@ -3309,6 +3309,12 @@ fn skin_wants(
     Some((wants, layout))
 }
 
+/// The play is a room's stage (`Some`), and whether it may be given a
+/// battle's shocks (`StageOrder::may_have_shocks`).
+fn stage_shocks(request: &Request) -> Option<bool> {
+    request.stage.as_ref().map(|o| o.may_have_shocks())
+}
+
 /// The song's chart's skin read on a thread (`None`: the built-in
 /// arrows, nothing to read).
 fn read_skin(
@@ -3318,7 +3324,7 @@ fn read_skin(
     wake: Option<Arc<dyn Fn() + Send + Sync>>,
 ) -> Option<super::skins::Readying> {
     let shift = request.song_shift(settings);
-    let stage = request.stage.as_ref().map(|o| o.may_have_shocks());
+    let stage = stage_shocks(request);
     let (wants, layout) = skin_wants(loaded, request.chart, settings, shift, stage)?;
     let reading = super::skins::Reading::first(wants, &layout, wake);
     Some(super::skins::Readying::new(reading, &layout))

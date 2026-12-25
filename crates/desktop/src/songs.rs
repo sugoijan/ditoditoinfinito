@@ -1164,8 +1164,14 @@ impl Songs {
     }
 
     /// The chart `place` shows: its prompt's diagram's skin readied ahead
-    /// (the shell's field preview, `Field::warm`).
-    pub fn warm_shown(&self, place: &ddi_ui::screens::select::SelectPlace, settings: &Settings) {
+    /// (the shell's field preview, `Field::warm`); in a room as its
+    /// stage's (`stage`: `Controls::stage`).
+    pub fn warm_shown(
+        &self,
+        place: &ddi_ui::screens::select::SelectPlace,
+        settings: &Settings,
+        stage: Option<bool>,
+    ) {
         let (Some(song), Some(chart)) = (&place.song, place.chart) else {
             return;
         };
@@ -1178,7 +1184,7 @@ impl Songs {
         if let Some(c) = entry
             .and_then(|e| ddi_ui::screens::prompt_controls::Controls::for_chart(e, chart, settings))
         {
-            *self.warm.borrow_mut() = Some(Rc::new(c));
+            *self.warm.borrow_mut() = Some(Rc::new(c.on_stage(stage)));
         }
     }
 
@@ -1636,7 +1642,7 @@ impl Songs {
             SelectCall::Place(p) => {
                 let mut settings = Settings::cached();
                 ddi_ui::state::place::apply(&p, &mut self.place.borrow_mut(), &mut settings);
-                self.warm_shown(&p, &settings);
+                self.warm_shown(&p, &settings, None);
             }
             // A kept play (plan `play-history`, Replays): its
             // replay or its results through the play's host; forgotten.

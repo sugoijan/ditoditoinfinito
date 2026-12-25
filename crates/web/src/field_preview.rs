@@ -200,10 +200,11 @@ impl FieldPreviewHost {
         self.preview.seek(seconds);
     }
 
-    /// Whether the skin wanted is in, readied for the layout wanted, and
-    /// a frame was drawn.
+    /// Whether the skin wanted is in, readied for the layout wanted (or
+    /// one that draws the same diagram, [`SkinSlot::drawable`]), and a
+    /// frame was drawn.
     pub(crate) fn ready(&self) -> bool {
-        self.skin.ready() && self.preview.texture().is_some()
+        self.skin.drawable() && self.preview.texture().is_some()
     }
 
     /// What is wanted against what is shown, for the verify skill
@@ -288,7 +289,7 @@ impl FieldPreviewHost {
         // Nothing until the skin wanted is in, readied for the layout
         // wanted: the panel's placeholder, or the last frame, never the
         // built-in arrows on the way.
-        if self.skin.ready() {
+        if self.skin.drawable() {
             self.preview.draw_with_underlay(
                 &gfx.device,
                 &gfx.queue,

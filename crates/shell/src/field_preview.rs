@@ -29,6 +29,8 @@ pub struct SkinSlot<L> {
     loading: Option<(SkinWant, Layout, L)>,
     /// The diagram's skin for the controls it last showed.
     receptor_skin: ReceptorSkin,
+    /// What is wanted is the prompt's diagram.
+    diagram: bool,
 }
 
 impl<L> Default for SkinSlot<L> {
@@ -38,6 +40,7 @@ impl<L> Default for SkinSlot<L> {
             shown: None,
             loading: None,
             receptor_skin: ReceptorSkin::default(),
+            diagram: false,
         }
     }
 }
@@ -46,6 +49,7 @@ impl<L: SkinLoad> SkinSlot<L> {
     /// Wants `want`, readied for `layout`.
     pub fn want(&mut self, want: SkinWant, layout: Layout) {
         self.wanted = Some((want, layout));
+        self.diagram = false;
     }
 
     /// Wants `want`, readied for its own layout, unless it is wanted now.
@@ -81,6 +85,7 @@ impl<L: SkinLoad> SkinSlot<L> {
         if !unchanged {
             self.wanted = Some((want.clone(), (*pose.layout).clone()));
         }
+        self.diagram = true;
         (options.clone(), pose)
     }
 
@@ -97,6 +102,7 @@ impl<L: SkinLoad> SkinSlot<L> {
     pub fn for_new_device(&self) -> SkinSlot<L> {
         SkinSlot {
             wanted: self.wanted.clone().or_else(|| self.shown.clone()),
+            diagram: self.diagram,
             ..SkinSlot::default()
         }
     }
@@ -155,6 +161,25 @@ impl<L: SkinLoad> SkinSlot<L> {
     /// Nothing is wanted, or the skin wanted is shown.
     pub fn ready(&self) -> bool {
         self.wanted.is_none() || self.shown == self.wanted
+    }
+
+    /// The skin shown draws the picture wanted: it is the one wanted
+    /// ([`SkinSlot::ready`]), or the diagram is wanted (receptors alone)
+    /// and it is the same skin told otherwise of a room's stage
+    /// ([`Controls::stage`]), which stands in while the stage's own loads.
+    pub fn drawable(&self) -> bool {
+        self.ready()
+            || self.diagram
+                && matches!(
+                    (&self.wanted, &self.shown),
+                    (Some((want, layout)), Some((shown, shown_layout)))
+                        if layout == shown_layout
+                            && *want == SkinWant {
+                                shocks: want.shocks,
+                                palette: want.palette,
+                                ..shown.clone()
+                            }
+                )
     }
 
     /// A skin is wanted and shown.
@@ -366,6 +391,51 @@ mod tests {
         assert_eq!(loads.step(&mut slot), None);
         assert!(slot.ready());
         assert_eq!(loads.started.len(), 1);
+    }
+
+    /// A room's stage's diagram: its own skin wanted, the one shown
+    /// drawing it meanwhile; a picture of notes waits for its own.
+    #[test]
+    fn a_stages_diagram_is_drawn_with_the_skin_there_until_its_own_is_in() {
+        let settings = Settings::default();
+        let picture = |stage| Picture {
+            controls: Rc::new(Controls::new(&Layout::dance_single(), &settings).on_stage(stage)),
+            size: [400.0, 100.0],
+            ready: Rc::default(),
+            time: 0.0,
+            active: None,
+        };
+        let mut slot = SkinSlot::default();
+        let mut loads = Loads::default();
+        slot.set_receptors(&picture(None));
+        assert!(!slot.drawable());
+        loads.step(&mut slot);
+        loads.finish(Some("alone"));
+        loads.step(&mut slot);
+        assert!(slot.drawable() && slot.ready());
+        slot.set_receptors(&picture(Some(true)));
+        loads.step(&mut slot);
+        assert_eq!(loads.started.len(), 2, "the stage's own is read");
+        assert!(slot.drawable() && !slot.ready());
+        // The same skin wanted for more than a diagram.
+        let (want, layout) = slot.wanted.clone().unwrap();
+        slot.want(want, layout);
+        assert!(!slot.drawable());
+        slot.set_receptors(&picture(Some(true)));
+        loads.finish(Some("stage's"));
+        assert_eq!(loads.step(&mut slot), Some(Some("stage's")));
+        assert!(slot.drawable() && slot.ready());
+        assert_eq!(slot.shown().map(|(w, _)| w.shocks), Some(true));
+        // Another skin draws nothing for it.
+        let (w, l) = want_of("other", &slot);
+        slot.wanted = Some((w, l));
+        assert!(!slot.drawable());
+    }
+
+    fn want_of(key: &str, slot: &SkinSlot<Fake>) -> (SkinWant, Layout) {
+        let (want, layout) = slot.wanted.clone().unwrap();
+        let key = Some(key.to_string());
+        (SkinWant { key, ..want }, layout)
     }
 
     #[test]

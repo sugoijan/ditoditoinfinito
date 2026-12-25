@@ -12,6 +12,10 @@ pub struct Controls {
     /// First saved binding per lane, or the layout's default. An explicitly
     /// unbound lane stays unbound; it must not claim a default still works.
     pub keys: Vec<Option<String>>,
+    /// The play is a room's stage (`Some`), and whether it may be given a
+    /// battle's shocks (`StageOrder::may_have_shocks`): the diagram's
+    /// skin is readied as the stage's own, which then finds it.
+    pub stage: Option<bool>,
 }
 impl Controls {
     pub fn new(layout: &Layout, settings: &Settings) -> Self {
@@ -24,7 +28,12 @@ impl Controls {
                 .into_iter()
                 .map(|keys| keys.first().cloned())
                 .collect(),
+            stage: None,
         }
+    }
+    /// These controls for a room's stage ([`Controls::stage`]).
+    pub fn on_stage(self, stage: Option<bool>) -> Self {
+        Self { stage, ..self }
     }
     /// The controls of chart `chart` (its index) of `entry`, as the
     /// prompt will show them: on the layout the song defines for it,

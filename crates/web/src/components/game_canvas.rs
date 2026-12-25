@@ -2986,7 +2986,7 @@ impl GameCanvas {
             st.set_waiting(waiting);
             let before = st.version;
             st.set_info(info);
-            st.set_bindings(layout.as_ref(), &self.settings);
+            st.set_bindings(layout.as_ref(), &self.settings, stage_shocks(ctx.props()));
             st.set_step(step);
             st.set_notes(notes);
             st.set_touch(self.touch);

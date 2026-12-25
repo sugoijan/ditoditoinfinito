@@ -394,7 +394,13 @@ pub fn receptor_skin(
     settings.style = controls.layout.id.clone();
     let mut options = field_preview_options(&settings);
     options.layout = controls.layout.id.clone();
-    let want = field_preview_skin(&settings, &options);
+    let mut want = field_preview_skin(&settings, &options);
+    if let Some(shocks) = controls.stage {
+        // As [`stage_skin_env`] tells the stage's own, so that the play
+        // finds this copy instead of uploading one.
+        want.shocks = shocks;
+        want.palette = ddi_engine::rules::colors::Palette::Ddi;
+    }
     (options, want, controls.diagram_layout())
 }
 

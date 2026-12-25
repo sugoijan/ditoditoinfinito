@@ -995,6 +995,7 @@ pub fn prompt_screen(env: &Env, step: super::prompt::PromptStep) -> super::promp
     state.borrow_mut().set_bindings(
         Some(&ddi_chart::Layout::dance_single()),
         &crate::state::settings::Settings::default(),
+        None,
     );
     let mut options = PlayOptions::new(
         crate::state::settings::Settings::default(),
@@ -1020,9 +1021,11 @@ pub fn prompt_screen(env: &Env, step: super::prompt::PromptStep) -> super::promp
                 options.borrow().show(&mut shown.borrow_mut());
                 let mut settings = crate::state::settings::Settings::default();
                 options.borrow().over(&mut settings);
-                shown
-                    .borrow_mut()
-                    .set_bindings(Some(&ddi_chart::Layout::dance_single()), &settings);
+                shown.borrow_mut().set_bindings(
+                    Some(&ddi_chart::Layout::dance_single()),
+                    &settings,
+                    None,
+                );
             }
         }),
     )
