@@ -181,6 +181,53 @@ fn listed_songs_are_downloaded_ahead_and_who_has_them_is_counted() {
     assert!(bob.preload_debug().iter().all(|(id, _, _)| *id != ids[2]));
 }
 
+/// Where the device keeps no files, a song is asked for once: the plan
+/// tries it no second time, however long the room goes on.
+#[test]
+fn a_device_that_keeps_no_files_is_not_asked_again() {
+    let clock = ManualClock::new(1_000);
+    let server = room_with(&clock, &["bob"], RoomPolicy::default().with_live());
+    let mut alice = client(&server, person(&server, "alice"), "alice", 1_000);
+    let mut bob = client(&server, person(&server, "bob"), "bob", 1_000);
+    bob.set_ahead(Some(RoomAhead::Everything));
+    for _ in 0..20 {
+        tick(&clock, &mut [&mut alice, &mut bob], 100);
+    }
+    let all = [packed("a", "A", 7), packed("b", "B", 8)];
+    alice.set_library(&all);
+    for s in &all {
+        alice.add_song(s).unwrap();
+        tick(&clock, &mut [&mut alice, &mut bob], 200);
+    }
+    uploaded(&server, &alice);
+    tick(&clock, &mut [&mut alice, &mut bob], 400);
+    let (mut listed, mut asked) = (0, 0);
+    for _ in 0..40 {
+        for j in bob.take_preload_jobs() {
+            match j {
+                // One read (its banner not kept), one not even that.
+                PreloadJob::Listing { song, share, .. } => {
+                    listed += 1;
+                    let read = Listing {
+                        banner: None,
+                        ..listing(&share, 4_000_000)
+                    };
+                    let refused = Err(PreloadProblem::Refused);
+                    bob.preload_listed(song, if listed == 1 { Ok(read) } else { refused });
+                }
+                PreloadJob::Song { song, .. } => {
+                    asked += 1;
+                    bob.preload_done(song, Err(PreloadProblem::Refused));
+                }
+                PreloadJob::Forget { .. } => {}
+            }
+        }
+        tick(&clock, &mut [&mut alice, &mut bob], 400);
+    }
+    assert_eq!((listed, asked), (2, 2));
+    assert!(!bob.ahead_quota() && bob.link_notice().is_none());
+}
+
 /// A stage's countdown stops the downloads under way (no download
 /// competes with a play); they are taken up again once it is over. Out of
 /// storage, the plan falls back to Likely next and says so once.

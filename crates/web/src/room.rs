@@ -21,7 +21,8 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use ddi_ui::state::room::{
-    LoadJob, LoadProblem, SharedFound, SharedRoom, StageOrder, UploadJob, prepare_stage,
+    LoadJob, LoadProblem, PreloadProblem, SharedFound, SharedRoom, StageOrder, UploadJob,
+    prepare_stage,
 };
 
 use crate::router::Route;
@@ -853,15 +854,17 @@ async fn read_shared(
     let share = job.share.as_deref().ok_or(LoadProblem::Download)?;
     // A member's stage song (stage 2): into the room's area first, so
     // that what follows is read on this device and the song is here for
-    // the room's list after (out of room: down the link as before).
-    let mut stored = false;
+    // the room's list after (out of room: down the link as before; where
+    // the browser keeps no files: down the link once, held in memory).
+    let (mut stored, mut hold) = (false, false);
     if let Some(store) = job.store.as_deref()
         && job.stage != ddi_ui::state::room::SPOTLIGHT
     {
         let stop = ddi_ui::state::room::Stop::default();
         match crate::room_store::song(store, share, progress, &stop).await {
             Ok(()) => stored = true,
-            Err(ddi_ui::state::room::PreloadProblem::Quota) => {}
+            Err(PreloadProblem::Quota) => {}
+            Err(PreloadProblem::Refused) => hold = true,
             Err(_) => return Err(LoadProblem::Download),
         }
     }
@@ -869,6 +872,13 @@ async fn read_shared(
         warn(ddi_session::said::share_error(&e).as_str());
         LoadProblem::Download
     })?;
+    let shared = loaded.songs.first().ok_or(LoadProblem::Download)?;
+    if hold {
+        let chart = shared.record.entry.chart.as_str();
+        crate::room_store::hold(&job.song, chart, &|_, _| {})
+            .await
+            .map_err(|_| LoadProblem::Download)?;
+    }
     let song = crate::songs::load_chart(&job.song).await.map_err(|e| {
         warn(e.said().as_str());
         match e {
@@ -877,9 +887,13 @@ async fn read_shared(
         }
     })?;
     let p = prepare_stage(job, &song, &mut |e| warn(e))?;
-    let record = &loaded.songs.first().ok_or(LoadProblem::Download)?.record;
+    let record = &shared.record;
     let entry = &record.entry;
-    if job.stage != ddi_ui::state::room::SPOTLIGHT
+    if hold {
+        crate::room_store::hold(&entry.id, entry.music_for(p.index).as_str(), progress)
+            .await
+            .map_err(|_| LoadProblem::Download)?;
+    } else if job.stage != ddi_ui::state::room::SPOTLIGHT
         && !stored
         && let Some(url) = crate::share::file_url(&entry.id, entry.music_for(p.index).as_str())
     {

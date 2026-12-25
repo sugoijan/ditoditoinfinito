@@ -17,6 +17,9 @@
 //! - Out of storage (the browser's quota, or `__DDI_ROOM_QUOTA_BYTES`
 //!   for tests): [`PreloadProblem::Quota`], the plan falls back to Likely
 //!   next.
+//! - Where the browser keeps no files: [`PreloadProblem::Refused`] before
+//!   a file is fetched; a stage's song is read down the link when its time
+//!   comes, its chart and music kept in memory ([`hold`]).
 //! - `window.__DDI_ROOM_STORE` (tests): `{store, files, bytes}`.
 
 use std::cell::RefCell;
@@ -49,6 +52,9 @@ struct Kept {
 
 thread_local! {
     static KEPT: RefCell<Option<Kept>> = const { RefCell::new(None) };
+    /// Where the browser keeps no files: the stage's song ([`hold`]), its
+    /// share and files by path, one song's at a time.
+    static HELD: RefCell<(String, BTreeMap<String, Blob>)> = RefCell::default();
     /// Bytes written to the area this session (the testing quota's).
     static WRITTEN: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
 }
@@ -136,6 +142,7 @@ async fn touch(store: &str) {
 /// Room store `store` deleted (the room left or ended), and forgotten
 /// by this tab.
 pub(crate) fn forget_store(store: &str) {
+    HELD.take();
     KEPT.with_borrow_mut(|k| {
         if k.as_ref().is_some_and(|k| k.store == store) {
             *k = None;
@@ -165,6 +172,9 @@ pub(crate) fn forget_store(store: &str) {
 /// Share `share`'s files deleted from room store `store` (its song left
 /// the list).
 pub(crate) async fn forget(store: &str, share: &str) {
+    if HELD.with_borrow(|h| h.0 == share) {
+        HELD.take();
+    }
     KEPT.with_borrow_mut(|k| {
         if let Some(k) = k.as_mut().filter(|k| k.store == store) {
             let prefix = format!("{share}/");
@@ -233,9 +243,44 @@ pub(crate) fn sweep(keep: Option<String>) {
     });
 }
 
-/// File `file` of shared song `song_id` from the room's area, where it is
-/// there (none: read it down the link).
+/// File `file` of the stage's shared song `song_id` read down the link
+/// into memory, unless it is there (`progress`: its bytes so far and in
+/// all), for a browser that keeps no files: what follows reads it by
+/// [`blob`], not down the link again. The song held before is let go.
+pub(crate) async fn hold(
+    song_id: &str,
+    file: &str,
+    progress: &dyn Fn(f64, f64),
+) -> Result<(), PreloadProblem> {
+    if held(song_id, file).is_some() {
+        return Ok(());
+    }
+    let (share, _) = crate::share::parse_song_id(song_id).ok_or(PreloadProblem::Download)?;
+    let url = crate::share::file_url(song_id, file).ok_or(PreloadProblem::Download)?;
+    let total = crate::share::file_size(song_id, file).unwrap_or(0) as f64;
+    let blob = fetch_blob_stopping(&url, &|got| progress(got, total), &Stop::default()).await?;
+    HELD.with_borrow_mut(|h| {
+        if h.0 != share {
+            *h = (share.to_string(), BTreeMap::new());
+        }
+        h.1.insert(ddi_library::share::share_path(file), blob);
+    });
+    Ok(())
+}
+
+/// File `file` of shared song `song_id`, where [`hold`] has it.
+fn held(song_id: &str, file: &str) -> Option<Blob> {
+    let (share, _) = crate::share::parse_song_id(song_id)?;
+    let path = ddi_library::share::share_path(file);
+    HELD.with_borrow(|h| h.1.get(&path).filter(|_| h.0 == share).cloned())
+}
+
+/// File `file` of shared song `song_id` from the room's area, or held in
+/// memory, where it is there (none: read it down the link).
 pub(crate) async fn blob(song_id: &str, file: &str) -> Option<Blob> {
+    if let Some(blob) = held(song_id, file) {
+        return Some(blob);
+    }
     let (share, _) = crate::share::parse_song_id(song_id)?;
     let path = ddi_library::share::share_path(file);
     let name = format!("{share}/{path}");
@@ -294,6 +339,23 @@ fn over_quota(more: u64) -> bool {
         .is_some_and(|q| (WRITTEN.get() + more) as f64 > q)
 }
 
+/// Why the library did not keep a room's song.
+fn not_kept(e: &str) -> PreloadProblem {
+    let kind = kind_of(e);
+    if kind == Some(FailureKind::Full) {
+        return PreloadProblem::Quota;
+    }
+    ddi_log::warn!(
+        target: "ddi::room",
+        error = %ddi_session::said::js_error(e),
+        "a room's song was not kept"
+    );
+    match kind {
+        Some(FailureKind::FilesRefused) => PreloadProblem::Refused,
+        _ => PreloadProblem::Download,
+    }
+}
+
 /// `value` put at the area's `share`/`path`, its size `size`.
 async fn put(
     db: &Db,
@@ -312,18 +374,7 @@ async fn put(
         value,
     }])
     .await
-    .map_err(|e| {
-        if kind_of(&e) == Some(FailureKind::Full) {
-            PreloadProblem::Quota
-        } else {
-            ddi_log::warn!(
-                target: "ddi::room",
-                error = %ddi_session::said::js_error(&e),
-                "a room's song was not kept"
-            );
-            PreloadProblem::Download
-        }
-    })?;
+    .map_err(|e| not_kept(&e))?;
     WRITTEN.set(WRITTEN.get() + size);
     KEPT.with_borrow_mut(|k| {
         if let Some(k) = k.as_mut().filter(|k| k.store == store) {
@@ -370,8 +421,12 @@ pub(crate) async fn listing(store: &str, share: &str) -> Result<Listing, Preload
     if let Some(b) = entry.banner.as_ref() {
         let path = ddi_library::share::share_path(b.as_str());
         if let Some(f) = song.files.iter().find(|f| f.path == path) {
-            fetch_into(store, share, f, &|_| {}, &Stop::default()).await?;
-            banner = source(share, &path);
+            match fetch_into(store, share, f, &|_| {}, &Stop::default()).await {
+                Ok(()) => banner = source(share, &path),
+                // The rest of the listing is worth having without it.
+                Err(PreloadProblem::Refused) => {}
+                Err(e) => return Err(e),
+            }
         }
     }
     let bytes = ddi_library::share::small_bytes(&song.files);
@@ -414,7 +469,7 @@ pub(crate) async fn song(
 }
 
 /// File `f` of share `share` into the area, unless it is there; told its
-/// bytes so far.
+/// bytes so far. Not fetched where the browser keeps no files.
 async fn fetch_into(
     store: &str,
     share: &str,
@@ -425,11 +480,12 @@ async fn fetch_into(
     if has(store, share, &f.path) {
         return Ok(());
     }
+    let db = Db::open().await.map_err(|_| PreloadProblem::Download)?;
+    db.try_file().await.map_err(|e| not_kept(&e))?;
     let base = crate::share::base();
     let url = ddi_library::share::listed_url(&base, share, 0, f);
     let blob = fetch_blob_stopping(&url, progress, stop).await?;
     let size = blob.size() as u64;
-    let db = Db::open().await.map_err(|_| PreloadProblem::Download)?;
     put(&db, store, share, &f.path, blob.into(), size).await
 }
 

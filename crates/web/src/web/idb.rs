@@ -403,8 +403,9 @@ impl Db {
     /// behind, as a private window does, and where the refused put is not
     /// its transaction's first request, that transaction never ends and
     /// every later one of the page, reads too, waits behind it for good.
-    /// Here it is the first, and the transaction ends as it should.
-    async fn try_file(&self) -> Result<(), String> {
+    /// Here it is the first, and the transaction ends as it should. Asked
+    /// too before a file is fetched only to be kept.
+    pub(crate) async fn try_file(&self) -> Result<(), String> {
         if KEEPS_FILES.get() {
             return Ok(());
         }

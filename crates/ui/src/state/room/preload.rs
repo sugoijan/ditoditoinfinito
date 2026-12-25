@@ -141,6 +141,10 @@ pub enum PreloadProblem {
     /// The device's storage is full (the web's quota): the plan falls back
     /// to Likely next, said once.
     Quota,
+    /// This device keeps no files at all (a browser may refuse them in a
+    /// private window), so nothing was fetched: not tried again, a stage's
+    /// song is read down the link.
+    Refused,
 }
 
 impl PreloadProblem {
@@ -150,6 +154,7 @@ impl PreloadProblem {
             PreloadProblem::Download => "download",
             PreloadProblem::Stopped => "stopped",
             PreloadProblem::Quota => "quota",
+            PreloadProblem::Refused => "refused",
         }
     }
 }
@@ -283,7 +288,7 @@ impl RoomClient {
         g.listing = match result {
             Ok(l) => Step::Done(Box::new(l)),
             Err(PreloadProblem::Stopped) => Step::Not,
-            Err(PreloadProblem::Quota) => Step::Failed,
+            Err(PreloadProblem::Quota | PreloadProblem::Refused) => Step::Failed,
             Err(PreloadProblem::Download) => match LOAD_RETRY_V0_MS.get(g.listing_tries as usize) {
                 Some(wait) => {
                     g.listing_tries += 1;
@@ -334,6 +339,7 @@ impl RoomClient {
             Ok(()) => Step::Done(()),
             Err(PreloadProblem::Stopped) => Step::Not,
             Err(PreloadProblem::Quota) if again => Step::Failed,
+            Err(PreloadProblem::Refused) => Step::Failed,
             Err(PreloadProblem::Quota) => Step::Not,
             Err(PreloadProblem::Download) => match LOAD_RETRY_V0_MS.get(g.tries as usize) {
                 Some(wait) => {
