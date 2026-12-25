@@ -370,7 +370,9 @@ fn menu_frame(env: &Env, name: &str, (time, above): (f64, f32), cx: &mut Cx) -> 
     let fade = 1.0 - (above / ENTRANCE_FROM).clamp(0.0, 0.7);
     if let Some(mut title) = env.look.component("TitleMenu.Title", &spec) {
         if let Some(source) = env.look.image("TitleMenu.Title") {
-            let texture = cx.atlas_texture(source, spec.size[0]);
+            // The start menu's own copy of it, drawn smaller here.
+            let ([width, _], _) = super::narrow_fit(env, cx.viewport().screen);
+            let texture = cx.atlas_texture(source, super::start::title_width(env, width));
             super::sprites_mut(&mut title, &mut |s| s.texture = texture);
         }
         super::sprites_mut(&mut title, &mut |s| {

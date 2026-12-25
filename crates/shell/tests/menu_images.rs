@@ -293,29 +293,57 @@ fn the_pads_art_has_a_texel_for_each_pixel() {
     }
 }
 
-/// The credits draw the title from the copy the start menu holds, at every
-/// size of window. It has a texel for each pixel on a menu drawn at its
-/// own size; on an upright one, drawn larger, less than one.
+/// Reduced motion's pictures in Settings: the start menu's title among
+/// what they draw.
+struct MotionPictures(Env);
+
+impl ddi_ui::Screen for MotionPictures {
+    fn build(&mut self, cx: &mut ddi_ui::Cx) -> ddi_actor::Actor {
+        use screens::{chooser::Picture, options_choosers, options_model};
+        let model = options_model::OptionsModel::new(Default::default(), Default::default());
+        let entry = options_choosers::entry(&model, "reduced_motion");
+        let Some(options_choosers::Entry::Tiles(spec)) = entry else {
+            panic!("its chooser");
+        };
+        let pictures = spec.tiles.iter().map(|tile| match &tile.picture {
+            Picture::Drawn(draw) => draw(&self.0, spec.picture, cx),
+            Picture::Moving(draw) => draw(&self.0, spec.picture, 0.0, cx),
+            Picture::Still(_) => panic!("a still of the field"),
+        });
+        ddi_actor::Actor::new(ddi_actor::Kind::Frame(pictures.collect()))
+    }
+}
+
+/// The credits and Settings' picture of the start menu draw the title from
+/// the copy the start menu holds, at every size of window. In the credits
+/// it has a texel for each pixel on a menu drawn at its own size; on an
+/// upright one, drawn larger, less than one.
 #[test]
-fn the_credits_draw_the_start_menus_copy_of_the_title() {
-    for window in WINDOWS {
+fn every_screen_draws_the_start_menus_copy_of_the_title() {
+    // A phone whose scale is about 1: a side of its own takes the next
+    // copy up there.
+    let upright = ([360.0, 800.0], 2.625);
+    for window in WINDOWS.into_iter().chain([upright]) {
         let env = env();
-        let [start, credits] = [false, true].map(|roll| {
+        let [start, credits, settings] = [0, 1, 2].map(|k| {
             let mut h = harness(&env, window);
-            if roll {
-                h.push(sample::credits_screen(&env, &screens::credits::sample()));
-            } else {
-                h.push(sample::start_screen(&env, false));
+            match k {
+                0 => h.push(sample::start_screen(&env, false)),
+                1 => h.push(sample::credits_screen(&env, &screens::credits::sample())),
+                _ => h.push(MotionPictures(env.clone())),
             }
             h.run(1.0);
             let mut drawn = BTreeMap::new();
             images(&h, &[TITLE], &mut drawn);
             drawn[TITLE.0]
         });
-        println!("{window:?}: {start:?} on the start menu, {credits:?} in the credits");
+        println!(
+            "{window:?}: {start:?} on the start menu, {credits:?} in the credits, {settings:?} in Settings"
+        );
         assert_eq!(start.0, credits.0, "{window:?}");
+        assert_eq!(start.0, settings.0, "{window:?}");
         let [w, h] = window.0;
-        let least = if w < h { 0.6 } else { 1.0 };
+        let least = if w < h { 0.55 } else { 1.0 };
         assert!((least..2.0).contains(&credits.1), "{window:?}: {credits:?}");
     }
 }
