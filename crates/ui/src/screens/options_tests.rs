@@ -5577,6 +5577,54 @@ fn an_outputs_unreported_twin_is_not_listed() {
     assert_eq!((listed(&alone), lines(&alone)), (places(None, 0..1), 1));
 }
 
+/// A device's Forget forgets it whole: the profiles that are no device of
+/// their own beside it go with it, or its card would only change to one of
+/// theirs, with its offset; another device's stay.
+#[test]
+fn a_device_s_forget_takes_its_twins() {
+    use crate::screens::calibration::{InUse, set_in_use};
+    use crate::state::settings::OffsetProfile;
+    use crate::state::sound_check::Asked;
+    let known = |id: &str, offset: f64, calibrated: bool| OffsetProfile {
+        id: id.into(),
+        label: id.into(),
+        facts: None,
+        offset,
+        calibrated,
+        asked: Some(Asked::Set),
+        last_seen: 0.0,
+    };
+    let settings = Settings {
+        level: Level::Advanced,
+        audio_profiles: vec![
+            known("audio:CoreAudio:Headset:44100:0", 0.15, false),
+            known("audio:CoreAudio:Headset:44100:215", 0.15, false),
+            known("audio:CoreAudio:Headset:44100:185", 0.15, true),
+            known("audio:CoreAudio:Headset:44100:200", 0.15, false),
+            known("audio:CoreAudio:Odd:44100:0", 0.1, false),
+            known("audio:CoreAudio:Odd:44100:90", 0.1, true),
+        ],
+        ..Settings::default()
+    };
+    set_in_use(InUse::default());
+    let mut model = OptionsModel::new(settings, World::default());
+    let listed = |model: &OptionsModel| {
+        let data = model.data_at(Level::Advanced);
+        (data.sections.iter().flat_map(|s| &s.options))
+            .filter(|o| o.id.starts_with("profile.audio."))
+            .map(|o| o.id.clone())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(listed(&model), ["profile.audio.2", "profile.audio.5"]);
+    model.action("forget.audio.2", 0);
+    let left: Vec<_> = (model.settings.audio_profiles.iter())
+        .map(|p| p.id.as_str())
+        .collect();
+    let odd = ["audio:CoreAudio:Odd:44100:0", "audio:CoreAudio:Odd:44100:90"];
+    assert_eq!(left, odd);
+    assert_eq!(listed(&model).len(), 1);
+}
+
 /// Calibration's Reset takes every mark: the twin goes, or it would be a
 /// second device by it, and the others stay as not calibrated.
 #[test]

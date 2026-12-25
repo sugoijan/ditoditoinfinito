@@ -3787,7 +3787,7 @@ impl OptionsModel {
                         if let Ok(n) = n.parse::<usize>()
                             && n < list.len()
                         {
-                            list.remove(n);
+                            sound_check::forget(list, n);
                         }
                         Act::Done
                     }

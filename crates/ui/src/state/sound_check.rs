@@ -191,6 +191,19 @@ pub fn drop_twins(profiles: &mut Vec<OffsetProfile>) {
     *profiles = devices(profiles).map(|(_, p)| p.clone()).collect();
 }
 
+/// Forgets the device at `n` of `profiles`, and its twins ([`devices`]),
+/// which would be devices of their own without it.
+pub fn forget(profiles: &mut Vec<OffsetProfile>, n: usize) {
+    let mut shown: Vec<bool> = vec![false; profiles.len()];
+    devices(profiles).for_each(|(i, _)| shown[i] = true);
+    let mut gone = Some(n);
+    while let Some(i) = gone {
+        profiles.remove(i);
+        shown.remove(i);
+        gone = devices(profiles).map(|(i, _)| i).find(|i| !shown[*i]);
+    }
+}
+
 /// Whether `now` is the output `before` was, whose report had not come
 /// then (a wireless one waking up): the same but for the delay it says.
 fn reports_late(before: &DeviceFingerprint, now: &DeviceFingerprint) -> bool {
