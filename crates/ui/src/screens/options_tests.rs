@@ -5940,6 +5940,44 @@ fn every_still_settings_asks_for_is_in_the_list_drawn_ahead() {
     }
 }
 
+/// Round TXB2: on a phone, whose home's tiles show no picture, the home
+/// asks for the player's skin's still alone, as does the list drawn
+/// ahead: the very one Arrows' card shows, so Look's comes no later.
+#[test]
+fn a_phones_home_asks_for_the_arrows_cards_still_alone() {
+    for size in [[390.0, 844.0], [844.0, 390.0]] {
+        let mut r = rig_home(size, super::COMPACT, Level::Basic, None);
+        let plan = super::options::ahead::plan(&r.env, &r.model, r.h.ui.viewport(), true);
+        r.h.run(1.5);
+        let mut home = stills_from(&r, 0);
+        home.dedup();
+        assert_eq!(
+            home.len(),
+            1,
+            "{size:?}: {:?}",
+            home.iter().map(|s| &s.source).collect::<Vec<_>>()
+        );
+        let ahead: Vec<_> = plan
+            .iter()
+            .filter(|p| p.tier == super::options::ahead::Tier::Home)
+            .map(|p| &p.still)
+            .collect();
+        assert_eq!(ahead, [&home[0]], "{size:?}");
+        // Into the first section, then to Look.
+        let from = r.h.requests.len();
+        r.h.key("Enter", "Enter");
+        r.h.run(0.5);
+        r.section("Look");
+        r.h.run(0.5);
+        let look = stills_from(&r, from);
+        assert!(
+            look.contains(&home[0]),
+            "{size:?}: Arrows' card's own: {:?} in {look:?}",
+            home[0]
+        );
+    }
+}
+
 /// Round S6B: Settings' frame looks for the flask only where a card
 /// shows it (it looked through the whole screen every frame), and moves
 /// it there as before.

@@ -732,8 +732,12 @@ impl OptionsScreen {
     /// Battle's (the same skin), Battle's opponents' (the same skin
     /// again: before the others, which would have the preview ready the
     /// player's skin once more, a long frame), then the other skins, one
-    /// skin readied after another.
-    pub(super) fn home_stills(&self, k: f32) -> Vec<Still> {
+    /// skin readied after another. Where the tiles have no room for a
+    /// picture (`pictured` false, [`Self::home_picture_size`]) the first
+    /// alone, shown by none of them: it readies the player's skin, and is
+    /// Arrows' card's own where that shows Single, so Look's first cards
+    /// come as soon as they would have.
+    pub(super) fn home_stills(&self, k: f32, pictured: bool) -> Vec<Still> {
         let mut order: Vec<&Art> = Vec::new();
         for (_, arts) in &self.pics.home {
             order.extend(arts.first());
@@ -746,6 +750,9 @@ impl OptionsScreen {
         let extras = || self.pics.home.iter().flat_map(|(_, arts)| arts.iter().skip(1));
         order.extend(extras().filter(|a| skin(a) == player));
         order.extend(extras().filter(|a| skin(a) != player));
+        if !pictured {
+            order.truncate(1);
+        }
         order.into_iter().filter_map(|art| still_of(art.clone(), k)).collect()
     }
 
@@ -774,7 +781,7 @@ impl OptionsScreen {
         // once, none drawn under the entrance.
         let mut ask = chooser::Ask::Draw;
         if self.view == super::View::Home {
-            stills = self.home_stills(k);
+            stills = self.home_stills(k, self.home_picture_size(cx.viewport().screen).is_some());
             if !self.warmed {
                 ask = chooser::Ask::KeptOnly;
             }
