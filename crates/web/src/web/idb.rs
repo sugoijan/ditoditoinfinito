@@ -130,6 +130,13 @@ async fn request(req: &IdbRequest) -> Result<JsValue, JsValue> {
     result
 }
 
+/// [`request`] in `tx`, whose own error is told first, as by [`complete`].
+async fn request_in(tx: &IdbTransaction, req: &IdbRequest) -> Result<JsValue, JsValue> {
+    request(req)
+        .await
+        .map_err(|e| tx.error().map_or(e, JsValue::from))
+}
+
 /// Resolves when the transaction commits, rejects when it fails: with its
 /// own error where it has one (no storage left, as it commits or before,
 /// which ends its requests with a mere `AbortError`), else with that of
@@ -431,7 +438,7 @@ impl Db {
             .object_store(FILES)
             .and_then(|s| s.put_with_key(&file, &"trial".into()));
         let tried = match put {
-            Ok(put) => request(&put).await,
+            Ok(put) => request_in(&tx, &put).await,
             Err(e) => Err(e),
         };
         tried.map_err(|e| {
@@ -480,10 +487,9 @@ impl Db {
                 err(WRITING, e)
             })?;
             if files {
-                // (Its own error first, as in `complete`.)
-                request(&asked)
+                request_in(&tx, &asked)
                     .await
-                    .map_err(|e| err(WRITING, tx.error().map_or(e, JsValue::from)))?;
+                    .map_err(|e| err(WRITING, e))?;
             }
         }
         complete(&tx).await.map_err(|e| err(WRITING, e))
