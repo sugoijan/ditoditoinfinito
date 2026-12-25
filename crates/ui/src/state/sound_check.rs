@@ -74,9 +74,10 @@
 //! They are twins as well: each has the same answer and the same offset, on
 //! the web too, as they say a delay. Nothing is measured over an offset one
 //! of them has already: the output needs no check ([`End::NotNeeded`]), and
-//! that offset is the others' too. They are one device of the list
-//! ([`devices`]) for as long as they say the same: a later calibration is of
-//! the id it ran on alone (PROPOSED).
+//! that offset is the others' too. A later calibration is of the id it ran
+//! on alone (PROPOSED). Where their ids name the output, they are one device
+//! of the list ([`devices`]) for as long as they say the same; the web's are
+//! a line each there, as nothing kept tells them from two outputs.
 
 use ddi_engine::calibration::rough::{FLOOR, Measured, Verdict};
 use ddi_platform::{DeviceFacts, DeviceFingerprint, DeviceProfile};
@@ -182,7 +183,8 @@ fn only_failed(settings: &Settings, output: &DeviceFingerprint) -> bool {
 /// knows, with their places: all but the twins, which hold nothing of their
 /// own beside another profile: the unreported ones, beside that of the
 /// output that reported, and the marks a check left where a delay wandered,
-/// while they say the same as the one it wandered from.
+/// where their ids name the output and while they say the same as the one it
+/// wandered from.
 pub fn devices(profiles: &[OffsetProfile]) -> impl Iterator<Item = (usize, &OffsetProfile)> {
     let nothing_said = |p: &OffsetProfile| unreported(&p.id, p.facts.as_ref());
     let twin = move |i: usize, p: &OffsetProfile| {
@@ -194,6 +196,7 @@ pub fn devices(profiles: &[OffsetProfile]) -> impl Iterator<Item = (usize, &Offs
                 } else {
                     // Of two alike the first is the device.
                     (other.calibrated || j < i)
+                        && names_its_output(&p.id)
                         && other.offset == p.offset
                         && less_than_a_result_apart(&other.id, &p.id)
                 };
@@ -721,6 +724,18 @@ mod tests {
     /// What is kept of `output`, and the offset a play on it has.
     fn kept_of(s: &Settings, output: &DeviceFingerprint) -> Option<(Option<Asked>, f64)> {
         s.audio_profile(&output.id).map(|p| (p.asked, p.offset))
+    }
+
+    /// How many devices the list has of one output's profiles: a line each
+    /// that says a delay where their ids name none (the web's).
+    fn lines(s: &Settings) -> usize {
+        let says = |p: &&OffsetProfile| audio_parts(&p.id).is_some_and(|(_, ms)| ms > 0);
+        match &s.audio_profiles[0].facts {
+            Some(DeviceFacts::Audio { name: None, .. }) => {
+                s.audio_profiles.iter().filter(says).count().max(1)
+            }
+            _ => 1,
+        }
     }
 
     /// A run on `output` from its beginning to its end.
@@ -1422,7 +1437,7 @@ mod tests {
             ([200, 0, 0], None),
             ([200, 0, 200], None),
         ];
-        // Known under each of its ids, which are one device of the list.
+        // Known under each of its ids.
         let one = |s: &Settings, ids: &[&DeviceFingerprint], offset: f64, what: &str| {
             for o in ids {
                 assert_eq!(why(s, o), None, "{what}: {}", o.id);
@@ -1431,7 +1446,7 @@ mod tests {
                 let want = if shared && !named(o) { 0.0 } else { offset };
                 assert_eq!(s.audio_offset_for(Some(o)), want, "{what}: {}", o.id);
             }
-            assert_eq!(devices(&s.audio_profiles).count(), 1, "{what}");
+            assert_eq!(devices(&s.audio_profiles).count(), lines(s), "{what}");
         };
         for output in SHELLS {
             for (ms, kept) in runs {
@@ -1455,9 +1470,10 @@ mod tests {
                     let mut ids = vec![&began, &counted, &ended];
                     ids.extend(same_output(&asked_as, &kept).then_some(&asked_as));
                     one(&s, &ids, 0.1, &what);
-                    // One device after calibration's Reset too, asked anew.
+                    // As many after calibration's Reset, asked anew.
+                    let listed = lines(&s);
                     drop_twins(&mut s.audio_profiles);
-                    assert_eq!(s.audio_profiles.len(), 1, "{what}");
+                    assert_eq!(s.audio_profiles.len(), listed, "{what}");
 
                     // No result, or nothing to set: the same.
                     for (verdict, asked) in [
@@ -1603,6 +1619,73 @@ mod tests {
         }
     }
 
+    /// Two outputs of the web's, their delays less than a result apart, and
+    /// the same known of both: each is a device of the list, to forget by
+    /// itself, and there still after calibration's Reset.
+    #[test]
+    fn two_outputs_of_no_name_are_two_devices() {
+        for asked in [Asked::Skipped, Asked::Fine] {
+            let mut s = on();
+            for output in [web(10, 60), web(10, 85)] {
+                keep(&mut s, &output, asked);
+            }
+            let both = s.audio_profiles.clone();
+            assert_eq!(devices(&both).count(), 2, "{asked:?}");
+            drop_twins(&mut s.audio_profiles);
+            assert_eq!(s.audio_profiles, both, "{asked:?}");
+            forget(&mut s.audio_profiles, 0);
+            assert_eq!(s.audio_profiles, both[1..], "{asked:?}");
+        }
+    }
+
+    /// The readings a run kept are one device where their ids name it, which
+    /// its Forget takes whole. Where they do not, each is a line, with the
+    /// same offset, and Forget takes the one.
+    #[test]
+    fn a_run_s_readings_are_one_device_by_name_alone() {
+        for output in SHELLS {
+            let [began, counted, ended] = [185, 195, 200].map(output);
+            let run = Ran {
+                began: Some(&began),
+                counted: Some(&counted),
+                ended: Some(&ended),
+            };
+            let mut s = on();
+            check(&ended).settle(&mut s, &measured(Verdict::Off, 0.1), run, false);
+            let listed: Vec<_> = devices(&s.audio_profiles)
+                .map(|(_, p)| (p.id.clone(), p.offset))
+                .collect();
+            let (first, last) = ((began.id.clone(), 0.1), (ended.id.clone(), 0.1));
+            forget(&mut s.audio_profiles, 0);
+            if named(&began) {
+                assert_eq!((listed, s.audio_profiles), (vec![first], Vec::new()));
+            } else {
+                assert_eq!(listed, [first, last]);
+                assert_eq!((s.audio_profiles.len(), why(&s, &ended)), (1, None));
+            }
+        }
+    }
+
+    /// An unreported twin is hidden on both shells, kept before a check left
+    /// any other twin or a profile had its facts, too.
+    #[test]
+    fn an_unreported_twin_is_no_device_on_either_shell() {
+        for output in SHELLS {
+            for facts in [true, false] {
+                let mut s = on();
+                keep(&mut s, &output(0), Asked::Fine);
+                Settings::set_profile_offset(&mut s.audio_profiles, &output(200), 0.1);
+                if !facts {
+                    s.audio_profiles.iter_mut().for_each(|p| p.facts = None);
+                }
+                let listed: Vec<_> = devices(&s.audio_profiles).map(|(i, _)| i).collect();
+                assert_eq!(listed, [1], "{} {facts}", output(0).id);
+                forget(&mut s.audio_profiles, 1);
+                assert_eq!(s.audio_profiles, []);
+            }
+        }
+    }
+
     /// A first report among the presses that count moves the measure as a
     /// wander there does: by less than a result it is one output's, kept for
     /// the id that reports with the unreported its twin; from there on it is
@@ -1632,7 +1715,7 @@ mod tests {
                 assert_eq!((end, &c.output), (End::Set(0.1), &kept), "{ms:?}");
                 assert_eq!(s.audio_offset_for(Some(&kept)), 0.1, "{ms:?}");
                 assert_eq!((why(&s, &began), why(&s, &ended)), (None, None));
-                assert_eq!(devices(&s.audio_profiles).count(), 1, "{ms:?}");
+                assert_eq!(devices(&s.audio_profiles).count(), lines(&s), "{ms:?}");
             }
         }
     }
