@@ -430,6 +430,25 @@ fn the_suggestions_are_as_large_as_the_search_they_open_under() {
     }
 }
 
+/// The suggestions the state names are the popup's rows: two where there
+/// is room for two under the search, and none once the popup has closed.
+#[test]
+fn the_state_names_the_suggestions_the_popup_shows() {
+    let low = [1280.0, 154.0];
+    let (mut h, s) = select(low, low, false);
+    h.key("Slash", "/");
+    h.run(0.1);
+    h.sync("s", [1, 1], None);
+    h.run(0.1);
+    let named = s.borrow().suggestions.clone();
+    let rows = (0..6).filter(|i| h.ui.bounds(&format!("Search.Item{i}")).is_some());
+    assert_eq!((named.len(), rows.count()), (2, 2), "{named:?}");
+    h.tap(PointerKind::Touch, "Search.Item1");
+    h.run(0.1);
+    assert_eq!(s.borrow().search, named[1]);
+    assert_eq!(s.borrow().suggestions, [""; 0]);
+}
+
 #[test]
 fn results_and_options_come_and_go() {
     let (mut h, s) = select([1280.0, 720.0], DESIGN, false);

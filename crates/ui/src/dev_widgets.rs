@@ -325,12 +325,7 @@ impl WidgetScreen {
         s.reverse = self.reverse.on;
         s.search = self.search.text.clone();
         s.popup = self.search.popup_open();
-        s.suggestions = self
-            .search
-            .suggestions
-            .iter()
-            .map(|(t, _)| t.clone())
-            .collect();
+        s.suggestions = self.search.popup_rows();
     }
 
     /// The panels, laid out on a grid.

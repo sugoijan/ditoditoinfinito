@@ -4089,12 +4089,7 @@ impl SelectScreen {
             .collect();
         st.search = self.search.text.clone();
         st.popup = self.search.popup_open();
-        st.suggestions = self
-            .search
-            .suggestions
-            .iter()
-            .map(|(t, _)| t.clone())
-            .collect();
+        st.suggestions = self.search.popup_rows();
         st.backdrop = self.backdrop.source().map(str::to_string);
         st.wheel = self.layout.wheel;
         st.best = pick

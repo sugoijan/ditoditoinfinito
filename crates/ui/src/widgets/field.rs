@@ -116,6 +116,14 @@ impl SearchField {
         self.popup.borrow().open
     }
 
+    /// The suggestions the popup shows, a row each: those that fit, none
+    /// while it is closed.
+    pub fn popup_rows(&self) -> Vec<String> {
+        let s = self.popup.borrow();
+        let rows = s.items.iter().filter(|_| s.open);
+        rows.map(|(text, _)| text.clone()).collect()
+    }
+
     pub fn highlight(&self) -> Option<usize> {
         self.popup.borrow().highlight
     }
