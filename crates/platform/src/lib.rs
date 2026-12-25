@@ -172,6 +172,7 @@ pub struct DeviceProfile {
     pub display: DeviceFingerprint,
 }
 
+pub mod browser;
 #[cfg(feature = "decode")]
 pub mod decode;
 pub mod devices;

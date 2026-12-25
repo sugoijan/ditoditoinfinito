@@ -32,7 +32,7 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use ddi_actor::text::{RunMetrics, TextStyle};
-use ddi_platform::mp3::Browser;
+use ddi_platform::browser::Browser;
 use ddi_render::atlas::PageRect;
 use ddi_render::text_atlas::{PAGE, RunRasterizer};
 use wasm_bindgen::JsCast;

@@ -876,7 +876,7 @@ pub(crate) fn lead(buffer: &AudioBuffer) -> f64 {
 /// browser's measured lag stood in (and why), and how long it took.
 fn report_mp3(
     first: &ddi_platform::mp3::FirstFrame,
-    browser: ddi_platform::mp3::Browser,
+    browser: ddi_platform::browser::Browser,
     result: Result<ddi_platform::mp3::Alignment, ddi_platform::mp3::Unsure>,
     lag: f64,
     lead: f64,

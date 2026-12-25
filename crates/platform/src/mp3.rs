@@ -17,6 +17,8 @@
 //!
 //! Pure bytes and samples: natively tested, the same on every target.
 
+pub use crate::browser::Browser;
+
 /// Bitrates of Layer III, kb/s, by index: MPEG-1, then MPEG-2 and 2.5.
 const BITRATES: [[u32; 16]; 2] = [
     [
@@ -245,33 +247,6 @@ pub enum Target {
     /// Chrome's `decodeAudioData` (Dancing☆Onigiri works: danoniplus
     /// schedules the browser's own decode, and works are made in Chrome).
     Chromium,
-}
-
-/// A browser engine, for the lag its MP3 decode has when [`align`]
-/// cannot tell ([`FirstFrame::expected`]).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Browser {
-    /// Chrome, Edge and the rest (FFmpeg's decoder).
-    Chromium,
-    /// Firefox.
-    Gecko,
-    /// Safari, and every browser on iOS.
-    WebKit,
-}
-
-impl Browser {
-    /// The engine a user agent string names.
-    pub fn from_user_agent(ua: &str) -> Browser {
-        if ua.contains("Firefox/") && !ua.contains("FxiOS") {
-            Browser::Gecko
-        } else if (ua.contains("Chrome/") || ua.contains("Chromium/")) && !ua.contains("CriOS") {
-            Browser::Chromium
-        } else if ua.contains("AppleWebKit") {
-            Browser::WebKit
-        } else {
-            Browser::Chromium
-        }
-    }
 }
 
 /// Finds the first frame as StepMania's reader syncs to it: past every
@@ -726,24 +701,6 @@ mod tests {
         h.header = Header::parse(&[0xff, 0xe3, 0x88, 0xc0]).unwrap();
         assert_eq!(h.header.rate, 8_000);
         assert!(h.max_lag() > 0.2);
-        assert_eq!(
-            Browser::from_user_agent(
-                "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:131.0) Gecko/20100101 Firefox/131.0"
-            ),
-            Browser::Gecko
-        );
-        assert_eq!(
-            Browser::from_user_agent(
-                "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15"
-            ),
-            Browser::WebKit
-        );
-        assert_eq!(
-            Browser::from_user_agent(
-                "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36"
-            ),
-            Browser::Chromium
-        );
     }
 
     /// White noise from a seed (xorshift).
