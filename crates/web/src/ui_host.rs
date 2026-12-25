@@ -774,7 +774,7 @@ fn new_host(
     // The menus' controller bindings (Options gives the UI its edits),
     // and whether a pad's press is a user gesture here (not in WebKit).
     ui.set_controls(settings.controls, settings.controller_styles);
-    ui.set_pad_gesture(!is_webkit());
+    ui.set_pad_gesture(pad_gesture());
     let host = Rc::new(RefCell::new(Host {
         ui,
         dev: Shared::default(),
@@ -1150,13 +1150,9 @@ impl Drop for Embedded {
     }
 }
 
-/// WebKit (Safari, and every browser on iOS) does not count a pad press
-/// as a user gesture.
-fn is_webkit() -> bool {
-    let ua = web_sys::window()
-        .and_then(|w| w.navigator().user_agent().ok())
-        .unwrap_or_default();
-    ua.contains("AppleWebKit") && !ua.contains("Chrome/") && !ua.contains("Chromium/")
+/// Whether a pad press counts as a user gesture here: not in WebKit.
+fn pad_gesture() -> bool {
+    crate::web::browser() != ddi_platform::browser::Browser::WebKit
 }
 
 fn modifiers(e: &web_sys::MouseEvent) -> Modifiers {
@@ -2632,7 +2628,7 @@ fn publish_now(h: &Host) {
     // The online room kept for the session, wherever the page is (a page
     // over it runs it: Options, Calibrate).
     set(&ui, "keptRoom", crate::room::kept_debug());
-    set(&ui, "padGesture", (!is_webkit()).into());
+    set(&ui, "padGesture", pad_gesture().into());
     {
         let d = h.dev.borrow();
         set(&ui, "status", d.status.as_str().into());
