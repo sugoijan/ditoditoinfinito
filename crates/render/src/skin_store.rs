@@ -26,8 +26,9 @@ use std::collections::HashMap;
 use std::rc::{Rc, Weak};
 
 /// What makes two renderers' copies of a skin the same: its content (its
-/// textures and their images' pixels) and how this renderer makes its
-/// textures (sRGB or plain, with a plain view or not).
+/// textures, their images' pixels and which lie in atlas pages) and how
+/// this renderer makes its textures (sRGB or plain, with a plain view or
+/// not).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct ShareKey {
     pub content: u64,

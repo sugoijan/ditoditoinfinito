@@ -200,8 +200,8 @@ pub trait Images {
     /// The GPU's largest texture side.
     fn max_size(&self) -> u32;
     /// The components of an SVG file of the skin (`crate::component`),
-    /// their parts drawn as images at their [`part_path`]s; `None` while
-    /// they are not read yet.
+    /// the parts of those asked for ([`Images::ask_component`]) drawn as
+    /// images at their [`part_path`]s; `None` while they are not read yet.
     ///
     /// [`part_path`]: crate::component::part_path
     fn components(
