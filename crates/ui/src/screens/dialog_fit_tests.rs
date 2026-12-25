@@ -118,6 +118,13 @@ fn assert_fits_in<S: Screen + 'static>(
     h
 }
 
+/// Button `name`, alone on the buttons' last line, ends where the rows do.
+fn assert_ends_at_the_right(h: &Harness, name: &str) {
+    let rect = |name: &str| h.ui.bounds(name).expect("drawn");
+    let (button, row) = (rect(name), rect("Row0"));
+    assert!((button[2] - row[2]).abs() < 0.1, "{button:?}, {row:?}");
+}
+
 #[test]
 fn a_question_fits_a_phone() {
     let answered = Rc::new(RefCell::new(0));
@@ -249,6 +256,7 @@ fn a_charts_plays_fit_a_phone() {
     let make = || PlaysDialog::new(env(), "Hard 9", None, plays.clone(), None);
     let h = assert_fits(make, &["Row0", "Close"]);
     assert!(h.texts().iter().any(|t| t == MODS), "{:?}", h.texts());
+    assert_ends_at_the_right(&h, "Close");
 }
 
 #[test]
@@ -301,7 +309,8 @@ fn the_shares_fit_a_phone() {
             Rc::new(|_, _| false),
         )
     };
-    assert_fits(make, &["Row0", "Close"]);
+    let h = assert_fits(make, &["Row0", "Close"]);
+    assert_ends_at_the_right(&h, "Close");
 }
 
 #[test]

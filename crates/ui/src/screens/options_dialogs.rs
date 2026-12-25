@@ -347,7 +347,7 @@ impl Screen for SharesDialog {
             &env,
             &buttons,
             &lines,
-            [x + 24.0, y + h - 30.0],
+            [x + 24.0, x + w - 24.0, y + h - 30.0],
         ));
         // Between the rows and the buttons.
         if self.copied.refused() {

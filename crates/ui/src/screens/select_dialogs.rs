@@ -1314,17 +1314,21 @@ pub(crate) fn button_lines(
     (lines, widths)
 }
 
-/// [`button_lines`]' buttons, the last line `bottom` high, from `x`.
+/// [`button_lines`]' buttons, the last line `bottom` high, from `x`; one
+/// alone on a line under others ends at `right`.
 pub(crate) fn place_button_lines(
     env: &Env,
     buttons: &[(&'static str, String, &'static str)],
     (lines, widths): &(Vec<Vec<usize>>, Vec<f32>),
-    [x, bottom]: [f32; 2],
+    [x, right, bottom]: [f32; 3],
 ) -> Vec<Actor> {
     let mut out = Vec::new();
     for (l, line) in lines.iter().enumerate() {
         let by = bottom - (lines.len() - 1 - l) as f32 * 50.0;
-        let mut bx = x;
+        let mut bx = match line[..] {
+            [i] if l > 0 => right - widths[i],
+            _ => x,
+        };
         for &i in line {
             let (name, label, kind) = &buttons[i];
             out.push(button(
@@ -1548,7 +1552,7 @@ impl Screen for PlaysDialog {
             &env,
             &buttons,
             &lines,
-            [x + 24.0, y + h - 30.0],
+            [x + 24.0, x + w - 24.0, y + h - 30.0],
         ));
         self.publish();
         // At first Start watches the chosen play.
