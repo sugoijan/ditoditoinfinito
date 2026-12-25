@@ -1931,7 +1931,7 @@ fn the_outline_is_whole_at_a_clipped_lists_edges() {
             Rc::new(|_, _| {}),
         ));
     };
-    let opens: [Open; 7] = [
+    let opens: [Open; 10] = [
         ("songs", &|h, e| select(h, e, false)),
         ("packs", &|h, e| select(h, e, true)),
         ("songs in packs", &|h, e| {
@@ -1951,6 +1951,18 @@ fn the_outline_is_whole_at_a_clipped_lists_edges() {
         ("a page", &|h, e| {
             h.push(sample::credits_page(e, &screens::credits::sample()))
         }),
+        ("the join page", &|h, e| {
+            h.push(screens::online::OnlineScreen::new(
+                e.clone(),
+                sample::online(ddi_ui::state::online::Platform::Web),
+                screens::online::OnlinePage::JoinLink,
+                Rc::new(|_, _| {}),
+            ))
+        }),
+        ("a stage's results", &|h, e| h.push(stage_results(e))),
+        ("the import's report", &|h, e| {
+            h.push(long_import_report(e, 60))
+        }),
     ];
     let mut cuts = Vec::new();
     for (size, design) in [
@@ -1963,7 +1975,9 @@ fn the_outline_is_whole_at_a_clipped_lists_edges() {
             open(&mut h, &env);
             h.run(0.5);
             let mut drawn = active_count(&h);
-            let walk = [("ArrowDown", 14), ("ArrowUp", 16)];
+            // Along the tabs too, where the first row is one of tabs.
+            let tabs = h.ui.actor("Tab.Stage").map_or(0, |_| 3);
+            let walk = [("ArrowDown", 14), ("ArrowUp", 16), ("ArrowRight", tabs)];
             let keys = walk.iter().flat_map(|&(k, n)| std::iter::repeat_n(k, n));
             for (step, key) in keys.enumerate() {
                 h.key(key, key);
@@ -1975,6 +1989,107 @@ fn the_outline_is_whole_at_a_clipped_lists_edges() {
             }
             assert!(drawn > 12, "{name} at {size:?}: {drawn} outlines");
         }
+    }
+    assert!(cuts.is_empty(), "{cuts:#?}");
+}
+
+/// A practice stage's results, on their tabs, before the others' are in.
+fn stage_results(env: &Env) -> screens::results::ResultsScreen {
+    use ddi_ui::screens::data::ResultsKind;
+    let room = ddi_ui::state::room::RoomClient::shared(0, 1);
+    let mut song = sample::select().songs.remove(0);
+    song.charts[0].digest = Some(ddi_chart::ChartDigest(1));
+    let stage = {
+        let mut r = room.borrow_mut();
+        r.set_rules_seen(true);
+        r.pick(&song, &song.charts[0]).unwrap();
+        for job in r.take_load_jobs() {
+            r.finish_load(&job, Ok(()));
+        }
+        r.set_ready(true).unwrap();
+        let now = r.now_ms() + 3_000;
+        r.tick(now);
+        r.take_stage_order().expect("the stage's order").stage
+    };
+    let mut data = sample::results();
+    data.kind = ResultsKind::Stage;
+    screens::results::ResultsScreen::new(env.clone(), data, Default::default())
+        .with_room(room, stage)
+}
+
+/// The report of an import of `songs` songs, each on a line of its list.
+fn long_import_report(env: &Env, songs: usize) -> screens::select_dialogs::ImportDialog {
+    use ddi_ui::screens::data::{ImportReportView, ImportView};
+    let view = ImportView {
+        report: Some(ImportReportView::Worded {
+            summary: format!("Imported {songs} songs."),
+            error: false,
+            sections: vec![(
+                "Songs".into(),
+                (0..songs).map(|i| format!("Song {i}")).collect(),
+            )],
+        }),
+        ..ImportView::default()
+    };
+    let view = Rc::new(std::cell::RefCell::new(view));
+    screens::select_dialogs::ImportDialog::new(env.clone(), view, None)
+}
+
+/// Round SM3: the outline is whole around every tile of every chooser
+/// Settings opens, over a phone held upright and sideways and a wide
+/// window (sideways, a tile with a note of two lines lost its bottom).
+#[test]
+fn the_outline_is_whole_around_every_choosers_tiles() {
+    use ddi_ui::state::settings::{Level, Settings};
+    use screens::chooser::{Area, ChooserDialog, Host};
+    use screens::options_choosers::{Entry, entry};
+    use screens::options_model::{OptionsModel, World};
+    let theme = Rc::new(Infinito::new());
+    let env = env(&theme);
+    let model = OptionsModel::new(Settings::default(), World::default());
+    let ids: Vec<String> = (model.data_at(Level::Advanced).sections.iter())
+        .flat_map(|s| s.options.iter().map(|o| o.id.clone()))
+        .collect();
+    let mut cuts = Vec::new();
+    // Where Settings puts them (`OptionsScreen::chooser_area_on`).
+    for (size, design, panel) in [
+        ([390.0, 844.0], COMPACT, [12.0, 50.0, 366.0, 782.0]),
+        ([844.0, 390.0], COMPACT, [12.0, 50.0, 820.0, 328.0]),
+        ([1280.0, 720.0], DESIGN, [32.0, 88.0, 1216.0, 584.0]),
+    ] {
+        let mut drawn = 0;
+        for id in &ids {
+            let Some(Entry::Tiles(spec)) = entry(&model, id) else {
+                continue;
+            };
+            let host = Host {
+                pick: Rc::new(|_, _, _| {}),
+                respec: Rc::new(|| None),
+                sound: None,
+                clock: None,
+            };
+            let area = Area {
+                screen: size,
+                zoom: 1.0,
+                panel,
+                upright: size[0] < size[1],
+            };
+            let mut h = harness(size, design);
+            let tiles = spec.tiles.len();
+            h.push(ChooserDialog::new(env.clone(), spec, area, host));
+            for _ in 0..=tiles {
+                h.run(0.2);
+                drawn += active_count(&h);
+                // Upright, Receptor snap's two pictures are wider than the
+                // panel (their least size), and the right one's end cut.
+                let wide = id == "receptor_snap" && size[0] < size[1];
+                if let Some(past) = outline_cut(&h).filter(|_| !wide) {
+                    cuts.push(format!("{id} at {size:?}, {:?}: {past:?}", h.ui.focused()));
+                }
+                h.key("ArrowRight", "ArrowRight");
+            }
+        }
+        assert!(drawn > 100, "{size:?}: {drawn} outlines");
     }
     assert!(cuts.is_empty(), "{cuts:#?}");
 }
@@ -2044,25 +2159,10 @@ fn a_list_reaches_past_its_edge_only_where_the_outline_stands() {
 /// rows are still cut at its rectangle.
 #[test]
 fn the_import_reports_outline_is_drawn_beside_its_rows() {
-    use ddi_ui::screens::data::{ImportReportView, ImportView};
     let theme = Rc::new(Infinito::new());
     let env = env(&theme);
     let mut h = harness([390.0, 844.0], COMPACT);
-    let view = ImportView {
-        report: Some(ImportReportView::Worded {
-            summary: "Imported 60 songs.".into(),
-            error: false,
-            sections: vec![(
-                "Songs".into(),
-                (0..60).map(|i| format!("Song {i}")).collect(),
-            )],
-        }),
-        ..ImportView::default()
-    };
-    let view = Rc::new(std::cell::RefCell::new(view));
-    h.push(ddi_ui::screens::select_dialogs::ImportDialog::new(
-        env, view, None,
-    ));
+    h.push(long_import_report(&env, 60));
     h.run(0.5);
     for _ in 0..6 {
         if h.ui.focused() != Some("Report") {
