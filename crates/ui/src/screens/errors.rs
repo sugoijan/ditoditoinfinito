@@ -125,13 +125,17 @@ pub fn kind_of(raw: &str) -> Option<FailureKind> {
 
 /// Whether `raw` names the place a reader stopped at as the JSON reader
 /// does ("… at line 183 column 17"): data cut short or not what it
-/// should be.
+/// should be. Anywhere in its words: a browser's own reader goes on after
+/// the place ("… of the JSON data").
 fn names_a_place(raw: &str) -> bool {
-    let digit = |c: char| c.is_ascii_digit();
+    // How many digits `s` starts with.
+    let digits = |s: &str| s.len() - s.trim_start_matches(|c: char| c.is_ascii_digit()).len();
     raw.split(" at line ").skip(1).any(|rest| {
-        rest.trim_start_matches(digit)
-            .strip_prefix(" column ")
-            .is_some_and(|column| column.starts_with(digit))
+        let line = digits(rest);
+        line > 0
+            && rest[line..]
+                .strip_prefix(" column ")
+                .is_some_and(|column| digits(column) > 0)
     })
 }
 
@@ -231,8 +235,15 @@ mod tests {
                 Some(Unreadable),
             ),
             ("expected value at line 1 column 1", Some(Unreadable)),
+            // Firefox's own reader's.
+            (
+                "SyntaxError: JSON.parse: unexpected character at line 1 column 1 of the JSON data",
+                Some(Unreadable),
+            ),
             // Words that name no such place say nothing.
             ("it stopped at line three", None),
+            ("it stopped at line  column 5", None),
+            ("it stopped at line 5 column x", None),
             ("a load failed", None),
             (
                 &format!("{FILES_REFUSED}: Error preparing Blob/File data"),
