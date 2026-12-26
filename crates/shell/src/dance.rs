@@ -19,6 +19,8 @@ struct Surface {
 #[derive(Default)]
 pub struct Preview {
     enabled: bool,
+    /// [`Preview::under_field`].
+    under_field: bool,
     look: Option<PlayLook>,
     frame: ddi_character::appearance::HandFrame,
     rect: [f32; 4],
@@ -111,6 +113,14 @@ impl Preview {
     pub fn behind_field(&self) -> bool {
         self.look.is_some()
     }
+    /// Whether the play has a hand drawn under its field, as a skin's quad
+    /// is (`ddi_render::Renderer::set_skins_drawn`): known from its
+    /// preload to the next play's, whatever the load rule does of the hand
+    /// and through a restart, so that the renderer's pipelines are not
+    /// made again as it comes and goes.
+    pub fn under_field(&self) -> bool {
+        self.under_field
+    }
     pub fn up_marker(&self) -> Option<[f32; 2]> {
         if !self.visible || !self.look.is_some_and(|l| l.guide) {
             return None;
@@ -196,18 +206,18 @@ impl Preview {
                 .charts
                 .get(chart)
                 .is_some_and(|c| settings.dancing_hand_in(&c.layout, config.opponents.is_some()));
-        if !enabled {
-            self.reset_preload();
-            self.preload_ready = true;
-            self.preload_key = Some(Vec::new());
-            return;
-        }
-        let song = song.shifted(shift);
-        let (rules, options) = match config.player_spec(&song, chart, settings) {
-            Ok(spec) => spec,
-            Err(e) => {
+        let play = enabled.then(|| {
+            let song = song.shifted(shift);
+            let spec = config.player_spec(&song, chart, settings)?;
+            Ok((song, spec))
+        });
+        let (song, (rules, options)) = match play {
+            Some(Ok(play)) => play,
+            // No hand: not wanted, or no play of this chart to give it.
+            off => {
                 self.reset_preload();
-                self.runtime_error = Some(e);
+                self.runtime_error = off.and_then(Result::err);
+                self.under_field = false;
                 self.preload_ready = true;
                 self.preload_key = Some(Vec::new());
                 return;
@@ -233,6 +243,7 @@ impl Preview {
         self.bind_player(&player, &c.layout, true, config.start);
         self.preload_key = Some(key);
         self.preload_ready = !self.enabled;
+        self.under_field = self.enabled && self.behind_field();
     }
 
     /// Whether nothing was preloaded since the song or the play changed

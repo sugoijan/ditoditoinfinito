@@ -675,7 +675,8 @@ mod tests {
 
 /// MSD's radar draws as it did before the DDI estimate's floor and
 /// difficulty marks (round Z3): its shape's geometry for fixed numbers,
-/// pinned on the code before (`crate::testing::rounded`).
+/// pinned on the code before (`crate::testing::rounded`). Round SM2: a
+/// frame's text names its clip's room, nothing drawn moved.
 #[cfg(test)]
 #[test]
 fn msd_s_shape_draws_as_pinned() {
@@ -683,7 +684,7 @@ fn msd_s_shape_draws_as_pinned() {
     let v = [24.3f32, 22.1, 18.0, 9.5, 23.0, 14.2, 11.0, 20.7];
     let mut s = DefaultHasher::new();
     crate::testing::rounded(&format!("{:?}", shape(&shares(&v), 64.0, COLORS))).hash(&mut s);
-    assert_eq!(s.finish(), 1930352012017716584);
+    assert_eq!(s.finish(), 9473656498752429879);
 }
 
 /// Round Z3: the DDI estimate's radar: a chart with no costs is a regular

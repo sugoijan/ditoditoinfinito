@@ -96,7 +96,7 @@ fn records() -> Vec<(String, String)> {
                     out.push((case.clone(), hash(&h)));
                     // Copied: the shell says the text is on the clipboard.
                     h.tap(PointerKind::Mouse, "Copy");
-                    h.ui.broadcast(crate::Message::new(crate::request::TEXT_COPIED));
+                    h.answer_copy(true);
                     h.run(1.0);
                     out.push((format!("{case} copied"), hash(&h)));
                 }

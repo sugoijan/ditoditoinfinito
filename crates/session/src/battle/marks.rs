@@ -9,7 +9,9 @@
 //! is sent to the room, and nothing is kept.
 //!
 //! Each rule is a pure function of [`Facts`]; [`super::Battle::mark_facts`]
-//! gathers those, in practice and online alike. What each reads:
+//! gathers those, in practice and online alike, and
+//! [`super::Battle::marks_now`] is the way to a play's marks. What each
+//! reads:
 //!
 //! - Knockout: an attack the player sent was still active on its
 //!   recipient when that recipient went out. Active as the ledger has it
@@ -24,7 +26,9 @@
 //!   moment under Play on), a CPU the room computes here its own play.
 //!   Where the stream has not said the recipient went out by the play's
 //!   end (behind, or still in), that attack gives no knockout: the mark
-//!   is never guessed.
+//!   is never guessed. In a stage of two the win's line says the
+//!   knockout too, so it is read once for both
+//!   (`super::Battle::say_win`, [`Facts::knockout`]).
 //! - Climbed back (Charts: Adaptive): a step down, a step up after it,
 //!   and the chart the play ends on standing at or above the one it
 //!   started on (the stage's ladder's heights, `Battle::rung_height`).
@@ -35,17 +39,17 @@
 //! - Never in trouble: the player's life never under
 //!   [`NEVER_IN_TROUBLE_LIFE`] over the whole play, in a stage where at
 //!   least one attack's shocks reached their field (went into their play),
-//!   and no shock still to come before the play's own end (review 8).
+//!   and no shock that may still land ([`may_land`]).
 //!
-//! The facts are read at the stage's end moment, which comes once every
-//! note is judged and the last one has ended, up to a second before the
-//! play finishes (`ddi_engine::player::END_MARGIN`): in that second a
-//! shock due before the play's own end may still be stepped on, so it
-//! counts as pending (every shock dodged and never in trouble are not
-//! given while one is); one due after it never lands, and blocks every
-//! shock dodged alone. A knockout whose recipient goes out in that
-//! second is not read: the mark is not given (never guessed). (Proposed,
-//! review 8: the marks keep their moment, the stage's end line.)
+//! The facts are read once, at the stage's end moment: every note judged,
+//! the last one ended and no battle shock left that may still be stepped
+//! on before the play finishes ([`may_land`]), up to a second after the
+//! last note (`ddi_engine::player::END_MARGIN`), at the latest as the play
+//! finishes. So the lamp told there and the marks are those the play ends
+//! with. A shock whose window opens after the play's own end never lands:
+//! it is not waited for, and blocks every shock dodged alone. A knockout
+//! whose recipient goes out after the end moment is not read: the mark is
+//! not given (never guessed).
 
 use ddi_library::announcer::BattleMark;
 
@@ -83,9 +87,8 @@ pub struct Shocks {
     pub avoided: u32,
     /// Neither yet: still to come or inside their window.
     pub pending: u32,
-    /// Of those pending, the ones due before the play's own end (its
-    /// last note's end and a second, `ddi_engine::Player::end_time`),
-    /// while it has not finished: they may still be stepped on.
+    /// Of those pending, the ones that may still be stepped on
+    /// ([`may_land`]).
     pub due: u32,
 }
 
@@ -96,11 +99,30 @@ impl Shocks {
     }
 }
 
+/// How many battle shocks of the play `human` may still be stepped on:
+/// neither stepped on nor avoided, their window opening before the play's
+/// own end (`ddi_engine::Player::end_time`: its last note's end and a
+/// second), while it has not finished. None outside a battle.
+pub fn may_land(human: &ddi_engine::Player) -> u32 {
+    use ddi_engine::battle::HazardState;
+    let Some(h) = human.hazards().filter(|_| !human.finished()) else {
+        return 0;
+    };
+    let end = human.end_time() + h.window();
+    h.mines()
+        .iter()
+        .filter(|m| m.state == HazardState::Pending && m.seconds < end)
+        .count() as u32
+}
+
 /// What the marks are read from, at a stage's play's end.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Facts {
     /// The attacks the player sent.
     pub sent: Vec<Sent>,
+    /// The knockout as the win's line of a stage of two read it, where
+    /// one did: the mark goes by it, not by `sent` as it is now.
+    pub knockout: Option<bool>,
     /// Their steps, where the stage's charts adapt.
     pub climb: Option<Climb>,
     /// Their battle shocks, where any went into the play.
@@ -140,12 +162,14 @@ pub fn never_in_trouble(shocks: Option<Shocks>, lowest_life: f32) -> bool {
     shocks.is_some_and(|s| s.total() >= 1 && s.due == 0) && lowest_life >= NEVER_IN_TROUBLE_LIFE
 }
 
-/// The marks earned, highest first.
+/// The feats done, highest first, whatever came of the play: whether they
+/// are its player's marks (it competes, has not failed, is under DDI) is
+/// [`super::Battle::marks_now`]'s to say.
 pub fn earned(f: &Facts) -> Vec<BattleMark> {
     BattleMark::ALL
         .into_iter()
         .filter(|m| match m {
-            BattleMark::Knockout => knockout(&f.sent),
+            BattleMark::Knockout => f.knockout.unwrap_or_else(|| knockout(&f.sent)),
             BattleMark::ClimbedBack => f.climb.as_ref().is_some_and(climbed_back),
             BattleMark::EveryShockDodged => f.shocks.is_some_and(every_shock_dodged),
             BattleMark::NeverInTrouble => never_in_trouble(f.shocks, f.lowest_life),
@@ -287,6 +311,7 @@ mod tests {
     fn the_marks_earned_come_highest_first() {
         let all = Facts {
             sent: vec![sent(0, 10, Some(5))],
+            knockout: None,
             climb: Some(Climb {
                 start: 0,
                 steps: vec![(false, -1), (true, 0)],
@@ -313,6 +338,16 @@ mod tests {
             earned(&some),
             [BattleMark::EveryShockDodged, BattleMark::NeverInTrouble]
         );
+        // The knockout goes by the win's line, where one read it.
+        let line_said = |knockout, f: &Facts| {
+            earned(&Facts {
+                knockout: Some(knockout),
+                ..f.clone()
+            })
+            .contains(&BattleMark::Knockout)
+        };
+        assert!(!line_said(false, &all));
+        assert!(line_said(true, &some));
         assert_eq!(earned(&Facts::default()), []);
         assert_eq!(names(&[]), "none");
     }

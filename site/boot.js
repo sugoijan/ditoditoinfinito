@@ -193,6 +193,14 @@
       }
     }
   };
+  // The art stops for good: nothing lays it out again, which would
+  // start its frames anew.
+  const stopArt = () => {
+    window.removeEventListener("resize", fit);
+    if (art()) {
+      art().stop();
+    }
+  };
   // The bar never goes back, and an unknown amount keeps it where
   // it is: it starts at the 4% the stylesheet draws it at.
   const setProgress = (value) => {
@@ -286,9 +294,7 @@
     report("boot_" + String(code).replace(/-/g, "_"), "");
     state.blocked = { code: code || "blocked", message, hint, detail };
     applyState();
-    if (art()) {
-      art().stop();
-    }
+    stopArt();
   };
   const CRASH_RELOADS_KEY = "ddi.crash.reloads";
   const CRASH_MAX_RELOADS = 2;
@@ -333,11 +339,17 @@
     state.ready = true;
     const fill = art() ? art().finish() : 0;
     window.setTimeout(applyState, fill);
-    window.setTimeout(() => art() && art().stop(), fill + 400);
+    window.setTimeout(stopArt, fill + 400);
     // A session that stays healthy for a while earns fresh crash-reload
     // budget; a boot-loop burns through it and lands on the overlay.
     window.setTimeout(clearCrashReloads, CRASH_COUNTER_RESET_MS);
     return fill;
+  };
+  // The art's canvas, as large as the window, let go: the game says when
+  // (crates/web/src/boot.rs, `drawn`), once the shell has faded out.
+  const letGo = () => {
+    stopArt();
+    dom.canvas.width = dom.canvas.height = 0;
   };
   // `message` and `hint` the keys of its lines, `detail` the error's
   // own words.
@@ -352,6 +364,7 @@
       root.shell.classList.remove("is-ready");
     }
     applyState();
+    stopArt();
   };
   // A crashed wasm instance cannot be resumed; recovery is teardown +
   // reload. Reload automatically a couple of times, then fall back to
@@ -417,6 +430,7 @@
     setStartProgress,
     fail,
     ready,
+    letGo,
     crash,
   };
   // The rest of the language's lines, asked for at once (a small file):

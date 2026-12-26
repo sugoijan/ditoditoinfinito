@@ -24,6 +24,7 @@ use std::rc::{Rc, Weak};
 use crate::component::{Callback, Component, Context, NodeRef};
 use ddi_engine::PadUse;
 use ddi_l10n::msg::notices as nm;
+use ddi_platform::browser::Browser;
 use ddi_ui::UiRequest;
 use ddi_ui::screens::data::{Notice, style_name};
 use ddi_ui::screens::import_report::step_text;
@@ -900,7 +901,7 @@ fn shell_call(shared: &Rc<Shared>, call: SelectCall, cx: &mut ddi_ui::Cx) {
             // gesture (a key, a click, a tap; WebKit counts no pad press,
             // and there the preview waits for a tap), so its preview can
             // read it.
-            if !(from_pad && is_webkit())
+            if !(from_pad && crate::web::browser() == Browser::WebKit)
                 && let Some(id) = &song
             {
                 ask_folder(shared, id);
@@ -938,7 +939,12 @@ fn shell_call(shared: &Rc<Shared>, call: SelectCall, cx: &mut ddi_ui::Cx) {
                         entry, chart, &settings,
                     )?;
                     crate::songs::note_shown_chart(entry, chart, c.layout.clone());
-                    Some(c)
+                    // In a room, as the stage's own skin.
+                    let stage = shared
+                        .room
+                        .as_ref()
+                        .map(|which| which.room().borrow().stage_may_have_shocks());
+                    Some(c.on_stage(stage))
                 });
                 if let Some(c) = controls {
                     *shared.warm.borrow_mut() = Some(Rc::new(c));
@@ -1149,12 +1155,6 @@ fn pick_folder(link: crate::component::Scope<SelectPage>, copy: bool) {
             }
         }
     });
-}
-
-fn is_webkit() -> bool {
-    web_sys::window()
-        .and_then(|w| w.navigator().user_agent().ok())
-        .is_some_and(|ua| ua.contains("AppleWebKit") && !ua.contains("Chrome"))
 }
 
 /// The page's own listeners: a gesture readies the previews' audio (in

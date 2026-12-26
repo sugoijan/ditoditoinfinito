@@ -271,6 +271,9 @@ pub struct Shell {
     close_after_play: bool,
     /// Chart ratings made in the background (`crate::ratings`).
     ratings: crate::ratings::Ratings,
+    /// The curves the player's level is made of, for the experimental
+    /// remarks (`crate::expected`).
+    level_curves: crate::expected::LevelCurves,
     /// What the shell does last as it quits, before the process ends with
     /// the window still open (`Shell::exit`): the lines printed at exit.
     pub on_exit: Option<OnExit>,
@@ -466,6 +469,20 @@ impl Shell {
                     ui.push(crate::calibrate::menu(env, &songs, Some(sound.clone())));
                 }));
             }
+            // Where a sound check goes on to, as the start menu does.
+            {
+                let (songs, sound) = (songs.clone(), sound.clone());
+                play.onward = Some(Rc::new(move |env: &ThemeEnv, ui: &mut Ui, next| {
+                    use ddi_ui::state::sound_check::Next;
+                    let sound = Some(sound.clone());
+                    match next {
+                        Next::Songs => ui.push(crate::songs::screen(env, &songs, sound)),
+                        Next::Multiplayer => {
+                            ui.push(crate::room::home(env, Some(songs.clone()), sound));
+                        }
+                    }
+                }));
+            }
             // Settings over the results, as song select opens them.
             play.settings = Some(crate::songs::open_fn(songs, Some(sound.clone())));
             theme = Some((env, look));
@@ -543,6 +560,7 @@ impl Shell {
             quit_ready: false,
             close_after_play: false,
             ratings: Default::default(),
+            level_curves: Default::default(),
             on_exit: None,
             theme,
             loaded: false,
@@ -1475,15 +1493,11 @@ impl Shell {
                 UiRequest::Quit => self.request_quit(),
                 // The web's alone (desktop needs a newer build).
                 UiRequest::Reload => {}
-                UiRequest::CopyText(text) => {
+                UiRequest::CopyText(text, number) => {
                     // What the screen says of it: Copied, or that the
                     // clipboard refused it.
-                    let name = if crate::os::copy(&text).is_ok() {
-                        ddi_ui::request::TEXT_COPIED
-                    } else {
-                        ddi_ui::request::COPY_REFUSED
-                    };
-                    answers.push(Message::new(name));
+                    let copied = crate::os::copy(&text).is_ok();
+                    answers.push(ddi_ui::request::copy_answer(copied, number));
                 }
                 UiRequest::Paste => {
                     if let Some(text) = crate::os::paste() {
@@ -2010,6 +2024,7 @@ impl Shell {
                 self.ratings
                     .poll(self.play.playing(), songs.wake.borrow().as_ref())
             });
+            songs.level_curves(&mut self.level_curves, self.play.playing());
             crate::start_log::part("library's news", || songs.poll(&mut self.ui));
             // `--edit`: the editor once the library has the song.
             if let Some((env, _)) = &self.theme
@@ -2100,7 +2115,11 @@ impl Shell {
             }
         }
         // Sound moves on (a preview settled, decoded, looped).
-        let sound_at = crate::start_log::part("sound", || self.sound.borrow_mut().tick());
+        let sound_at = crate::start_log::part("sound", || {
+            let mut sound = self.sound.borrow_mut();
+            sound.audio.set_quiet(self.play.playing());
+            sound.tick()
+        });
         sound_at.into_iter().chain(studio_at).min()
     }
 
@@ -2163,9 +2182,7 @@ impl Shell {
             {
                 o.devices_changed();
             }
-            if self.play.watcher.probe(audio, display) && self.play.playing() {
-                self.play.feed.borrow_mut().device_changed = true;
-            }
+            self.play.devices_seen(audio, display);
         }
         self.play.watcher.checked.map(|c| c + crate::devices::EVERY)
     }
@@ -3544,9 +3561,19 @@ fn title_screen(
         env.clone(),
         quit,
         Rc::new(move |choice, cx| {
+            use ddi_ui::state::sound_check::Next;
             use theme_screens::start::Choice;
             sound.borrow_mut().pause();
+            // The sound output's check first, where it is asked for: it
+            // goes on to the next screen itself (`Host::onward`).
+            let checked = |next| {
+                songs
+                    .as_ref()
+                    .is_some_and(|s| s.check_sound(&sound.borrow().audio, next))
+            };
             match choice {
+                Choice::Multiplayer if checked(Next::Multiplayer) => {}
+                Choice::Singleplayer if checked(Next::Songs) => {}
                 // The multiplayer home.
                 Choice::Multiplayer => {
                     cx.push(crate::room::home(&e, songs.clone(), Some(sound.clone())));

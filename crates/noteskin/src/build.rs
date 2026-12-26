@@ -4,6 +4,8 @@
 //! metrics give (`NoteSkins/common/common/`, 5_1-new). Whatever needs the
 //! skin's Lua is drawn by the built-in skin, with a note why.
 
+use std::collections::{BTreeMap, BTreeSet};
+
 use ddi_actor::commands::{Arg, Call, parse};
 use ddi_actor::{Actor, Kind, Model, ModelMaterial, Problems, Sprite, State};
 
@@ -120,7 +122,7 @@ pub struct ProbeSizes {
         (usize, String),
         Result<Vec<crate::component::SvgComponent>, String>,
     >,
-    asked_components: std::cell::RefCell<Vec<(usize, String)>>,
+    asked_components: std::cell::RefCell<BTreeMap<(usize, String), BTreeSet<String>>>,
 }
 
 impl ProbeSizes {
@@ -131,19 +133,16 @@ impl ProbeSizes {
             probe: true,
             asked: std::cell::RefCell::new(Vec::new()),
             components: std::collections::HashMap::new(),
-            asked_components: std::cell::RefCell::new(Vec::new()),
+            asked_components: Default::default(),
         }
     }
 
-    /// The component files asked for since the last call, sorted, each
-    /// once: the shell reads each ([`crate::component::part_documents`]),
-    /// draws its parts, and keeps what it found in
-    /// [`ProbeSizes::components`].
-    pub fn take_asked_components(&self) -> Vec<(usize, String)> {
-        let mut asked = self.asked_components.take();
-        asked.sort();
-        asked.dedup();
-        asked
+    /// The component files asked for since the last call, each with the
+    /// ids of the components asked of it, sorted: the shell reads each
+    /// ([`crate::component::part_documents`]), draws those components'
+    /// parts, and keeps what it found in [`ProbeSizes::components`].
+    pub fn take_asked_components(&self) -> BTreeMap<(usize, String), BTreeSet<String>> {
+        self.asked_components.take()
     }
 
     /// The images asked for since the last call, sorted, each once.
@@ -179,12 +178,17 @@ impl Images for ProbeSizes {
         let Dir::Folder(i) = dir else {
             return Some(Err("not a file of the skin".into()));
         };
-        let key = (i, path.to_string());
-        if self.probe && !self.components.contains_key(&key) {
-            self.asked_components.borrow_mut().push(key);
-            return None;
+        self.components.get(&(i, path.to_string())).cloned()
+    }
+
+    fn ask_component(&self, dir: Dir, path: &str, id: &str) {
+        if let Dir::Folder(i) = dir
+            && self.probe
+        {
+            let mut asked = self.asked_components.borrow_mut();
+            let ids = asked.entry((i, path.to_string())).or_default();
+            ids.insert(id.to_string());
         }
-        self.components.get(&key).cloned()
     }
 }
 
@@ -196,8 +200,8 @@ pub trait Images {
     /// The GPU's largest texture side.
     fn max_size(&self) -> u32;
     /// The components of an SVG file of the skin (`crate::component`),
-    /// their parts drawn as images at their [`part_path`]s; `None` while
-    /// they are not read yet.
+    /// the parts of those asked for ([`Images::ask_component`]) drawn as
+    /// images at their [`part_path`]s; `None` while they are not read yet.
     ///
     /// [`part_path`]: crate::component::part_path
     fn components(
@@ -207,6 +211,8 @@ pub trait Images {
     ) -> Option<Result<Vec<crate::component::SvgComponent>, String>> {
         None
     }
+    /// Component `id` of a file not read yet is one the skin draws.
+    fn ask_component(&self, _dir: Dir, _path: &str, _id: &str) {}
 }
 
 /// A built element.

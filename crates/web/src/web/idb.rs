@@ -7,12 +7,19 @@
 //! private windows have no OPFS, and Safari only gained main-thread writes in
 //! version 26.
 //!
-//! Every write issues all its requests synchronously inside one transaction
-//! and then awaits the transaction's `complete` event, so no transaction is
-//! ever left idle across an `await` (older Safari auto-committed those).
+//! Every write is one transaction, whose `complete` event it awaits. A
+//! transaction commits by itself once it has no request under way and the
+//! events of the last one are over, so none is ever left idle across an
+//! `await`: a read, and a write without files, asks for everything at once;
+//! a write with files asks for one request at a time ([`Db::write`] says
+//! why), each in the microtasks of the last one's `success`, while the
+//! transaction is still active. Nothing else may be awaited between those
+//! (a file read, a fetch, a timer): the transaction would commit with what
+//! was asked so far, and "all or nothing" would be lost without an error.
 
 use std::cell::RefCell;
 
+use ddi_ui::screens::errors::FILES_REFUSED;
 use gloo::events::EventListener;
 use js_sys::{Array, Function, Promise};
 use wasm_bindgen::{JsCast, JsValue};
@@ -68,18 +75,34 @@ pub(crate) enum Write {
     },
 }
 
-fn err(context: &str, e: impl Into<JsValue>) -> String {
-    let e: JsValue = e.into();
-    let text = e
-        .dyn_ref::<js_sys::Error>()
-        .map(|e| String::from(e.message()))
-        .or_else(|| {
-            e.dyn_ref::<web_sys::DomException>()
-                .map(|e| format!("{}: {}", e.name(), e.message()))
-        })
-        .unwrap_or_else(|| format!("{e:?}"));
-    format!("{context}: {text}")
+impl Write {
+    fn has_file(&self) -> bool {
+        matches!(self, Write::Put { value, .. } if value.is_instance_of::<web_sys::Blob>())
+    }
+
+    /// The write asked for in `tx`.
+    fn ask(self, tx: &IdbTransaction) -> Result<IdbRequest, JsValue> {
+        match self {
+            Write::Put { store, key, value } => tx
+                .object_store(store)?
+                .put_with_key(&value, &JsValue::from_str(&key)),
+            Write::Delete { store, key } => {
+                tx.object_store(store)?.delete(&JsValue::from_str(&key))
+            }
+            Write::Clear { store } => tx.object_store(store)?.clear(),
+            Write::DeletePrefix { store, prefix } => tx
+                .object_store(store)?
+                .delete(&prefix_range(&prefix)?.into()),
+        }
+    }
 }
+
+fn err(context: &str, e: impl Into<JsValue>) -> String {
+    format!("{context}: {}", super::error_words(&e.into()))
+}
+
+/// What a write that was not kept was doing.
+const WRITING: &str = "writing the song library";
 
 /// Resolves with the request's result once it fires `success`, rejects on
 /// `error`. The listeners are removed when the future is dropped, so a
@@ -113,23 +136,42 @@ async fn request(req: &IdbRequest) -> Result<JsValue, JsValue> {
     result
 }
 
-/// Resolves when the transaction commits, rejects when it aborts. A failed
-/// request aborts the transaction; only by `abort` is `tx.error` set (a
-/// request's `error` event bubbles here first, while it is still null).
+/// [`request`] in `tx`, whose own error is told first, as by [`complete`].
+async fn request_in(tx: &IdbTransaction, req: &IdbRequest) -> Result<JsValue, JsValue> {
+    request(req)
+        .await
+        .map_err(|e| tx.error().map_or(e, JsValue::from))
+}
+
+/// Resolves when the transaction commits, rejects when it fails: with its
+/// own error where it has one (no storage left, as it commits or before,
+/// which ends its requests with a mere `AbortError`), else with that of
+/// the first request that failed. A failed request's `error` bubbles here
+/// before the `abort` it brings, and is not waited past: WebKit can leave
+/// a transaction there, with neither `abort` nor `complete` ([`Db::write`]
+/// keeps that from happening).
 async fn complete(tx: &IdbTransaction) -> Result<(), JsValue> {
     let mut listeners = Vec::new();
     let promise = Promise::new(&mut |resolve: Function, reject: Function| {
         listeners.push(EventListener::once(tx, "complete", move |_| {
             let _ = resolve.call0(&JsValue::NULL);
         }));
-        let t = tx.clone();
-        listeners.push(EventListener::once(tx, "abort", move |_| {
-            let e = t.error().map(JsValue::from);
+        // Whichever comes first settles the promise; the other does nothing.
+        let fail = move |e: Option<web_sys::DomException>| {
+            let e = e.map(JsValue::from);
             let _ = reject.call1(
                 &JsValue::NULL,
                 &e.unwrap_or_else(|| JsValue::from_str("transaction aborted")),
             );
+        };
+        let failed = fail.clone();
+        let t = tx.clone();
+        listeners.push(EventListener::once(tx, "error", move |e| {
+            let request = e.target().and_then(|t| t.dyn_into::<IdbRequest>().ok());
+            failed(t.error().or_else(|| request?.error().ok().flatten()));
         }));
+        let t = tx.clone();
+        listeners.push(EventListener::once(tx, "abort", move |_| fail(t.error())));
     });
     let result = JsFuture::from(promise).await.map(|_| ());
     drop(listeners);
@@ -158,6 +200,8 @@ thread_local! {
     static OPENING: RefCell<Option<Promise>> = const { RefCell::new(None) };
     /// An open waited for another tab (see [`blocked`]).
     static BLOCKED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    /// This browser keeps files here ([`Db::try_file`]).
+    static KEEPS_FILES: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
 /// Whether opening the library is waiting for another tab to close its
@@ -237,16 +281,9 @@ impl Db {
                 }
             }
         });
-        let db = request(&open).await.map_err(|e| {
-            let e = err("opening the song library", e);
-            // This tab's code is older than the library (the game was
-            // updated in another tab).
-            if e.contains("VersionError") {
-                "the game was updated in another tab; reload this one".to_string()
-            } else {
-                e
-            }
-        })?;
+        let db = request(&open)
+            .await
+            .map_err(|e| err("opening the song library", e))?;
         Ok(db.unchecked_into())
     }
 
@@ -389,7 +426,47 @@ impl Db {
             .collect())
     }
 
+    /// Finds out whether this browser keeps files here, once: before the
+    /// first write with one, a byte put in a transaction of its own.
+    /// Playwright's WebKit refuses files in a context that leaves nothing
+    /// behind, as a private window does, and where the refused put is not
+    /// its transaction's first request, that transaction never ends and
+    /// every later one of the page, reads too, waits behind it for good.
+    /// Here it is the first, and the transaction ends as it should. Asked
+    /// too before a file is fetched only to be kept.
+    pub(crate) async fn try_file(&self) -> Result<(), String> {
+        if KEEPS_FILES.get() {
+            return Ok(());
+        }
+        let file = super::files::bytes_blob(&[0], "")?;
+        let tx = self.transaction(&[FILES], IdbTransactionMode::Readwrite)?;
+        let put = tx
+            .object_store(FILES)
+            .and_then(|s| s.put_with_key(&file, &"trial".into()));
+        let tried = match put {
+            Ok(put) => request_in(&tx, &put).await,
+            Err(e) => Err(e),
+        };
+        tried.map_err(|e| {
+            let full = e
+                .dyn_ref::<web_sys::DomException>()
+                .is_some_and(|e| e.name() == "QuotaExceededError");
+            err(if full { WRITING } else { FILES_REFUSED }, e)
+        })?;
+        // Taken back by the abort, never by a delete: of a file put and
+        // deleted in one transaction, WebKit gives the bytes to the next
+        // file stored, found once the page is loaded again.
+        let _ = tx.abort();
+        KEEPS_FILES.set(true);
+        Ok(())
+    }
+
     /// Applies every write in one read-write transaction: all or nothing.
+    /// Writes with a file are asked for one at a time, each once the one
+    /// before it is done: where WebKit cannot read a file it is to store
+    /// (gone from the disk since it was picked) while an earlier request
+    /// still runs, such as the old files' delete, the transaction never
+    /// ends and every later one of the page waits behind it for good.
     pub(crate) async fn write(&self, writes: Vec<Write>) -> Result<(), String> {
         let mut stores: Vec<&str> = writes
             .iter()
@@ -405,38 +482,21 @@ impl Db {
         if stores.is_empty() {
             return Ok(());
         }
-        let tx = self.transaction(&stores, IdbTransactionMode::Readwrite)?;
-        let issued = writes.into_iter().try_for_each(|w| -> Result<(), JsValue> {
-            match w {
-                Write::Put { store, key, value } => {
-                    tx.object_store(store)?
-                        .put_with_key(&value, &JsValue::from_str(&key))?;
-                }
-                Write::Delete { store, key } => {
-                    tx.object_store(store)?.delete(&JsValue::from_str(&key))?;
-                }
-                Write::Clear { store } => {
-                    tx.object_store(store)?.clear()?;
-                }
-                Write::DeletePrefix { store, prefix } => {
-                    tx.object_store(store)?
-                        .delete(&prefix_range(&prefix)?.into())?;
-                }
-            }
-            Ok(())
-        });
-        if let Err(e) = issued {
-            let _ = tx.abort();
-            return Err(err("writing the song library", e));
+        let files = writes.iter().any(Write::has_file);
+        if files {
+            self.try_file().await?;
         }
-        complete(&tx).await.map_err(|e| {
-            let e = err("writing the song library", e);
-            if e.contains("QuotaExceeded") {
-                "the browser ran out of storage for imported songs, noteskins and announcers"
-                    .to_string()
-            } else {
-                e
+        let tx = self.transaction(&stores, IdbTransactionMode::Readwrite)?;
+        for w in writes {
+            let asked = w.ask(&tx).map_err(|e| {
+                let _ = tx.abort();
+                err(WRITING, e)
+            })?;
+            if files {
+                // (The only `await` this loop may have: the module's docs.)
+                request_in(&tx, &asked).await.map_err(|e| err(WRITING, e))?;
             }
-        })
+        }
+        complete(&tx).await.map_err(|e| err(WRITING, e))
     }
 }

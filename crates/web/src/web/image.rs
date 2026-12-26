@@ -51,34 +51,47 @@ pub(crate) async fn decode_sized(
     blob: &Blob,
     max_side: u32,
 ) -> Result<(ImageBitmap, (u32, u32)), String> {
+    let full = whole(blob).await?;
+    let (w, h) = (full.width(), full.height());
+    if w.max(h) <= max_side {
+        return Ok((full, (w, h)));
+    }
+    let scaled = scaled(&full, max_side).await;
+    full.close();
+    scaled.map(|s| (s, (w, h)))
+}
+
+/// Decodes `blob` at its own size.
+pub(crate) async fn whole(blob: &Blob) -> Result<ImageBitmap, String> {
     let window = web_sys::window().ok_or("no window")?;
     let full = bitmap("decode image", |options| match options {
         Some(o) => window.create_image_bitmap_with_blob_and_image_bitmap_options(blob, o),
         None => window.create_image_bitmap_with_blob(blob),
     })
     .await?;
-    let (w, h) = (full.width(), full.height());
-    if w == 0 || h == 0 {
+    if full.width() == 0 || full.height() == 0 {
         return Err("empty image".into());
     }
-    if w.max(h) <= max_side {
-        return Ok((full, (w, h)));
-    }
+    Ok(full)
+}
+
+/// A copy of `full` scaled down, keeping the aspect ratio, so neither side
+/// exceeds `max_side` (as it is where neither does).
+pub(crate) async fn scaled(full: &ImageBitmap, max_side: u32) -> Result<ImageBitmap, String> {
+    let window = web_sys::window().ok_or("no window")?;
+    let (w, h) = (full.width(), full.height());
     let scale = f64::from(max_side) / f64::from(w.max(h));
-    let resize = |o: &ImageBitmapOptions| {
-        o.set_resize_width(((f64::from(w) * scale).round() as u32).max(1));
-        o.set_resize_height(((f64::from(h) * scale).round() as u32).max(1));
-        o.set_resize_quality(ResizeQuality::High);
-    };
-    let scaled = bitmap("resize image", |options| {
+    bitmap("resize image", |options| {
         let fallback = ImageBitmapOptions::new();
         let o = options.unwrap_or(&fallback);
-        resize(o);
-        window.create_image_bitmap_with_image_bitmap_and_image_bitmap_options(&full, o)
+        if scale < 1.0 {
+            o.set_resize_width(((f64::from(w) * scale).round() as u32).max(1));
+            o.set_resize_height(((f64::from(h) * scale).round() as u32).max(1));
+            o.set_resize_quality(ResizeQuality::High);
+        }
+        window.create_image_bitmap_with_image_bitmap_and_image_bitmap_options(full, o)
     })
-    .await;
-    full.close();
-    scaled.map(|s| (s, (w, h)))
+    .await
 }
 
 /// A bitmap from `make`, given options asking for unmultiplied colors
@@ -115,13 +128,13 @@ pub(crate) async fn bitmap(
         .map_err(|e| js_err(what, e))
 }
 
-/// Rasterises an SVG (already checked, `ddi_noteskin::svg`) with the
+/// Rasterizes an SVG (already checked, `ddi_noteskin::svg`) with the
 /// browser, at `at` pixels: where the SVG worker
 /// (`svg.rs`) does not draw, and for tests comparing the two. The browser
 /// draws it through an image element, which runs no script and loads
 /// nothing, onto a canvas of the final size, so the vector art is drawn at
 /// that size rather than scaled up.
-pub(crate) async fn rasterise_svg(text: &str, at: (u32, u32)) -> Result<ImageBitmap, String> {
+pub(crate) async fn rasterize_svg(text: &str, at: (u32, u32)) -> Result<ImageBitmap, String> {
     let window = web_sys::window().ok_or("no window")?;
     let document = window.document().ok_or("no document")?;
     let (w, h) = at;
@@ -146,7 +159,7 @@ pub(crate) async fn rasterise_svg(text: &str, at: (u32, u32)) -> Result<ImageBit
             f64::from(h),
         )
         .map_err(|e| js_err("draw SVG", e))?;
-    bitmap("rasterise SVG", |options| match options {
+    bitmap("rasterize SVG", |options| match options {
         Some(o) => {
             window.create_image_bitmap_with_html_canvas_element_and_image_bitmap_options(&canvas, o)
         }

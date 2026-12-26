@@ -508,6 +508,25 @@ impl Screen for Leaver {
     }
 }
 
+/// Asked for from outside the screen's events, a navigation is the
+/// screen's own: it leaves first, its focus still known, and one leaving
+/// already goes nowhere else.
+#[test]
+fn a_shells_navigation_leaves_as_the_screens_own() {
+    let mut h = Harness::new([640.0, 360.0], [640.0, 360.0], 1.0, TextMode::Mirror);
+    assert!(!h.ui.navigate("#/none".into()), "no screen to leave");
+    h.push(Leaver("#/other"));
+    h.run(0.1);
+    assert!(h.ui.navigate("#/select".into()));
+    assert_eq!(h.ui.layers()[0].phase, "out");
+    assert_eq!(h.ui.focused(), Some("Btn"));
+    assert!(!h.ui.navigate("#/late".into()), "on its way already");
+    h.run(0.1);
+    assert!(h.requests.is_empty(), "not before it has left");
+    h.run(0.15);
+    assert_eq!(h.requests, [UiRequest::Navigate("#/select".into())]);
+}
+
 #[test]
 fn a_navigation_leaves_the_screen_first() {
     for (what, dx) in [("#/select", 50.0), ("back", -50.0)] {
@@ -687,6 +706,42 @@ fn a_pushed_screen_waits_for_the_one_under_it_which_comes_back() {
         phases(&h),
         vec![("under".to_string(), "covered"), ("over".to_string(), "in")]
     );
+}
+
+/// The page's own focus (what the web keeps in the page's history
+/// entries) is its first screen's, whatever is over it: a dialog of its
+/// own or a shell's, a screen pushed, a popup.
+#[test]
+fn the_pages_own_focus_is_never_its_dialogs() {
+    let mut h = Harness::new([640.0, 360.0], [640.0, 360.0], 1.0, TextMode::Mirror);
+    assert_eq!(h.ui.page_focused(), None, "no page yet");
+    h.push(Wheel {
+        log: Rc::default(),
+        frames: 0,
+    });
+    h.run(0.1);
+    h.key("ArrowDown", "ArrowDown");
+    let own = h.ui.focused().map(str::to_string);
+    assert!(own.is_some());
+    let page = |h: &Harness| h.ui.page_focused().map(str::to_string);
+    assert_eq!(page(&h), own, "alone, what is focused");
+    h.ui.broadcast(Message::new("Popup"));
+    h.run(0.1);
+    assert_eq!(page(&h), own);
+    // Its own dialog, and a screen pushed from it.
+    h.ui.broadcast(Message::new("Dialog"));
+    h.run(0.1);
+    assert_eq!(h.ui.focused(), Some("Go"));
+    assert_eq!(page(&h), own);
+    // A shell's notice over it.
+    assert!(h.ui.push_dialog(Dialog));
+    h.run(0.1);
+    assert_eq!(names(&h), ["wheel", "popup", "dialog", "dialog"]);
+    assert_eq!(page(&h), own);
+    h.push(Over);
+    h.run(0.3);
+    assert_eq!(h.ui.focused(), Some("Go"));
+    assert_eq!(page(&h), own);
 }
 
 /// A screen takes input as soon as it comes in; a press while the screen

@@ -33,9 +33,11 @@
 //!   have none yet ([`offer`]), the focused song and its neighbours first
 //!   ([`first`]); a shell takes one song at a time ([`next`]), rates it
 //!   off its main thread (a worker on the web, a thread on desktop) and
-//!   hands the numbers back ([`done`]). Nothing is taken while a play runs
-//!   ([`set_playing`], from the prompt's Start to the results), as the
-//!   maintainer asked, even though it could run beside it.
+//!   hands the numbers back ([`done`]); one whose read did not end in time
+//!   goes to the end of the queue, a few times ([`put_off`]). Nothing is
+//!   taken while a play runs ([`set_playing`], from the prompt's Start to
+//!   the results), as the maintainer asked, even though it could run
+//!   beside it.
 
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet, VecDeque};
@@ -49,6 +51,14 @@ use serde::{Deserialize, Serialize};
 pub const KEY: &str = "ddi.msd.v1";
 /// Where the DDI estimates are kept.
 pub const ESTIMATE_KEY: &str = "ddi.estimate.v1";
+
+/// How often a song is read, in all, whose read does not end in time
+/// (PROPOSED), before it is taken for one that cannot be read: here, and
+/// for the player's level (`super::expected::level`). What such a read
+/// waits for may not be the song's own (the database held by another tab,
+/// a stalled connection), and each try waits its whole time after every
+/// other song's.
+pub const READ_TRIES: u32 = 3;
 
 /// What a chart's number is (`Settings::chart_ratings`, Options →
 /// Display): the song's own, MSD, or the DDI estimate.
@@ -266,7 +276,13 @@ struct State {
     generation: u64,
     pending: VecDeque<Job>,
     failed: HashSet<String>,
-    rating: Option<String>,
+    /// How often [`set_mode`] forgot the songs waiting.
+    emptied: u64,
+    /// How often a song's read did not end in time ([`put_off`]): it
+    /// waits behind the others.
+    unread: HashMap<String, u32>,
+    /// The song being rated, and what it was taken for ([`next`]).
+    rating: Option<(String, Source)>,
     playing: bool,
     rated: usize,
 }
@@ -352,6 +368,14 @@ impl State {
 
     fn wanted(&self) -> bool {
         self.wants_msd() || self.wants_estimate()
+    }
+
+    /// Whether `song` is being rated for what is wanted now: one taken
+    /// before Chart ratings changed waits again, for the new kind.
+    fn rates(&self, song: &str) -> bool {
+        self.rating
+            .as_ref()
+            .is_some_and(|(s, source)| s == song && *source == self.source)
     }
 
     /// The kept estimates, read where they were not.
@@ -449,8 +473,16 @@ pub fn set_mode(source: Source) {
         if before != (s.wants_msd(), s.wants_estimate()) {
             s.pending.clear();
             s.failed.clear();
+            s.unread.clear();
+            s.emptied += 1;
         }
     });
+}
+
+/// How often a change of the settings forgot the songs waiting: another
+/// count than a screen's last, and its songs are to be offered again.
+pub fn emptied() -> u64 {
+    with(|s| s.emptied)
 }
 
 /// What the numbers' place shows.
@@ -599,7 +631,7 @@ pub fn offer(jobs: impl IntoIterator<Item = Job>) {
         s.load();
         for job in jobs {
             if s.failed.contains(&job.song)
-                || s.rating.as_deref() == Some(job.song.as_str())
+                || s.rates(&job.song)
                 || s.pending.iter().any(|j| j.song == job.song)
             {
                 continue;
@@ -612,11 +644,13 @@ pub fn offer(jobs: impl IntoIterator<Item = Job>) {
 }
 
 /// Rates these songs first (the focused one, then its neighbours), in
-/// their order.
+/// their order; not one that was put off ([`put_off`]).
 pub fn first(songs: &[&str]) {
     with(|s| {
         for id in songs.iter().rev() {
-            if let Some(at) = s.pending.iter().position(|j| j.song == *id) {
+            if !s.unread.contains_key(*id)
+                && let Some(at) = s.pending.iter().position(|j| j.song == *id)
+            {
                 let job = s.pending.remove(at).expect("there");
                 s.pending.push_front(job);
             }
@@ -625,7 +659,8 @@ pub fn first(songs: &[&str]) {
 }
 
 /// A chart wanted soon (a room's picked chart, which a follower sees):
-/// its song rated next, where ratings are wanted and it has none yet.
+/// its song rated next, where ratings are wanted and it has none yet (one
+/// put off, [`put_off`], after the others still).
 pub fn want_first(
     song: &str,
     index: usize,
@@ -643,7 +678,7 @@ pub fn want_first(
         return;
     }
     with(|s| {
-        if s.failed.contains(song) || s.rating.as_deref() == Some(song) {
+        if s.failed.contains(song) || s.rates(song) {
             return;
         }
         let mut job = match s.pending.iter().position(|j| j.song == song) {
@@ -659,7 +694,11 @@ pub fn want_first(
         if est && !job.estimates.contains(&index) {
             job.estimates.push(index);
         }
-        s.pending.push_front(job);
+        if s.unread.contains_key(song) {
+            s.pending.push_back(job);
+        } else {
+            s.pending.push_front(job);
+        }
     });
 }
 
@@ -684,17 +723,52 @@ pub fn next() -> Option<Job> {
             return None;
         }
         let job = s.pending.pop_front()?;
-        s.rating = Some(job.song.clone());
+        s.rating = Some((job.song.clone(), s.source));
         Some(job)
     })
 }
 
-/// `song` rated (`rated` empty where it could not be read at all).
+/// `job`'s song was not read in time: it goes to the end of the queue, to
+/// be read again, or is done with none rated ([`done`]) where that was its
+/// last of [`READ_TRIES`]; nothing of it is kept where Chart ratings
+/// changed meanwhile and none of it is wanted now. Whether it is read
+/// again.
+pub fn put_off(mut job: Job) -> bool {
+    let song = job.song.clone();
+    let (wanted, again) = with(|s| {
+        s.rating.take_if(|(r, _)| *r == song);
+        if !s.wants_msd() {
+            job.charts.clear();
+        }
+        if !s.wants_estimate() {
+            job.estimates.clear();
+        }
+        let wanted = !job.charts.is_empty() || !job.estimates.is_empty();
+        let again = wanted && {
+            let times = s.unread.entry(song.clone()).or_default();
+            *times += 1;
+            *times < READ_TRIES
+        };
+        if again {
+            s.pending.push_back(job);
+        }
+        (wanted, again)
+    });
+    if wanted && !again {
+        done(&song, Vec::new());
+    }
+    again
+}
+
+/// `song` rated (`rated` empty where it could not be read at all). One
+/// with no number is not offered again, but where Chart ratings changed
+/// since it was taken: it was not asked for the new kind.
 pub fn done(song: &str, rated: Vec<Rated>) {
     with(|s| {
-        if s.rating.as_deref() == Some(song) {
-            s.rating = None;
-        }
+        let taken = s.rating.take_if(|(r, _)| r == song);
+        let asked = taken.is_none_or(|(_, source)| source == s.source);
+        let failed = rated.is_empty() || asked;
+        s.unread.remove(song);
         // What is wanted now alone is kept (a song rated across a change
         // of Chart ratings: under the song's own numbers nothing is read
         // or written, round SD).
@@ -722,14 +796,14 @@ pub fn done(song: &str, rated: Vec<Rated>) {
                 any = true;
             }
         }
-        if !any {
-            s.failed.insert(song.to_string());
-        }
         if any {
             s.generation += 1;
+        } else if failed {
+            s.failed.insert(song.to_string());
         }
-        // Kept in batches: every 50 charts, and when nothing waits.
-        if s.unsaved >= 50 || s.pending.is_empty() {
+        // Kept in batches: every 50 charts, and when nothing waits but
+        // songs put off.
+        if s.unsaved >= 50 || s.pending.iter().all(|j| s.unread.contains_key(&j.song)) {
             s.save();
             s.save_estimates();
             s.unsaved = 0;
@@ -751,7 +825,7 @@ pub fn status() -> Status {
         wanted: s.wanted(),
         paused: s.playing,
         pending: s.pending.len(),
-        rating: s.rating.clone(),
+        rating: s.rating.as_ref().map(|(song, _)| song.clone()),
         rated: s.rated,
         known: s.kept.len() + s.bundled.len(),
         estimates: s.est_kept.len() + s.est_bundled.len(),
@@ -791,7 +865,8 @@ pub fn standing(song: &str, digest: Option<ChartDigest>, layout: &str, original:
     let waiting = || {
         with(|s| {
             s.wanted()
-                && (s.rating.as_deref() == Some(song) || s.pending.iter().any(|j| j.song == song))
+                && (s.rating.as_ref().is_some_and(|(r, _)| r == song)
+                    || s.pending.iter().any(|j| j.song == song))
         })
     };
     if source() == Source::Estimate {
@@ -1157,6 +1232,179 @@ mod tests {
         assert_eq!(status().pending, 1);
     }
 
+    /// A song being rated as Chart ratings changes from `from` to `to`:
+    /// the answer of the old kind does not fail it, and it is rated for
+    /// the new one, offered while it is still being rated or after.
+    fn rated_across_a_change(from: Source, to: Source) {
+        let job = |source| Job {
+            song: "a".into(),
+            charts: vec![0; usize::from(source == Source::Msd)],
+            estimates: vec![0; usize::from(source == Source::Estimate)],
+        };
+        let made = |source| {
+            vec![Rated {
+                digest: digest(1),
+                values: (source == Source::Msd).then_some([10.0; 8]),
+                estimated: source == Source::Estimate,
+                ..Rated::default()
+            }]
+        };
+        let none = || {
+            vec![Rated {
+                digest: digest(1),
+                ..Rated::default()
+            }]
+        };
+        let known = |source| match source {
+            Source::Msd => get(digest(1)).is_some(),
+            _ => estimate(digest(1)).is_some(),
+        };
+        let taken = || {
+            reset();
+            storage::install(Rc::new(storage::MemoryStore::default()));
+            set_mode(from);
+            offer([job(from)]);
+            assert_eq!(next(), Some(job(from)));
+            set_mode(to);
+        };
+        for while_rated in [true, false] {
+            taken();
+            if while_rated {
+                offer([job(to)]);
+                assert_eq!(next(), None, "one at a time");
+            }
+            done("a", made(from));
+            offer([job(to)]);
+            assert_eq!(status().pending, 1, "offered while rated: {while_rated}");
+            assert_eq!(next(), Some(job(to)));
+            done("a", made(to));
+            assert!(known(to));
+        }
+        // Asked for the kind wanted now and none made, or not read at all,
+        // whatever it was asked for: failed.
+        taken();
+        done("a", none());
+        offer([job(to)]);
+        assert_eq!(next(), Some(job(to)));
+        done("a", none());
+        offer([job(to)]);
+        assert_eq!(status().pending, 0);
+        taken();
+        done("a", Vec::new());
+        offer([job(to)]);
+        assert_eq!(status().pending, 0);
+        // Changed back meanwhile: the answer is the one wanted.
+        taken();
+        set_mode(from);
+        offer([job(from)]);
+        assert_eq!(status().pending, 0, "being rated");
+        done("a", made(from));
+        assert!(known(from));
+    }
+
+    #[test]
+    fn a_song_rated_for_msd_as_the_estimate_is_chosen_is_estimated() {
+        rated_across_a_change(Source::Msd, Source::Estimate);
+    }
+
+    #[test]
+    fn a_song_estimated_as_msd_is_chosen_is_rated_for_it() {
+        rated_across_a_change(Source::Estimate, Source::Msd);
+    }
+
+    /// A read given up as Chart ratings has changed was no try of the new
+    /// kind: the song waits in its turn, may go first and has all its tries.
+    #[test]
+    fn a_read_given_up_after_a_change_of_chart_ratings_leaves_no_mark() {
+        reset();
+        storage::install(Rc::new(storage::MemoryStore::default()));
+        set_mode(Source::Msd);
+        offer([Job {
+            song: "a".into(),
+            charts: vec![0],
+            ..Job::default()
+        }]);
+        let a = next().unwrap();
+        set_mode(Source::Estimate);
+        assert!(!put_off(a));
+        offer(["b", "a"].map(|song| Job {
+            song: song.into(),
+            estimates: vec![0],
+            ..Job::default()
+        }));
+        first(&["a"]);
+        for tries in 1..=READ_TRIES {
+            let a = next().unwrap();
+            assert_eq!(a.song, "a");
+            assert_eq!(put_off(a), tries < READ_TRIES);
+            if tries == 1 {
+                assert_eq!(next().unwrap().song, "b");
+                done("b", Vec::new());
+            }
+        }
+        assert_eq!(next(), None);
+    }
+
+    /// A song whose read does not end in time waits behind the others,
+    /// whatever is focused or picked, is still said to come, and fails at
+    /// its last try alone; rated on a later one, it was never failed.
+    #[test]
+    fn a_song_not_read_in_time_is_tried_again_after_the_others() {
+        reset();
+        storage::install(Rc::new(storage::MemoryStore::default()));
+        set_mode(Source::Msd);
+        let job = |song: &str, chart: usize| Job {
+            song: song.into(),
+            charts: vec![chart],
+            ..Job::default()
+        };
+        let rated = |n: u128| {
+            vec![Rated {
+                digest: digest(n),
+                values: Some([10.0; 8]),
+                ..Rated::default()
+            }]
+        };
+        offer([job("a", 0), job("b", 0), job("c", 0)]);
+        // What they all wait for is not theirs: none is failed.
+        for song in ["a", "b", "c"] {
+            let j = next().unwrap();
+            assert_eq!(j.song, song);
+            assert!(put_off(j));
+        }
+        assert_eq!(status().pending, 3);
+        // It ends: the first is rated after all, and kept at once, as only
+        // songs put off wait.
+        assert_eq!(next().unwrap().song, "a");
+        done("a", rated(1));
+        assert_eq!(get(digest(1)), Some([10.0; 8]));
+        assert!(storage::get(Area::Local, KEY).is_some());
+        // One never put off goes first, whatever is focused or picked.
+        offer([job("d", 0)]);
+        first(&["b", "d"]);
+        want_first("c", 1, None, "dance-single", true);
+        assert_eq!(next().unwrap().song, "d");
+        done("d", rated(4));
+        assert_eq!(standing("b", Some(digest(2)), "dance-single", true), Standing::Rating);
+        for tries in 2..=READ_TRIES {
+            for song in ["b", "c"] {
+                let j = next().unwrap();
+                assert_eq!(j.song, song);
+                assert_eq!(put_off(j), tries < READ_TRIES);
+            }
+        }
+        assert_eq!(next(), None);
+        assert_eq!(standing("b", Some(digest(2)), "dance-single", true), Standing::Unrated);
+        offer([job("b", 0)]);
+        assert_eq!(status().pending, 0, "failed for the session");
+        // Not wanted any more as its time is up: not kept waiting.
+        offer([job("e", 0)]);
+        let e = next().unwrap();
+        set_mode(Source::Estimate);
+        assert!(!put_off(e));
+        assert_eq!((status().pending, status().rating), (0, None));
+    }
+
     /// Round Z1: what song select says in the radar's place.
     #[test]
     fn a_chart_stands_rated_rating_or_unrated() {
@@ -1288,6 +1536,26 @@ mod tests {
         storage::install(store);
         set_mode(Source::Estimate);
         assert_eq!(estimate(digest(5)), None);
+    }
+
+    /// A change of Chart ratings that forgets the songs waiting is counted,
+    /// back to the same option too; one that changes nothing is not.
+    #[test]
+    fn a_queue_emptied_by_a_change_of_the_option_is_counted() {
+        reset();
+        storage::install(Rc::new(storage::MemoryStore::default()));
+        set_mode(Source::Estimate);
+        let before = emptied();
+        offer([Job {
+            song: "a".into(),
+            charts: Vec::new(),
+            estimates: vec![0],
+        }]);
+        set_mode(Source::Estimate);
+        assert_eq!((emptied(), status().pending), (before, 1));
+        set_mode(Source::Song);
+        set_mode(Source::Estimate);
+        assert_eq!((emptied(), status().pending), (before + 2, 0));
     }
 
     /// Round Z2: the estimate's profile in the radar's place: shown (even

@@ -32,6 +32,7 @@ pub mod timing;
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 
+pub use super::presses::KeptPress;
 use ddi_chart::Song;
 use ddi_engine::player::{PlayOptions, Results};
 use ddi_engine::rules::ddr::DdrClear;
@@ -53,7 +54,7 @@ pub use origin::{
     MAX_ORIGIN_ID, MAX_ORIGIN_SONGS, MAX_ORIGIN_TEXT, OriginChart, OriginReach, PlayOrigin,
     PlayedBefore, PlayedBest,
 };
-pub use plays::{Plays, Reworked, export_lines, rework_entries};
+pub use plays::{Plays, Reworked, export_lines, leave_out_no_plays, rework_entries};
 pub use replay::{
     Ghost, GhostDelta, GhostRun, Refusal, Replay, ReplayCheck, ReplayProblem, Replaying,
     local_time, play_rows, plays_list,
@@ -249,6 +250,22 @@ pub struct PlayRecord {
         skip_serializing_if = "Option::is_none"
     )]
     pub remarks: Option<KeptRemarks>,
+    /// How its presses were timed, by kind of device, where the
+    /// experimental settings' `presses.correct` was on
+    /// ([`KeptPress`]; [`crate::state::presses`]): the correction each
+    /// kind had, for the next one to take it out of the play's center, and
+    /// the center itself, which the log alone does not give for a play of
+    /// several kinds. The log holds the times as judged, the correction in
+    /// them, so judging the play again and replaying it read none of this.
+    /// Left out otherwise, so that a play with the switch off is written
+    /// exactly as before and an older reader passes it over; one that does
+    /// not read is none. Never in the summary.
+    #[serde(
+        default,
+        deserialize_with = "ddi_engine::lenient",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    pub presses: Vec<KeptPress>,
 }
 
 /// What a kept play's announcer remarks were read against (round E5b,
@@ -270,6 +287,29 @@ pub struct KeptRemarks {
     /// The expectation's readout (`lane-parts-v0`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub model: Option<String>,
+    /// The player's level read in the usual's place, on a chart's first
+    /// two plays (round MC). A build that does not know it reads the rest.
+    #[serde(
+        default,
+        deserialize_with = "lenient_some",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub level: Option<KeptLevel>,
+}
+
+/// The player's level a play's remarks were read against, where they had
+/// no usual on its chart yet (round MC, every name PROPOSED).
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct KeptLevel {
+    /// The CPU level, 1 to 10.
+    pub at: f64,
+    /// The charts first played it was the median of.
+    pub charts: u32,
+    /// What it was expected to play the chart at (a share of the most
+    /// points).
+    pub expected: f64,
+    /// How much wider the bands were than a usual's.
+    pub wider: f64,
 }
 
 /// A record's remarks that do not read (a later version's, a damaged

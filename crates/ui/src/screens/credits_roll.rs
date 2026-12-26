@@ -467,7 +467,7 @@ impl CreditsRoll {
         let mut children = vec![ground(&env, self.screen)];
         // The rain as the start menu draws it, at its size and zoom.
         let (rain_size, rain_zoom) = self.rain_fit;
-        if let Some(rain) = self.rain.actor(&env, cx, rain_size) {
+        if let Some(rain) = self.rain.actor(&env, cx, rain_size, rain_zoom) {
             let mut f = frame("Rain", vec![rain]);
             let z = rain_zoom / self.zoom;
             if z != 1.0 {
@@ -689,7 +689,8 @@ impl CreditsRoll {
                         .unwrap_or_else(|| env.text(&name, &spec.text, 30.0, 700, "Text"));
                     title.name = "RollTitle".into();
                     if let Some(source) = env.look.image("TitleMenu.Title") {
-                        let texture = cx.texture(source, tw.max(th));
+                        let side = super::start::title_width(env, self.rain_fit.0[0]);
+                        let texture = cx.atlas_texture(source, side);
                         super::sprites_mut(&mut title, &mut |s| s.texture = texture);
                     }
                     call(&mut title, "xy", &[mid, y]);

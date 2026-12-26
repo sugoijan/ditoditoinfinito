@@ -404,8 +404,9 @@ struct RatingsShown {
     source: crate::state::ratings::Source,
     generation: u64,
     refreshed: f64,
-    /// The song list offered for rating (its data's address).
-    offered: usize,
+    /// The song list offered for rating (its data's address), and how
+    /// often the queue had been emptied by then.
+    offered: (usize, u64),
 }
 
 /// How long the radar's shape takes to change to another chart's.
@@ -637,7 +638,9 @@ impl Layout {
                     364.0_f32.max(margin + 316.0) - inset,
                     56.0,
                     right - 364.0_f32.max(margin + 316.0) + inset,
-                    screen[1] - 56.0,
+                    // Room under the last row for its outline: the list
+                    // ends at the screen's edge.
+                    screen[1] - 56.0 - look::outline_reach(&*env.look),
                 ],
                 row: 48.0,
                 field: [margin + 52.0, 6.0, right - margin - 52.0 - 104.0, 44.0],
@@ -1705,10 +1708,11 @@ impl SelectScreen {
         use crate::state::ratings;
         let source = ratings::source();
         let generation = ratings::generation();
-        // A new song list: its songs offered.
-        let data = Rc::as_ptr(&self.data) as usize;
-        if data != self.ratings.offered && ratings::wanted() {
-            self.ratings.offered = data;
+        // A new song list, or the songs offered forgotten since (the option
+        // changed, and back too): its songs offered.
+        let offered = (Rc::as_ptr(&self.data) as usize, ratings::emptied());
+        if offered != self.ratings.offered && ratings::wanted() {
+            self.ratings.offered = offered;
             self.offer_ratings();
         }
         let r = &mut self.ratings;
@@ -1719,9 +1723,6 @@ impl SelectScreen {
         r.source = source;
         r.generation = generation;
         r.refreshed = now;
-        if changed {
-            self.offer_ratings();
-        }
         self.left_dirty = true;
         let model = wheel_model!(self);
         self.list.reload(&model);
@@ -2106,15 +2107,21 @@ impl SelectScreen {
         self.cancel_navigation();
         self.reduced = self.env.reduced();
         self.layout = self.side_layout(self.fit_layout([vp.width, vp.height], compact));
-        let selected = self.list.selected();
         let left = root.tween_time_left();
         *root = self.build_tree(cx);
+        self.place_list();
+        super::relaid(root, left, cx);
+    }
+
+    /// The list placed on the rows the layout just built gives it: the
+    /// same item selected, and in view.
+    pub(super) fn place_list(&mut self) {
+        let selected = self.list.selected();
         self.reload();
-        if let Some(s) = selected {
-            self.list.select(s);
+        if let Some(i) = selected {
+            self.list.select(i);
             self.list.finish();
         }
-        super::relaid(root, left, cx);
     }
 
     fn build_tree(&mut self, cx: &mut Cx) -> Actor {
@@ -4088,12 +4095,7 @@ impl SelectScreen {
             .collect();
         st.search = self.search.text.clone();
         st.popup = self.search.popup_open();
-        st.suggestions = self
-            .search
-            .suggestions
-            .iter()
-            .map(|(t, _)| t.clone())
-            .collect();
+        st.suggestions = self.search.popup_rows();
         st.backdrop = self.backdrop.source().map(str::to_string);
         st.wheel = self.layout.wheel;
         st.best = pick
@@ -4324,7 +4326,14 @@ impl Screen for SelectScreen {
         let compact = super::is_compact(&*self.env.look, vp);
         self.reduced = self.env.reduced();
         self.layout = self.side_layout(self.fit_layout([vp.width, vp.height], compact));
-        self.build_tree(cx)
+        // `new` knows no viewport and no room: its list is placed for the
+        // design's wheel, and again here where this one is another.
+        let made = self.list.config.clone();
+        let root = self.build_tree(cx);
+        if self.list.config != made {
+            self.place_list();
+        }
+        root
     }
 
     fn focusables(&self) -> Vec<Focusable> {
@@ -4648,44 +4657,7 @@ impl Screen for SelectScreen {
     }
 
     fn input(&mut self, input: &Input, root: &mut Actor, cx: &mut Cx) -> Handled {
-        // Zoomed (a phone upright): pointers' moves and the wheel in the
-        // layout's pixels, so the list follows the finger one for one
-        // (places stay the screen's: the list finds its own through the
-        // actors).
-        let scaled;
-        let input = match input {
-            Input::Pointer {
-                target,
-                gesture,
-                pos,
-                kind,
-            } if self.layout.zoom != 1.0 => {
-                let k = 1.0 / self.layout.zoom;
-                scaled = Input::Pointer {
-                    target: target.clone(),
-                    gesture: gesture.scaled(k),
-                    pos: *pos,
-                    kind: *kind,
-                };
-                &scaled
-            }
-            Input::Wheel {
-                target,
-                delta,
-                pos,
-                kind,
-            } if self.layout.zoom != 1.0 => {
-                let k = 1.0 / self.layout.zoom;
-                scaled = Input::Wheel {
-                    target: target.clone(),
-                    delta: [delta[0] * k, delta[1] * k],
-                    pos: *pos,
-                    kind: *kind,
-                };
-                &scaled
-            }
-            _ => input,
-        };
+        let input = &*super::in_layout(input, self.layout.zoom);
         if matches!(
             input,
             Input::Menu { .. }

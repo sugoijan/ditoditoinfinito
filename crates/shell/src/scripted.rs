@@ -382,7 +382,8 @@ pub struct LayersFrame {
 /// (beat `beat`), their quads given to the renderer: the layers placed on
 /// a target of `size` with the field centered at `center_x`, the scripts
 /// in its background frame (`aspect`, as [`ScriptView::draw`]), told the
-/// play's `danger`; `skins`: a noteskin draws too. `None` with neither.
+/// play's `danger`; `skins`: others (a noteskin, the dancing hand) draw
+/// as skins do. `None` with neither.
 #[allow(clippy::too_many_arguments)]
 pub fn draw_layers<C: StageContent>(
     stage: &mut StageView<C>,

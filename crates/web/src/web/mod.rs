@@ -28,7 +28,7 @@ pub(crate) mod video;
 pub(crate) mod wasm_worker;
 pub(crate) mod webcodecs;
 
-use wasm_bindgen::JsValue;
+use wasm_bindgen::{JsCast, JsValue};
 
 /// The page's document.
 pub(crate) fn document() -> web_sys::Document {
@@ -39,6 +39,19 @@ pub(crate) fn document() -> web_sys::Document {
 
 pub(crate) fn js_err(context: &str, err: JsValue) -> String {
     format!("{context}: {err:?}")
+}
+
+/// What the browser says went wrong, the error's name first
+/// ("QuotaExceededError: …"), by which the screens tell what kind of
+/// failure it was (`ddi_ui::screens::errors::kind_of`). A `DOMException`
+/// is an `Error` too, and its message alone never says its name (Chrome
+/// gives a full store's no message at all).
+pub(crate) fn error_words(err: &JsValue) -> String {
+    match err.dyn_ref::<js_sys::Error>() {
+        Some(e) if e.message().length() == 0 => e.name().into(),
+        Some(e) => format!("{}: {}", e.name(), e.message()),
+        None => format!("{err:?}"),
+    }
 }
 
 /// `value` as a plain JS value, through JSON (`null` when it is not one).
@@ -70,6 +83,15 @@ pub(crate) fn testing_flag(name: &str) -> bool {
 /// Testing switch `name`'s number, where it is one.
 pub(crate) fn testing_number(name: &str) -> Option<f64> {
     testing(name)?.as_f64()
+}
+
+/// The engine of the browser the page runs in.
+pub(crate) fn browser() -> ddi_platform::browser::Browser {
+    ddi_platform::browser::Browser::from_user_agent(
+        &web_sys::window()
+            .and_then(|w| w.navigator().user_agent().ok())
+            .unwrap_or_default(),
+    )
 }
 
 thread_local! {

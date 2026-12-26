@@ -151,10 +151,20 @@ fn bundled_list(path: &Path, fresh: &str, check: bool, ci: bool) -> Result<bool>
     Ok(true)
 }
 
-pub(crate) fn gen_songs(check: bool) -> Result<()> {
-    let ci = on_ci(std::env::var_os("CI"));
-    let root = repo_root();
-    let songs = scan(&root)?;
+/// Chart `index` of `song` as the workers estimate an imported song's
+/// (`ddi_rating::estimate_for_song_select`, the one entry point of both,
+/// so that a bundled chart and an imported copy of it say the same), read
+/// as the game keeps it: the estimator's JSON through
+/// `ChartEstimate::from_rating_json`. None where it answers none.
+fn estimate(song: &ddi_chart::Song, index: usize) -> Option<ddi_library::manifest::ChartEstimate> {
+    let e = ddi_rating::estimate_for_song_select(song, index).ok()?;
+    ddi_library::manifest::ChartEstimate::from_rating_json(&serde_json::to_string(&e).ok()?)
+}
+
+/// The bundled songs under `root`: the manifest, and each song read, in
+/// its order.
+fn manifest(root: &Path) -> Result<(Manifest, Vec<(String, ddi_chart::Song)>)> {
+    let songs = scan(root)?;
     let mut entries = Vec::new();
     let mut parsed = Vec::new();
     for (id, p, chart) in &songs {
@@ -208,9 +218,7 @@ pub(crate) fn gen_songs(check: bool) -> Result<()> {
             &song,
         );
         // Their MSD and their DDI estimate, for the option that shows them
-        // (plan `msd-ratings`): the estimate for original Single
-        // charts, read as the game keeps it (the estimator's JSON through
-        // `ChartEstimate::from_rating_json`, as the shells read it).
+        // (plan `msd-ratings`): the estimate for original Single charts.
         for c in &mut entry.charts {
             c.msd = song
                 .charts
@@ -218,23 +226,27 @@ pub(crate) fn gen_songs(check: bool) -> Result<()> {
                 .and_then(|chart| ddi_msd::chart::chart_msd(&song, chart))
                 .map(|v| v.map(|x| (x * 100.0).round() / 100.0));
             c.estimate = (c.layout == "dance-single" && c.derivation.is_none())
-                .then(|| ddi_rating::estimate(&song, c.index).ok())
-                .flatten()
-                .and_then(|e| serde_json::to_string(&e).ok())
-                .and_then(|json| ddi_library::manifest::ChartEstimate::from_rating_json(&json));
+                .then(|| estimate(&song, c.index))
+                .flatten();
         }
         entries.push(entry);
-        parsed.push((id.as_str(), song));
+        parsed.push((id.clone(), song));
     }
+    Ok((Manifest { songs: entries }, parsed))
+}
+
+pub(crate) fn gen_songs(check: bool) -> Result<()> {
+    let ci = on_ci(std::env::var_os("CI"));
+    let root = repo_root();
+    let (manifest, parsed) = manifest(&root)?;
     // The charts as shipped, compiled into the game: written beside the
     // manifest, from the same reading.
-    let catalog = bundled_charts::write(parsed.iter().map(|(id, song)| (*id, song)))
+    let catalog = bundled_charts::write(parsed.iter().map(|(id, song)| (id.as_str(), song)))
         .map_err(|e| anyhow::anyhow!("{}: {e}", bundled_charts::PATH))?;
     let catalog_path = root.join(bundled_charts::PATH);
     if bundled_list(&catalog_path, &catalog, check, ci)? {
         println!("wrote {}", bundled_charts::PATH);
     }
-    let manifest = Manifest { songs: entries };
     let json = serde_json::to_string_pretty(&manifest)? + "\n";
     let out = root.join("target/songs/index.json");
     let name = out.display().to_string();
@@ -247,6 +259,36 @@ pub(crate) fn gen_songs(check: bool) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The bundled index's estimates are what the rating workers would say
+    /// of the same charts (`crates/msd-worker`, `ddi_ui::state::ratings`:
+    /// the song select entry point's JSON), chart by chart, so that the two
+    /// cannot part again; and it has one for no chart they are not asked of.
+    #[test]
+    fn the_bundled_index_says_what_the_workers_would() {
+        let (manifest, songs) = manifest(&repo_root()).unwrap();
+        assert_eq!(manifest.songs.len(), songs.len());
+        let mut estimated = 0;
+        for (entry, (id, song)) in manifest.songs.iter().zip(&songs) {
+            assert_eq!(entry.id, *id);
+            for c in &entry.charts {
+                let worker = ddi_rating::estimate_for_song_select(song, c.index)
+                    .ok()
+                    .map(|e| serde_json::to_string(&e).unwrap())
+                    .and_then(|json| ddi_library::manifest::ChartEstimate::from_rating_json(&json));
+                assert_eq!(c.estimate, worker, "{id} {}", c.index);
+                estimated += usize::from(worker.is_some());
+            }
+        }
+        assert!(estimated >= 19, "{estimated}");
+        // The one short chart (38 heads): its number and its radar, as an
+        // imported copy's.
+        let short = manifest.songs.iter().find(|s| s.id == "beatucada");
+        let short = short.unwrap().charts.iter().find(|c| c.index == 1);
+        let short = short.unwrap().estimate.as_ref().unwrap();
+        assert!(short.scalar && short.profile.is_some(), "{short:?}");
+        assert_eq!(short.decimal, 1.0);
+    }
 
     /// Review 7: the bundled charts' list is rewritten where it differs,
     /// except on CI and with `--check`, which refuse a stale one, naming

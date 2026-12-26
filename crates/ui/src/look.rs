@@ -134,6 +134,14 @@ pub trait Look {
         None
     }
 
+    /// The longest side component `name`'s image would have, drawn whole at
+    /// the scale of the largest of its parts on a component `size` big: an
+    /// atlas kept that long has a pixel for each it is drawn on, whatever
+    /// part of it shows. `None` where the look does not say.
+    fn image_side(&self, _name: &str, _size: [f32; 2]) -> Option<f32> {
+        None
+    }
+
     /// Update a look-owned component at a screen's elapsed animation time.
     /// The host holds this clock still for reduced motion and preserves it on
     /// resize. Return true when the component wants continuous frames.
@@ -298,6 +306,12 @@ pub fn wheel(look: &dyn Look, list: &str, distance: f32) -> WheelPlace {
             zoom: 1.0,
             alpha: 1.0,
         })
+}
+
+/// How far the outline around what has the focus reaches past it: its
+/// width and its gap.
+pub fn outline_reach(look: &dyn Look) -> f32 {
+    metric(look, "Active.Width", 3.0) + metric(look, "Active.Gap", 3.0)
 }
 
 /// The built-in look: plates on black, white text, one blue accent;

@@ -615,20 +615,10 @@ impl<H: PlayHost> crate::stage::SkinHolder for PlayView<H> {
         &mut self,
         device: &wgpu::Device,
         queue: &wgpu::Queue,
-        mut play: NoteskinPlay,
+        play: NoteskinPlay,
         upload: &mut dyn FnMut(&mut Renderer, &mut NoteskinPlay),
     ) {
-        self.warmed = false;
-        self.renderer.clear_noteskin_textures();
-        self.stage.forget_textures();
-        self.scripts.forget_textures();
-        let srgb = self.renderer.skin_colors_linear();
-        self.noteskin_key.clear();
-        play.set_srgb(srgb);
-        upload(&mut self.renderer, &mut play);
-        self.noteskin = Some(play);
-        self.renderer
-            .set_skins_drawn(device, queue, self.skins_drawn());
+        self.install(device, queue, Some(play), |r, p| upload(r, p));
     }
 
     fn noteskin_parts(&mut self) -> Option<(&mut Renderer, &mut NoteskinPlay)> {
@@ -820,32 +810,37 @@ impl<H: PlayHost> PlayView<H> {
         queue: &wgpu::Queue,
         play: Option<Skin<H::Image>>,
     ) {
+        let Some((play, images, key)) = play else {
+            return self.install(device, queue, None, |_, _| {});
+        };
+        self.install(device, queue, Some(play), |renderer, play| {
+            let images = images.iter().map(Option::as_ref);
+            upload_noteskin(renderer, device, queue, play, images);
+        });
+        self.noteskin_key = key;
+        for image in images.into_iter().flatten() {
+            self.host.uploaded(image);
+        }
+    }
+
+    /// Puts `play` on the renderer ([`Renderer::install_noteskin`]), its
+    /// textures put on by `upload`; the layers' and the scripts' go with
+    /// the last one's, to be uploaded again.
+    fn install(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        play: Option<NoteskinPlay>,
+        upload: impl FnOnce(&mut Renderer, &mut NoteskinPlay),
+    ) {
         self.warmed = false;
-        self.renderer.clear_noteskin_textures();
-        // The layers' and the scripts' textures went with them.
         self.stage.forget_textures();
         self.scripts.forget_textures();
-        // Colors as the target blends them: encoded when skins blend as
-        // StepMania's do.
-        let srgb = self.renderer.skin_colors_linear();
         self.noteskin_key.clear();
-        self.noteskin = play.map(|(mut play, images, key)| {
-            self.noteskin_key = key;
-            play.set_srgb(srgb);
-            upload_noteskin(
-                &mut self.renderer,
-                device,
-                queue,
-                &mut play,
-                images.iter().map(Option::as_ref),
-            );
-            for image in images.into_iter().flatten() {
-                self.host.uploaded(image);
-            }
-            play
-        });
-        self.renderer
-            .set_skins_drawn(device, queue, self.skins_drawn());
+        let others = self.others_drawn();
+        self.noteskin = self
+            .renderer
+            .install_noteskin(device, queue, play, others, upload);
     }
 
     /// The key of the noteskin put on through [`crate::stage::StagedSkin`]
@@ -882,9 +877,14 @@ impl<H: PlayHost> PlayView<H> {
     }
 
     /// Whether quads are drawn as skins' are: a noteskin's, a work's
-    /// layers', the song's scripts'.
+    /// layers', the song's scripts', the dancing hand's picture.
     fn skins_drawn(&self) -> bool {
-        self.noteskin.is_some() || self.stage.shown() || self.scripts.running()
+        self.noteskin.is_some() || self.others_drawn()
+    }
+
+    /// [`PlayView::skins_drawn`] without the noteskin.
+    fn others_drawn(&self) -> bool {
+        self.stage.shown() || self.scripts.running() || self.dance.under_field()
     }
 
     /// Continues the prompt's entrance from the first frame drawn.
@@ -1597,7 +1597,10 @@ impl<H: PlayHost> PlayView<H> {
             &self.schedule,
             ([w, h], frame_aspect),
             geo.center_x(span),
-            (session.danger_shown(), layer.is_some()),
+            (
+                session.danger_shown(),
+                layer.is_some() || self.dance.under_field(),
+            ),
             |s| host.draw_texts(s),
         );
         self.stage_drawn = layers.as_ref().and_then(|l| l.stage).unwrap_or_default();
@@ -2997,6 +3000,99 @@ fn cue_words(
         }
         .into(),
     )
+}
+
+#[cfg(test)]
+mod skins_drawn_tests {
+    use super::*;
+    use ddi_chart::formats::danoni::{Dos, DosFlags, import};
+    use ddi_render::SkinBlending;
+    use ddi_session::play::SessionConfig;
+    use ddi_ui::state::settings::Settings;
+
+    struct NoImage;
+
+    impl StageContent for NoImage {
+        fn size(&self) -> [u32; 2] {
+            [1, 1]
+        }
+        fn write(&self, _: &wgpu::Queue, _: &wgpu::Texture, _: [u32; 2]) {}
+    }
+
+    struct Host;
+
+    impl PlayHost for Host {
+        type Image = NoImage;
+        type Deck = NoMovies;
+        fn lua_stopped(&mut self, _: &str, _: &str) {}
+        fn draw_texts(&mut self, _: &mut ScriptView<NoImage>) {}
+        fn text(&mut self) -> Option<Box<dyn RunRasterizer>> {
+            None
+        }
+        fn seconds(&self) -> f64 {
+            0.0
+        }
+    }
+
+    /// A play's view as WebGL2 has it.
+    fn view(device: &wgpu::Device, queue: &wgpu::Queue) -> PlayView<Host> {
+        let blending = SkinBlending::Offscreen(wgpu::TextureFormat::Rgba16Float);
+        let format = wgpu::TextureFormat::Rgba8UnormSrgb;
+        let renderer = Renderer::new(device, queue, format, blending, &[]);
+        PlayView::new(Host, renderer)
+    }
+
+    /// The dancing hand's picture goes under the field as a skin's quad
+    /// does: a play of the built-in arrows with it is drawn offscreen (its
+    /// frames refused otherwise, the screen black), one without it is not.
+    #[test]
+    fn the_hand_under_the_built_in_arrows_is_drawn_as_a_skin_is() {
+        let (device, queue) = crate::test_device::device();
+        let mut view = view(&device, &queue);
+        let song = ddi_chart::formats::sm::parse_sm(
+            "#BPMS:0=120;#NOTES:dance-single::Easy:2:0,0,0,0,0:\n1000\n0100\n0010\n0001;",
+        )
+        .unwrap();
+        for hand in [true, false] {
+            let settings = Settings {
+                dancing_hand: hand,
+                ..Settings::default()
+            };
+            let config = SessionConfig::from_settings(&settings, true, None);
+            view.dance.preload(&song, 0.0, 0, &settings, &config);
+            view.prepare(&device, &queue);
+            assert_eq!(view.renderer.offscreen(), hand);
+            view.set_noteskin(&device, &queue, None);
+            // A restart, until the hand is readied for it.
+            view.dance.reset_preload();
+            view.prepare(&device, &queue);
+            assert_eq!(view.renderer.offscreen(), hand);
+        }
+    }
+
+    /// On WebGL2 frames are drawn offscreen while quads are drawn as
+    /// skins' are, and changing over makes the scene's pipelines again:
+    /// the built-in arrows put on a view a work's layers draw in change
+    /// nothing, and those put on one with nothing left to draw so do once.
+    #[test]
+    fn the_built_in_arrows_leave_the_layers_frames_as_they_are() {
+        let (device, queue) = crate::test_device::device();
+        let mut view = view(&device, &queue);
+        let work = "|difData=5,N|left_data=300|back_data=200,0,a.png|";
+        let work = import(&Dos::parse(work, DosFlags::default())).unwrap();
+        let track = SpriteTrack::new(&work.songs[0], 0, false);
+        view.set_stage_track(Some(track));
+        view.prepare(&device, &queue);
+        let arrows_put_on = |view: &mut PlayView<Host>| {
+            let before = view.renderer.retargets();
+            view.set_noteskin(&device, &queue, None);
+            view.renderer.retargets() - before
+        };
+        assert_eq!(arrows_put_on(&mut view), 0);
+        view.set_stage_track(None);
+        assert_eq!(arrows_put_on(&mut view), 1);
+        assert_eq!(arrows_put_on(&mut view), 0);
+    }
 }
 
 #[cfg(test)]

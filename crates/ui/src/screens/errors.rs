@@ -31,13 +31,29 @@ pub enum FailureKind {
     Unreadable,
     /// This browser or system cannot do it.
     Unsupported,
+    /// The browser keeps no files for the game ([`FILES_REFUSED`]).
+    FilesRefused,
+    /// The library was opened by a newer version of the game in another
+    /// tab: this page is the older one.
+    Updated,
 }
+
+/// What the web's song library says where a trial showed that the browser
+/// refuses to store files (a private window may): what the browser itself
+/// says there names its storage's workings, so [`failure`] leaves it out.
+pub const FILES_REFUSED: &str = "the browser refuses to store files";
 
 /// The kind of failure `raw` (an error as the system wrote it) says,
 /// from the names and codes it carries; `None` when it says none known.
 pub fn kind_of(raw: &str) -> Option<FailureKind> {
     use FailureKind::*;
     let has = |needles: &[&str]| needles.iter().any(|n| raw.contains(n));
+    if raw.contains(FILES_REFUSED) {
+        return Some(FilesRefused);
+    }
+    if raw.contains("VersionError") {
+        return Some(Updated);
+    }
     // Most specific first: a quota error is also a DOM error, a timeout
     // also a network one.
     if has(&[
@@ -79,6 +95,8 @@ pub fn kind_of(raw: &str) -> Option<FailureKind> {
     } else if has(&[
         "NetworkError",
         "Failed to fetch",
+        // WebKit's words for a fetch that failed.
+        "TypeError: Load failed",
         "Connection refused",
         "connection refused",
         "os error 61)",
@@ -97,11 +115,28 @@ pub fn kind_of(raw: &str) -> Option<FailureKind> {
         "InvalidData",
         "stream did not contain valid UTF-8",
         "corrupt",
-    ]) {
+    ]) || names_a_place(raw)
+    {
         Some(Unreadable)
     } else {
         None
     }
+}
+
+/// Whether `raw` names the place a reader stopped at as the JSON reader
+/// does ("… at line 183 column 17"): data cut short or not what it
+/// should be. Anywhere in its words: a browser's own reader goes on after
+/// the place ("… of the JSON data").
+fn names_a_place(raw: &str) -> bool {
+    // How many digits `s` starts with.
+    let digits = |s: &str| s.len() - s.trim_start_matches(|c: char| c.is_ascii_digit()).len();
+    raw.split(" at line ").skip(1).any(|rest| {
+        let line = digits(rest);
+        line > 0
+            && rest[line..]
+                .strip_prefix(" column ")
+                .is_some_and(|column| digits(column) > 0)
+    })
 }
 
 /// `raw`, an error as the system wrote it, as the screens show it: its
@@ -125,6 +160,8 @@ pub fn failure(kind: FailureKind, detail: &str) -> UiText {
         FailureKind::Timeout => m::timeout(detail),
         FailureKind::Unreadable => m::unreadable(detail),
         FailureKind::Unsupported => m::unsupported(detail),
+        FailureKind::FilesRefused => m::files_refused(),
+        FailureKind::Updated => m::updated(),
     }
 }
 
@@ -167,6 +204,16 @@ mod tests {
                 "writing the song library: JsValue(QuotaExceededError: …)",
                 Some(Full),
             ),
+            // As the web's song library says them (`error_words`).
+            ("writing the song library: QuotaExceededError", Some(Full)),
+            (
+                "opening the song library: VersionError: The requested version (6) is less than the existing version (7).",
+                Some(Updated),
+            ),
+            (
+                "indexedDB: SecurityError: The operation is insecure.",
+                Some(Denied),
+            ),
             ("No such file or directory (os error 2)", Some(NotFound)),
             ("Permission denied (os error 13)", Some(Denied)),
             (
@@ -174,9 +221,37 @@ mod tests {
                 Some(Denied),
             ),
             ("TypeError: Failed to fetch", Some(Network)),
+            // WebKit's words for the same.
+            (
+                "GET songs/index.json: TypeError: Load failed",
+                Some(Network),
+            ),
             ("connection timed out", Some(Timeout)),
             ("HTTP 404 Not Found", Some(NotFound)),
             ("JsValue(NotReadableError: …)", Some(Unreadable)),
+            // The JSON reader's, with the place it stopped at.
+            (
+                "songs/index.json: EOF while parsing a string at line 183 column 17",
+                Some(Unreadable),
+            ),
+            ("expected value at line 1 column 1", Some(Unreadable)),
+            // Firefox's own reader's.
+            (
+                "SyntaxError: JSON.parse: unexpected character at line 1 column 1 of the JSON data",
+                Some(Unreadable),
+            ),
+            // Words that name no such place say nothing.
+            ("it stopped at line three", None),
+            ("it stopped at line  column 5", None),
+            ("it stopped at line 5 column x", None),
+            ("a load failed", None),
+            (
+                &format!("{FILES_REFUSED}: Error preparing Blob/File data"),
+                Some(FilesRefused),
+            ),
+            // The same words of a browser that stores files (one of them
+            // lost before it was stored) say no more than themselves.
+            ("Error preparing Blob/File data", None),
             ("something else", None),
         ] {
             assert_eq!(kind_of(raw), kind, "{raw}");
@@ -191,10 +266,20 @@ mod tests {
             "not found (No such file or directory (os error 2))"
         );
         assert_eq!(&*error_text("odd"), "odd");
+        assert_eq!(
+            &*error_text(&format!("{FILES_REFUSED}: Error preparing Blob/File data")),
+            "the browser did not let the game store the files, which can happen in a private window"
+        );
         let e = std::io::Error::new(std::io::ErrorKind::PermissionDenied, "nope");
         assert_eq!(&*io_error_text(&e), "access was refused (nope)");
+        let updated = "opening the song library: VersionError: …";
+        assert_eq!(
+            &*error_text(updated),
+            "the game was updated in another tab, so load this page again"
+        );
         ddi_l10n::set_language("ja");
         assert!(error_text("QuotaExceededError").starts_with("保存容量"));
+        assert!(error_text(updated).starts_with("ほかのタブ"));
         ddi_l10n::set_language("en");
     }
 }

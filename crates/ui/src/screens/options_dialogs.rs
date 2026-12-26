@@ -12,13 +12,13 @@ use ddi_l10n::UiText;
 use ddi_l10n::msg::{common, options as m};
 use ddi_platform::DeviceId;
 
+use super::code_plate::{self, Copied};
 use super::data::SharesState;
-use super::dialog::{
-    button_rows, dialog_body, dialog_root, fitted_dialog, shell, wrap_lines,
-};
+use super::dialog::{button_rows, dialog_body, fitted_dialog, shell, wrap_lines};
 use super::options_shell::{SHARES_CHANGED, SharesFeed};
 use super::select_dialogs::{PAGED_ROW, Paged, PagedRows, button_lines, place_button_lines};
 use super::{Env, left};
+use crate::look;
 use crate::message::Message;
 use crate::nav::{Focusable, MenuAction};
 use crate::request::{EnterKey, InputHints, InputMode, UiRequest};
@@ -75,8 +75,7 @@ impl Screen for TokenDialog {
     }
 
     fn build(&mut self, cx: &mut Cx) -> Actor {
-        let vp = cx.viewport().screen;
-        let screen = [vp.width, vp.height];
+        let (screen, scale, _) = super::compact_fit(&self.env, cx.viewport().screen);
         let env = self.env.clone();
         let w = 520.0_f32.min(screen[0] - 32.0);
         let body = wrap_lines(&m::token_body(), w - 48.0, 14.0);
@@ -94,7 +93,7 @@ impl Screen for TokenDialog {
         c.extend(button_rows(&env, &buttons, 2, [x, y, w, h], 180.0));
         env.state.borrow_mut().page_items =
             vec!["TokenField".into(), "Cancel".into(), "Save".into()];
-        dialog_root(c)
+        fitted_dialog(c, screen, h, scale)
     }
 
     fn focusables(&self) -> Vec<Focusable> {
@@ -161,8 +160,9 @@ pub type OpenShareFn = Rc<dyn Fn(&str, &mut Cx) -> bool>;
 /// Options' Shares dialog (plan `shared-songs`): the shares the
 /// token may see, as the shell reads them into the feed
 /// ([`SharesFeed`], [`SHARES_CHANGED`]): each with its pack, songs,
-/// size and time left; the chosen one's link copied or opened, or the
-/// share deleted (Delete pressed twice, as the plays list's Remove).
+/// size and time left; the chosen one's link copied (said only where the
+/// clipboard refused it) or opened, or the share deleted (Delete pressed
+/// twice, as the plays list's Remove).
 pub struct SharesDialog {
     env: Env,
     feed: SharesFeed,
@@ -170,6 +170,9 @@ pub struct SharesDialog {
     open: OpenShareFn,
     /// The chosen share, the page, Delete armed.
     paged: PagedRows,
+    /// What became of the last press of Copy, of the chosen share: gone
+    /// as another is chosen and with Delete.
+    copied: Copied,
     screen: [f32; 2],
     focused: bool,
     /// The wall clock at the last build (the times left).
@@ -184,6 +187,7 @@ impl SharesDialog {
             delete,
             open,
             paged: PagedRows::default(),
+            copied: Copied::default(),
             screen: super::DESIGN,
             focused: false,
             now: 0.0,
@@ -247,6 +251,7 @@ impl SharesDialog {
         let pack = UiText::data(if s.pack.is_empty() { &s.id } else { &s.pack });
         let mut title = env.text(&format!("Row{i}.Pack"), &pack, 15.0, 600, "Text");
         title.decoration = true;
+        look::ellipsized(&mut title, w - 24.0);
         let mut line = env.text(&format!("Row{i}.Detail"), &detail, 12.0, 400, "Muted");
         line.decoration = true;
         out.push(left(title, x + 12.0, y + 14.0));
@@ -271,8 +276,8 @@ impl Screen for SharesDialog {
     }
 
     fn build(&mut self, cx: &mut Cx) -> Actor {
-        let vp = cx.viewport().screen;
-        self.screen = [vp.width, vp.height];
+        let scale;
+        (self.screen, scale, _) = super::compact_fit(&self.env, cx.viewport().screen);
         self.now = cx.clock();
         let env = self.env.clone();
         let w = 720.0_f32.min(self.screen[0] - 32.0);
@@ -342,8 +347,15 @@ impl Screen for SharesDialog {
             &env,
             &buttons,
             &lines,
-            [x + 24.0, y + h - 30.0],
+            [x + 24.0, x + w - 24.0, y + h - 30.0],
         ));
+        // Between the rows and the buttons.
+        if self.copied.refused() {
+            let mut t = env.text("CopyRefused", &code_plate::refusal(), 14.0, 400, "Accent");
+            look::ellipsized(&mut t, room);
+            let first = y + h - 30.0 - (lines.0.len() - 1) as f32 * 50.0;
+            children.push(left(t, x + 24.0, first - 40.0));
+        }
         // The rows and the buttons by name, for the debug state's rects.
         self.env.state.borrow_mut().page_items = page
             .iter()
@@ -353,7 +365,7 @@ impl Screen for SharesDialog {
         if !std::mem::replace(&mut self.focused, true) {
             cx.focus("Close");
         }
-        dialog_root(children)
+        fitted_dialog(children, self.screen, h, scale)
     }
 
     fn focusables(&self) -> Vec<Focusable> {
@@ -366,6 +378,9 @@ impl Screen for SharesDialog {
             self.paged.arming = false;
             let focus = if self.len() == 0 { "Close" } else { "Copy" };
             self.rebuild(root, cx, focus);
+        } else if self.copied.heard(m, cx.time()) {
+            *root = self.build(cx);
+            root.finish_tweening();
         }
     }
 
@@ -377,7 +392,13 @@ impl Screen for SharesDialog {
         }
         match input {
             Input::Activate { name } => {
+                let before = self.paged.chosen;
                 if let Some(done) = self.paged.act(name, self.len(), self.per_page(), cx) {
+                    // A refusal said, or a copy waited for, was the other
+                    // share's.
+                    if self.paged.chosen != before {
+                        self.copied = Copied::default();
+                    }
                     match done {
                         Paged::Chosen => self.rebuild(root, cx, "Copy"),
                         Paged::Page(focus) => self.rebuild(root, cx, focus),
@@ -387,7 +408,10 @@ impl Screen for SharesDialog {
                 }
                 let chosen = self.feed.borrow().shares.get(self.paged.chosen).cloned();
                 match (name.as_str(), chosen) {
-                    ("Copy", Some(r)) => cx.request(UiRequest::CopyText(r.link)),
+                    ("Copy", Some(r)) => {
+                        cx.request(self.copied.press(r.link));
+                        self.rebuild(root, cx, "Copy");
+                    }
                     // In the game where the platform can (the dialog goes,
                     // the share's song select comes over the options),
                     // else the link; Copy link is for a new tab.
@@ -399,6 +423,7 @@ impl Screen for SharesDialog {
                         }
                     }
                     ("Delete", Some(r)) => {
+                        self.copied = Copied::default();
                         if self.paged.arming {
                             self.paged.arming = false;
                             self.feed.borrow_mut().state = SharesState::Loading;
@@ -866,6 +891,7 @@ pub struct KeyDialog {
     holds: Holds,
     message: Option<String>,
     screen: [f32; 2],
+    scale: f32,
 }
 
 impl KeyDialog {
@@ -879,6 +905,7 @@ impl KeyDialog {
             holds: Holds::default(),
             message: None,
             screen: super::DESIGN,
+            scale: 1.0,
         }
     }
 
@@ -928,23 +955,25 @@ impl KeyDialog {
     fn tree(&self) -> Actor {
         let env = self.env.clone();
         let w = 460.0_f32.min(self.screen[0] - 32.0);
-        let h = 170.0;
         let (title, prompt) = if self.pad.is_some() {
             (m::key_title_pad(&self.lane), m::key_prompt_pad())
         } else {
             (m::key_title(&self.lane), m::key_prompt())
         };
+        let prompt = wrap_lines(&prompt, w - 48.0, 14.0);
+        let message = self.message.iter().flat_map(|m| wrap_lines(m, w - 48.0, 13.0));
+        let message: Vec<String> = message.collect();
+        let said = prompt.len() as f32 * 18.0;
+        // Room for a line of message before there is one.
+        let h = 134.0 + said + message.len().max(1) as f32 * 18.0;
         let (mut c, [x, y]) = shell(&env, self.screen, [w, h], &title);
-        let mut p = env.text("Prompt", &prompt, 14.0, 600, "Text");
-        crate::look::ellipsized(&mut p, w - 48.0);
-        c.push(left(p, x + 24.0, y + 66.0));
-        if let Some(m) = &self.message {
-            let mut a = env.text("Message", m, 13.0, 400, "Danger");
-            crate::look::ellipsized(&mut a, w - 48.0);
-            c.push(left(a, x + 24.0, y + 90.0));
+        dialog_body(&env, &mut c, &prompt, [x, y], w, |_| "Text");
+        for (i, line) in message.iter().enumerate() {
+            let a = env.text(&format!("Message{i}"), line, 13.0, 400, "Danger");
+            c.push(left(a, x + 24.0, y + 72.0 + said + i as f32 * 18.0));
         }
         c.push(super::dialog::foot_button(&env, "Cancel", &common::cancel(), [x, y, w, h]));
-        dialog_root(c)
+        fitted_dialog(c, self.screen, h, self.scale)
     }
 }
 
@@ -974,8 +1003,7 @@ impl Screen for KeyDialog {
     }
 
     fn build(&mut self, cx: &mut Cx) -> Actor {
-        let vp = cx.viewport().screen;
-        self.screen = [vp.width, vp.height];
+        (self.screen, self.scale, _) = super::compact_fit(&self.env, cx.viewport().screen);
         self.tree()
     }
 

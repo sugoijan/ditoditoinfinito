@@ -2,6 +2,7 @@
 //! once; the store is written behind it, and its answers come back
 //! through callbacks (`ddi_platform::history::Reply`).
 
+use std::borrow::Cow;
 use std::cell::{Cell, Ref, RefCell};
 use std::collections::HashSet;
 use std::rc::Rc;
@@ -13,7 +14,9 @@ use super::{
     Asks, ChartDigest, History, Imported, Judged, PlayEntry, PlayLog, PlayRecord, PlayStore,
     PlaySummary, new_entry, rework,
 };
-use crate::state::settings::RuleChoice;
+use crate::state::achievements::{self, Live, Lives};
+use crate::state::presses::{Centers, Corrections};
+use crate::state::settings::{RuleChoice, Settings};
 
 /// The plays kept, in memory and in a store.
 pub struct Plays {
@@ -28,6 +31,12 @@ pub struct Plays {
     unmatched: RefCell<HashSet<String>>,
     /// Bumped on every change, for views to notice.
     generation: Cell<u64>,
+    /// What the achievements learnt of the plays' life this run
+    /// (`state::achievements`).
+    lives: Lives,
+    /// How the newest plays' presses were timed (`state::presses`), as
+    /// far as they are read.
+    presses: Centers,
 }
 
 impl Plays {
@@ -39,6 +48,8 @@ impl Plays {
             failed: Cell::new(false),
             unmatched: RefCell::new(HashSet::new()),
             generation: Cell::new(0),
+            lives: Lives::default(),
+            presses: Centers::default(),
         })
     }
 
@@ -136,6 +147,7 @@ impl Plays {
     }
 
     /// Keeps a play: in memory at once, in the store behind. Its summary.
+    /// A shell keeps the one it just ended by [`Plays::record_played`].
     pub fn record(
         self: &Rc<Self>,
         id: String,
@@ -145,6 +157,7 @@ impl Plays {
         done: impl FnOnce(Result<(), String>) + 'static,
     ) -> Result<PlaySummary, String> {
         let (entry, summary) = new_entry(id.clone(), record, log, results)?;
+        self.presses.learn(&id, record, &summary);
         self.history.borrow_mut().add(id.clone(), summary.clone());
         self.changed();
         let me = self.clone();
@@ -160,6 +173,94 @@ impl Plays {
             }),
         );
         Ok(summary)
+    }
+
+    /// Keeps a play just made here ([`Plays::record`]), as it reaches its
+    /// results, and awards the goals it earns (`state::achievements`),
+    /// kept or not: its results show either way.
+    pub fn record_played(
+        self: &Rc<Self>,
+        id: String,
+        record: &PlayRecord,
+        log: &PlayLog,
+        results: &Results,
+        done: impl FnOnce(Result<(), String>) + 'static,
+    ) -> Result<PlaySummary, String> {
+        let kept = self.record(id.clone(), record, log, results, done);
+        let live = Live { record, results };
+        if live.counts() {
+            self.lives.learn(&id, &live);
+            let read = self.award(Some(live), record.time);
+            self.read_lives(read, record.time);
+        }
+        kept
+    }
+
+    /// Awards what is earned as of `at` ([`achievements::award`]).
+    fn award(&self, live: Option<Live<'_>>, at: f64) -> Vec<String> {
+        achievements::award(live, &self.history(), &self.lives, at)
+    }
+
+    /// Reads whether the kept plays `ids` ran out of life, and awards what
+    /// their clears earn, as of the play that ended at `at`.
+    fn read_lives(self: &Rc<Self>, ids: Vec<String>, at: f64) {
+        if ids.is_empty() {
+            return;
+        }
+        let me = self.clone();
+        self.store.records(
+            ids.clone(),
+            Box::new(move |r| {
+                // A store that does not answer now is asked again as the
+                // next play ends.
+                if let Ok(entries) = r {
+                    me.lives.read(ids, &entries);
+                    me.award(None, at);
+                }
+            }),
+        );
+    }
+
+    /// Reads how the newest plays' presses were timed, those not read yet,
+    /// where `settings` have them corrected (`state::presses`): asked
+    /// before [`Plays::press_corrections`], which waits for nothing.
+    pub fn read_presses(self: &Rc<Self>, settings: &Settings) {
+        if !settings.press_correction || !self.loaded() {
+            return;
+        }
+        let ids = self.presses.unread(&self.history());
+        if ids.is_empty() {
+            return;
+        }
+        let me = self.clone();
+        self.store.records(
+            ids.clone(),
+            Box::new(move |r| {
+                // A store that does not answer now is asked again before
+                // the next play.
+                if let Ok(entries) = r {
+                    me.presses.read(ids, &entries, &me.history());
+                }
+            }),
+        );
+    }
+
+    /// What a play begun now moves its presses by, from the plays before
+    /// it: `None` where `settings` do not have them corrected; nothing yet
+    /// while the plays are not read. `visual_offset`: the one the play's
+    /// clock has (seconds; `Settings::play_options` for its display).
+    pub fn press_corrections(
+        &self,
+        settings: &Settings,
+        visual_offset: f64,
+    ) -> Option<Corrections> {
+        settings.press_correction.then(|| {
+            if self.loaded() {
+                self.presses.corrections(&self.history(), visual_offset)
+            } else {
+                Corrections::default()
+            }
+        })
     }
 
     /// Keeps imported plays ([`super::PlayImport::take`]'s) that are not
@@ -323,7 +424,6 @@ impl Plays {
     /// now chosen, and the settings ask no more once that is stored. How
     /// many wait.
     pub fn rejudge_asked(self: &Rc<Self>) -> usize {
-        use crate::state::settings::Settings;
         if !self.loaded() {
             return 0;
         }
@@ -497,11 +597,52 @@ pub fn rework_entries(ids: &[String], entries: &[PlayEntry], song: &Song, asks: 
 /// not be.
 pub type Reworked = Vec<(String, Result<Judged, String>)>;
 
-/// One play a line, everything in it (`PlayEntry::to_json`).
+/// The settings no play keeps, by their names as stored, since a record
+/// can be exported and shared: the token the uploads carry, a secret, and
+/// the sound output chosen by hand, which says nothing of the play (its
+/// clock names the output it ran on) and whose id is the player's own
+/// device's.
+const NO_PLAYS: [&str; 2] = ["share_token", "sound_output"];
+
+/// Takes [`NO_PLAYS`] out of `settings`; whether any was there.
+pub fn leave_out_no_plays(settings: &mut serde_json::Value) -> bool {
+    let Some(fields) = settings.as_object_mut() else {
+        return false;
+    };
+    let had = fields.len();
+    fields.retain(|name, _| !NO_PLAYS.contains(&name.as_str()));
+    fields.len() < had
+}
+
+/// A kept play as it may leave the game: its record without what plays
+/// kept by older builds still have of [`NO_PLAYS`]. A record that does
+/// not read goes as it is, but where it names one: then without its text,
+/// which no import takes either way.
+fn to_give(entry: &PlayEntry) -> Cow<'_, PlayEntry> {
+    if !NO_PLAYS.iter().any(|name| entry.record.contains(name)) {
+        return Cow::Borrowed(entry);
+    }
+    let record = match serde_json::from_str::<serde_json::Value>(&entry.record) {
+        Ok(mut record) => {
+            if !(record.get_mut("settings")).is_some_and(leave_out_no_plays) {
+                return Cow::Borrowed(entry);
+            }
+            record.to_string()
+        }
+        Err(_) => String::new(),
+    };
+    Cow::Owned(PlayEntry {
+        record,
+        ..entry.clone()
+    })
+}
+
+/// One play a line, everything in it (`PlayEntry::to_json`) but the
+/// settings that are no play's.
 pub fn export_lines(entries: &[PlayEntry]) -> String {
     let mut out = String::new();
     for e in entries {
-        out.push_str(&e.to_json());
+        out.push_str(&to_give(e).to_json());
         out.push('\n');
     }
     out

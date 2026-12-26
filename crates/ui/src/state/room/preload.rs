@@ -84,7 +84,7 @@ impl Stop {
         self.0.load(Ordering::Relaxed)
     }
 
-    fn stop(&self) {
+    pub fn stop(&self) {
         self.0.store(true, Ordering::Relaxed);
     }
 }
@@ -141,6 +141,10 @@ pub enum PreloadProblem {
     /// The device's storage is full (the web's quota): the plan falls back
     /// to Likely next, said once.
     Quota,
+    /// This device keeps no files at all (a browser may refuse them in a
+    /// private window, or block the page's data), so nothing was fetched:
+    /// not tried again, a stage's song is read down the link.
+    Refused,
 }
 
 impl PreloadProblem {
@@ -150,6 +154,7 @@ impl PreloadProblem {
             PreloadProblem::Download => "download",
             PreloadProblem::Stopped => "stopped",
             PreloadProblem::Quota => "quota",
+            PreloadProblem::Refused => "refused",
         }
     }
 }
@@ -160,7 +165,11 @@ enum Step<T> {
     Not,
     Asked,
     Done(T),
+    /// Not here, for now: tried again once the link is back.
     Failed,
+    /// The device keeps no files ([`PreloadProblem::Refused`]): never
+    /// tried again.
+    Refused,
 }
 
 impl<T> Step<T> {
@@ -284,6 +293,7 @@ impl RoomClient {
             Ok(l) => Step::Done(Box::new(l)),
             Err(PreloadProblem::Stopped) => Step::Not,
             Err(PreloadProblem::Quota) => Step::Failed,
+            Err(PreloadProblem::Refused) => Step::Refused,
             Err(PreloadProblem::Download) => match LOAD_RETRY_V0_MS.get(g.listing_tries as usize) {
                 Some(wait) => {
                     g.listing_tries += 1;
@@ -334,6 +344,7 @@ impl RoomClient {
             Ok(()) => Step::Done(()),
             Err(PreloadProblem::Stopped) => Step::Not,
             Err(PreloadProblem::Quota) if again => Step::Failed,
+            Err(PreloadProblem::Refused) => Step::Refused,
             Err(PreloadProblem::Quota) => Step::Not,
             Err(PreloadProblem::Download) => match LOAD_RETRY_V0_MS.get(g.tries as usize) {
                 Some(wait) => {
@@ -388,8 +399,14 @@ impl RoomClient {
 
     /// A stage's song read from the room's share (`finish_shared_found`):
     /// its entry here as if downloaded ahead (its files are in the store),
-    /// its listing from what was read.
-    pub(super) fn ahead_read(&mut self, share: &str, listing: Listing) {
+    /// its `listing` from what was read. Else why its files were not kept:
+    /// it is not here, and not downloaded ahead just after its stage read
+    /// it (tried again once the link is back, unless refused); out of room,
+    /// the plan falls back as where a download ahead found it so.
+    pub(super) fn ahead_read(&mut self, share: &str, listing: Result<Listing, PreloadProblem>) {
+        if listing == Err(PreloadProblem::Quota) {
+            self.out_of_room();
+        }
         let Some(id) = self
             .room_songs()
             .iter()
@@ -400,6 +417,12 @@ impl RoomClient {
         };
         let g = self.ahead.got.entry(id).or_default();
         g.share = share.to_string();
+        let Ok(listing) = listing else {
+            if g.song == Step::Not {
+                g.song = Step::Failed;
+            }
+            return;
+        };
         if let Some(stop) = g.stop.take() {
             stop.stop();
         }
@@ -606,7 +629,8 @@ impl RoomClient {
         }
     }
 
-    /// Songs whose download failed for good are tried again (the link back).
+    /// Songs whose download failed for good are tried again (the link
+    /// back), but those this device refused to keep.
     pub(super) fn preload_again(&mut self) {
         for g in self.ahead.got.values_mut() {
             if g.song == Step::Failed {
@@ -751,7 +775,8 @@ impl RoomClient {
     }
 
     /// The plan's state for the debug state and the tests: each listed
-    /// song's (`listing`, `song`: `not`, `asked`, `done`, `failed`).
+    /// song's (`listing`, `song`: `not`, `asked`, `done`, `failed`,
+    /// `refused`).
     pub fn preload_debug(&self) -> Vec<(RoomSongId, &'static str, &'static str)> {
         fn word<T>(s: &Step<T>) -> &'static str {
             match s {
@@ -759,6 +784,7 @@ impl RoomClient {
                 Step::Asked => "asked",
                 Step::Done(_) => "done",
                 Step::Failed => "failed",
+                Step::Refused => "refused",
             }
         }
         self.ahead

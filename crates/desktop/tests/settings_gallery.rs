@@ -1589,6 +1589,7 @@ fn known(id: String, facts: ddi_platform::DeviceFacts) -> ddi_ui::state::setting
         facts: Some(facts),
         offset: 0.018,
         calibrated: true,
+        asked: None,
         last_seen: 1_764_000_000_000.0,
     }
 }

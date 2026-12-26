@@ -286,6 +286,17 @@ pub struct Settings {
     pub assist_clap: bool,
     /// A sound when a mine or a shock is stepped on (on, as StepMania).
     pub mine_sound: bool,
+    /// The sound output the game plays on, chosen by hand (the desktop
+    /// app's; its Settings' Sound output, at Advanced); `None`, the
+    /// default and never written: the system's default, followed as it
+    /// changes. Kept while that output is not connected (the system's
+    /// default plays meanwhile). The web keeps the value and never reads
+    /// it.
+    #[serde(
+        deserialize_with = "ddi_engine::lenient",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub sound_output: Option<SoundOutput>,
     /// The announcer that speaks (plan `announcers`): its key,
     /// the name in lower case (`ddi_library::announcer::key`; an
     /// imported one on the web, one in the song folders on desktop), the
@@ -601,6 +612,25 @@ pub struct Settings {
         deserialize_with = "ddi_engine::lenient"
     )]
     pub stills_ahead_off: bool,
+    /// A play's presses are counted a little later or earlier, as the
+    /// player's earlier plays suggest (an experiment, the experimental
+    /// settings' `presses.correct`, Off by default: `crate::state::presses`;
+    /// every name PROPOSED). Left out of the stored settings while Off.
+    #[serde(
+        skip_serializing_if = "std::ops::Not::not",
+        deserialize_with = "ddi_engine::lenient"
+    )]
+    pub press_correction: bool,
+    /// The game asks for a short check of a sound output that may be heard
+    /// late, once, from the start menu (an experiment, the experimental
+    /// settings' `sound.check`, Off by default:
+    /// `crate::state::sound_check`; every name PROPOSED). Left out of the
+    /// stored settings while Off.
+    #[serde(
+        skip_serializing_if = "std::ops::Not::not",
+        deserialize_with = "ddi_engine::lenient"
+    )]
+    pub sound_check: bool,
     /// The CPU roster the last practice room was left with (names,
     /// levels, personalities and policies, in order; never their seeds):
     /// what the next practice room starts with
@@ -907,8 +937,9 @@ pub fn give_hidden(rules_first: Option<bool>, watch_link: Option<bool>) {
 /// (round E5b, the experimental settings' `announcer.remarks`; names and
 /// words PROPOSED): plan `announcer-revamp`, section 2.6, and plan
 /// `ddi-estimator`, 3c to 3e. Under DDI, in a Freeplay play of a person's
-/// own alone, on a chart the estimator reads by part, with a usual; any
-/// other play reads today's bands whatever is chosen.
+/// own alone, on a chart the estimator reads by part, with a usual (or, on
+/// a chart's first two plays, the player's level on other charts, round
+/// MC); any other play reads today's bands whatever is chosen.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum AnnouncerRemarks {
@@ -1268,6 +1299,38 @@ pub const FIELD_FILTERS: [f32; 4] = [0.0, 0.4, 0.6, 0.8];
 
 /// Song offsets are clamped to this many seconds either way.
 pub const MAX_SONG_OFFSET: f64 = 1.0;
+/// The largest offset of a device, on each side, seconds.
+pub const MAX_DEVICE_OFFSET: f64 = 0.5;
+
+/// The computer's sound outputs, as the system listed them: those one can
+/// choose in Settings.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct SoundOutputs {
+    /// The system's default's name now, where it has one.
+    pub default: Option<String>,
+    pub list: Vec<SoundOutput>,
+}
+
+/// A sound output of the computer the desktop app runs on
+/// ([`Settings::sound_output`]).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SoundOutput {
+    /// What the system knows it by, the same across restarts and
+    /// unpluggings (cpal's `DeviceId` as text): what it is found again by.
+    pub id: String,
+    /// Its name as the system gave it when it was chosen: what Settings
+    /// shows while it is not connected.
+    pub name: String,
+}
+
+impl SoundOutput {
+    /// ALSA's own name for it (`sysdefault:CARD=PCH`), where the
+    /// system's sound is ALSA (Linux): a card is listed once for each way
+    /// of opening it, all by the card's name, and this tells them apart.
+    pub fn alsa_name(&self) -> Option<&str> {
+        self.id.strip_prefix("alsa:")
+    }
+}
 
 /// A calibrated offset for one device fingerprint. `audio_offset` /
 /// `visual_offset` on `Settings` remain the defaults for devices without a
@@ -1288,8 +1351,32 @@ pub struct OffsetProfile {
     /// Whether a calibration run produced this value (as opposed to a copied
     /// or default one).
     pub calibrated: bool,
+    /// What came of the check the game asked for on this sound output
+    /// (`crate::state::sound_check`, an experiment): asked once, then
+    /// never again. Left out where it never was.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "ddi_engine::lenient"
+    )]
+    pub asked: Option<crate::state::sound_check::Asked>,
     /// Last time this device was seen or calibrated (ms since epoch).
     pub last_seen: f64,
+}
+
+impl OffsetProfile {
+    /// Device `fp`'s, not seen yet, at `offset`.
+    fn new(fp: &ddi_platform::DeviceFingerprint, offset: f64) -> OffsetProfile {
+        OffsetProfile {
+            id: fp.id.clone(),
+            label: fp.label(),
+            facts: Some(fp.facts.clone()),
+            offset,
+            calibrated: false,
+            asked: None,
+            last_seen: 0.0,
+        }
+    }
 }
 
 impl Default for Settings {
@@ -1340,6 +1427,7 @@ impl Default for Settings {
             volume: DEFAULT_VOLUME,
             assist_clap: false,
             mine_sound: true,
+            sound_output: None,
             announcer: Some(BUILT_IN_ANNOUNCER.into()),
             announcer_lines: AnnouncerLines::Normal,
             announcer_remarks: AnnouncerRemarks::Fixed,
@@ -1396,6 +1484,8 @@ impl Default for Settings {
             log_file_off: false,
             log_json: false,
             stills_ahead_off: false,
+            press_correction: false,
+            sound_check: false,
             practice_roster: None,
             hosting: None,
             usage_stats: true,
@@ -2027,26 +2117,28 @@ impl Settings {
         fp: &ddi_platform::DeviceFingerprint,
         initial: f64,
     ) -> &'a mut OffsetProfile {
-        let now = Self::now_ms();
-        let idx = match find_profile(profiles, &fp.id) {
-            Some(i) => i,
-            None => {
-                profiles.push(OffsetProfile {
-                    id: fp.id.clone(),
-                    label: fp.label(),
-                    facts: Some(fp.facts.clone()),
-                    offset: initial,
-                    calibrated: false,
-                    last_seen: now,
-                });
-                profiles.len() - 1
-            }
-        };
+        let idx = find_profile(profiles, &fp.id).unwrap_or_else(|| {
+            profiles.push(OffsetProfile::new(fp, initial));
+            profiles.len() - 1
+        });
         let p = &mut profiles[idx];
         p.label = fp.label();
         p.facts = Some(fp.facts.clone());
-        p.last_seen = now;
+        p.last_seen = Self::now_ms();
         p
+    }
+
+    /// [`Self::touch_profile`] of the very id `fp` has: made where no
+    /// profile has that one, however near another's is.
+    pub fn touch_exact_profile<'a>(
+        profiles: &'a mut Vec<OffsetProfile>,
+        fp: &ddi_platform::DeviceFingerprint,
+        initial: f64,
+    ) -> &'a mut OffsetProfile {
+        if profiles.iter().all(|p| p.id != fp.id) {
+            profiles.push(OffsetProfile::new(fp, initial));
+        }
+        Self::touch_profile(profiles, fp, initial)
     }
 
     /// Store a calibrated offset for the audio or display profile.
@@ -2056,7 +2148,7 @@ impl Settings {
         offset: f64,
     ) {
         let p = Self::touch_profile(profiles, fp, offset);
-        p.offset = offset.clamp(-0.5, 0.5);
+        p.offset = offset.clamp(-MAX_DEVICE_OFFSET, MAX_DEVICE_OFFSET);
         p.calibrated = true;
     }
 
@@ -2080,15 +2172,18 @@ impl Settings {
             .with_ddi(&self.ddi)
     }
 
-    /// The rules chosen, apart from the rest of the settings.
     /// Speaks the settings' language (`ddi_l10n::choose`) at their level
     /// (`ddi_l10n::set_advanced`: each message's plain wording at Basic,
     /// its Advanced one with Show advanced options On), and shows DDI's
-    /// judgment words as they choose ([`Settings::judgment_words`]).
+    /// judgment words as they choose ([`Settings::judgment_words`]); and
+    /// says whether the experimental remarks ask for the player's level
+    /// (both shells call this as they start, Options as a language is
+    /// chosen and as the settings are reset).
     pub fn choose_language(&self) -> &'static ddi_l10n::Language {
         ddi_l10n::set_advanced(self.level == Level::Advanced);
         ddi_l10n::judgments::set_words(self.judgment_words.words());
         self.show_ratings();
+        crate::state::expected::level::want(self);
         ddi_l10n::choose(self.language.as_deref())
     }
 
@@ -2105,6 +2200,7 @@ impl Settings {
         crate::state::ratings::set_mode(source);
     }
 
+    /// The rules chosen, apart from the rest of the settings.
     pub fn rules(&self) -> RuleChoice {
         RuleChoice {
             mode: self.ruleset_mode,
@@ -2217,7 +2313,7 @@ pub fn same_audio_device(a: &str, b: &str) -> bool {
 /// `audio:<rate>:<base>:<out>`, desktop's
 /// `audio:<host>:<device>:<rate>:<bucket>` (`ddi-desktop`'s
 /// `Audio::fingerprint`): everything before the last field, and it.
-fn audio_parts(id: &str) -> Option<(&str, i64)> {
+pub(crate) fn audio_parts(id: &str) -> Option<(&str, i64)> {
     let rest = id.strip_prefix("audio:")?;
     let (path, out) = rest.rsplit_once(':')?;
     // The web's form has its rate and base latency before it.
@@ -2256,6 +2352,7 @@ mod tests {
             facts: None,
             offset: 0.01,
             calibrated: true,
+            asked: None,
             last_seen: 0.0,
         };
         let list = vec![
@@ -2401,6 +2498,30 @@ mod tests {
         );
         s.set_announcer_param("bundled:clank", "Language", None, None);
         assert!(s.announcer_params.is_empty());
+    }
+
+    /// The sound output chosen by hand is stored with its name; settings
+    /// from before it, and one this build cannot read, are the system's
+    /// default, which is never written.
+    #[test]
+    fn a_sound_output_is_stored_by_id_and_name_and_absent_is_the_systems() {
+        let read = |json: &str| -> Settings { serde_json::from_str(json).unwrap() };
+        assert_eq!(read(r#"{"mine_sound": true}"#).sound_output, None);
+        for odd in ["3", "\"speakers\"", "{\"id\": \"a\"}", "null"] {
+            let s = read(&format!(r#"{{"sound_output": {odd}, "mine_sound": false}}"#));
+            assert_eq!((s.sound_output, s.mine_sound), (None, false), "{odd}");
+        }
+        let plain = serde_json::to_value(Settings::default()).unwrap();
+        assert!(plain.get("sound_output").is_none());
+        let s = Settings {
+            sound_output: Some(SoundOutput {
+                id: "test:one".into(),
+                name: "Output One".into(),
+            }),
+            ..Settings::default()
+        };
+        let stored = serde_json::to_string(&s).unwrap();
+        assert_eq!(read(&stored).sound_output, s.sound_output);
     }
 
     /// "Announcer lines" (plan `announcer-revamp`, section 2.24, round

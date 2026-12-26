@@ -12,9 +12,12 @@ use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 use std::time::UNIX_EPOCH;
 
+use crate::profile::{PROFILES, Profile};
+
 /// Shared songs, a folder a share (`crate::share`).
 pub const SHARES: &str = "shares";
-/// Online rooms' stores (`crate::share::store_dir`).
+/// Online rooms' stores (`crate::share::store_dir`), here and in each
+/// other profile's folder ([`rooms_folders`]).
 pub const ROOMS: &str = "rooms";
 /// Songs fetched from sources this run (`crate::sources::store_dir`).
 pub const SOURCES: &str = "sources";
@@ -49,8 +52,8 @@ pub const USED_MARK: &str = ".ddi-used";
 pub enum Kind {
     /// `shares/<id>/`: a share's songs, read again from the server.
     Share,
-    /// `rooms/`: this run's rooms' stores, emptied at the start and when a
-    /// room is left.
+    /// `rooms/`, a profile's in its own folder too: this run's rooms'
+    /// stores, emptied at the start and when a room is left.
     RoomStores,
     /// `sources/`: this run's fetched songs, emptied at the start and the
     /// end.
@@ -149,6 +152,11 @@ pub fn scan(root: &Path) -> Vec<Unit> {
         match name {
             SHARES => children(&path, &mut units, |_| Kind::Share),
             ROOMS => whole(&path, Kind::RoomStores, &mut units),
+            PROFILES => {
+                for rooms in profiles_rooms(root) {
+                    whole(&rooms, Kind::RoomStores, &mut units);
+                }
+            }
             SOURCES => whole(&path, Kind::Fetched, &mut units),
             MOVIES => children(&path, &mut units, |n| partial(n).unwrap_or(Kind::Movie)),
             PREVIEWS => children(&path, &mut units, |n| partial(n).unwrap_or(Kind::Preview)),
@@ -172,6 +180,41 @@ pub fn scan(root: &Path) -> Vec<Unit> {
         }
     }
     units
+}
+
+/// The rooms' stores' folders in the cache folder at `root`, there or
+/// not: the standalone profile's, and that of each other profile with a
+/// folder there.
+pub fn rooms_folders(root: &Path) -> Vec<PathBuf> {
+    let mut all = vec![root.join(ROOMS)];
+    all.extend(profiles_rooms(root));
+    all
+}
+
+/// The other profiles' of [`rooms_folders`], by name. Nothing else in a
+/// profile's folder, nor a folder there that is no profile's, is the
+/// cache's to read; a link is not followed.
+fn profiles_rooms(root: &Path) -> Vec<PathBuf> {
+    let profiles = root.join(PROFILES);
+    if !real_dir(&profiles) {
+        return Vec::new();
+    }
+    let Ok(entries) = std::fs::read_dir(&profiles) else {
+        return Vec::new();
+    };
+    let mut all: Vec<PathBuf> = entries
+        .flatten()
+        .filter(|e| {
+            e.file_name()
+                .to_str()
+                .is_some_and(|n| Profile::from_key(n).is_some())
+        })
+        .map(|e| e.path())
+        .filter(|p| real_dir(p))
+        .map(|p| p.join(ROOMS))
+        .collect();
+    all.sort();
+    all
 }
 
 /// A `*.part` name: an extraction's.

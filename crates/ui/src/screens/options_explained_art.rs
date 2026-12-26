@@ -354,10 +354,9 @@ fn menu_moment(t: f64, moves: bool) -> (f64, f32) {
 fn menu_frame(env: &Env, name: &str, (time, above): (f64, f32), cx: &mut Cx) -> Actor {
     let mut c = vec![super::ground(env, MENU)];
     if let Some(mut rain) = env.look.component("TitleMenu.Background", &crate::look::Spec::new(MENU, "")) {
-        if let Some(source) = env.look.image("TitleMenu.Background") {
-            let texture = cx.texture(source, 1024.0);
-            super::sprites_mut(&mut rain, &mut |s| s.texture = texture);
-        }
+        // Drawn at most at its own size in the screen's layout.
+        let (_, zoom) = super::narrow_fit(env, cx.viewport().screen);
+        super::rain_image(env, cx, &mut rain, MENU, zoom);
         env.look.animate_component("TitleMenu.Background", &mut rain, MENU, time);
         c.push(rain);
     }
@@ -371,7 +370,9 @@ fn menu_frame(env: &Env, name: &str, (time, above): (f64, f32), cx: &mut Cx) -> 
     let fade = 1.0 - (above / ENTRANCE_FROM).clamp(0.0, 0.7);
     if let Some(mut title) = env.look.component("TitleMenu.Title", &spec) {
         if let Some(source) = env.look.image("TitleMenu.Title") {
-            let texture = cx.texture(source, spec.size[0].max(spec.size[1]));
+            // The start menu's own copy of it, drawn smaller here.
+            let ([width, _], _) = super::narrow_fit(env, cx.viewport().screen);
+            let texture = cx.atlas_texture(source, super::start::title_width(env, width));
             super::sprites_mut(&mut title, &mut |s| s.texture = texture);
         }
         super::sprites_mut(&mut title, &mut |s| {

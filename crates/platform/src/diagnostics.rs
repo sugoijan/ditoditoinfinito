@@ -52,6 +52,35 @@ pub struct AudioFacts {
     pub channels: Option<u32>,
     /// Output latency as the shell reckons it, milliseconds.
     pub output_latency_ms: Option<f64>,
+    /// That latency's parts and what is taken off a press's time; `None`
+    /// where no output is known.
+    pub delay: Option<Delay>,
+}
+
+/// The parts a shell's output latency is made of, each as it is told to
+/// the shell, and `taken_off_ms`, what judging really takes off a press's
+/// time for them: the two differ where a browser's or a system's figures
+/// do not hold. Milliseconds.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Delay {
+    /// Known once the output has played.
+    Unmeasured,
+    /// The browser's `baseLatency` and `outputLatency`.
+    Web {
+        base_ms: f64,
+        output_ms: f64,
+        taken_off_ms: f64,
+    },
+    /// CoreAudio's: the buffer, the safety offset, and the device's
+    /// latency with its stream's.
+    CoreAudio {
+        buffer_ms: f64,
+        safety_ms: f64,
+        device_ms: f64,
+        taken_off_ms: f64,
+    },
+    /// Another system's one figure, all it tells.
+    Whole { output_ms: f64, taken_off_ms: f64 },
 }
 
 /// What a shell tells the diagnostics.
@@ -63,7 +92,8 @@ pub struct Facts {
     /// The build's profile (desktop's `debug`, `desktop`, `release`).
     pub profile: Option<String>,
     /// The operating system and its version, as the platform reports them
-    /// ("macOS 26.1", the web's "macOS" alone: browsers freeze theirs).
+    /// ("macOS 26.1", "Windows 11 (build 26100)", the web's "macOS" alone:
+    /// browsers freeze theirs).
     pub system: Option<String>,
     /// The processor's architecture (`aarch64`, `x86_64`).
     pub architecture: Option<String>,
@@ -151,6 +181,18 @@ pub fn os_release(text: &str) -> Option<String> {
     })
 }
 
+/// Windows by the version numbers it reports: "Windows 11 (build
+/// 26100)". Windows 11 still calls itself 10.0 and is told from Windows
+/// 10 by its build alone, its first being 22000; any other version is
+/// said by its own numbers.
+pub fn windows(major: u32, minor: u32, build: u32) -> String {
+    match (major, minor) {
+        (10, 0) if build >= 22000 => format!("Windows 11 (build {build})"),
+        (10, 0) => format!("Windows 10 (build {build})"),
+        _ => format!("Windows {major}.{minor} (build {build})"),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -209,5 +251,15 @@ mod tests {
             Some("Arch Linux")
         );
         assert_eq!(os_release("ID=x\n"), None);
+    }
+
+    #[test]
+    fn windows_is_named_by_its_build() {
+        assert_eq!(windows(10, 0, 19045), "Windows 10 (build 19045)");
+        assert_eq!(windows(10, 0, 21999), "Windows 10 (build 21999)");
+        assert_eq!(windows(10, 0, 22000), "Windows 11 (build 22000)");
+        assert_eq!(windows(10, 0, 26100), "Windows 11 (build 26100)");
+        assert_eq!(windows(6, 3, 9600), "Windows 6.3 (build 9600)");
+        assert_eq!(windows(11, 0, 30000), "Windows 11.0 (build 30000)");
     }
 }

@@ -1092,6 +1092,30 @@ fn an_idle_plugin_is_shut_down_and_one_that_will_not_exit_is_killed() {
     }
 }
 
+/// A plugin from before the finer steps of a conversion (its Hello names no
+/// feature) is heard as it was by a game that speaks them.
+#[test]
+fn a_plugin_before_the_finer_steps_is_heard_as_it_was() {
+    let mut r = plain("first", &["first"]);
+    let h = &mut r.host;
+    let op = h.request("first", search("", 5));
+    let events = until_end(h, op, LONG);
+    assert!(
+        events.iter().any(|e| matches!(
+            e,
+            Event::Progress {
+                step: Step::Converting,
+                done: Some(1),
+                total: Some(3),
+                ..
+            }
+        )),
+        "{events:#?}"
+    );
+    assert!(matches!(end_of(&events, op), Event::Done { .. }));
+    assert_eq!(h.strikes("first"), 0);
+}
+
 #[test]
 fn a_plugin_that_exits_by_itself_with_nothing_running_is_no_strike() {
     let mut r = plain("exit-quietly", &["exit-quietly"]);
@@ -1649,6 +1673,18 @@ fn a_host_that_fetches_nothing_writes_nothing_into_its_store() {
 
 const KEEPER: &str = env!("CARGO_BIN_EXE_ddi-keeping-source");
 
+/// Installs the misbehaving keeper `id` in `plugins`.
+fn install_keeper(plugins: &Path, id: &str) {
+    install(
+        plugins,
+        id,
+        BAD,
+        r#"["search", "metadata", "fetch", "managed"]"#,
+        "[]",
+        "",
+    );
+}
+
 /// A host over the keeping plugin and the misbehaving keepers `bad` (by
 /// name), all switched on, under `timeouts`.
 fn keeper_rig(name: &str, bad: &[&str], timeouts: Timeouts) -> Rig {
@@ -1671,14 +1707,7 @@ fn keeper_rig(name: &str, bad: &[&str], timeouts: Timeouts) -> Rig {
         "",
     );
     for id in bad {
-        install(
-            &plugins,
-            id,
-            BAD,
-            r#"["search", "metadata", "fetch", "managed"]"#,
-            "[]",
-            "",
-        );
+        install_keeper(&plugins, id);
     }
     let installed = discover(&plugins)
         .into_iter()
@@ -1840,77 +1869,92 @@ fn a_keeper_that_lies_or_fails_loses_only_its_own_update() {
 /// snapshot is being admitted lists nothing after: whatever its
 /// supervisor was doing when the game let go of its songs, they are not
 /// listed again (code review 5, plugins M1), and that snapshot's end is
-/// no admission.
+/// no admission. Nothing here waits on a clock of its own: a plugin that
+/// hangs or dies ends its snapshot, which is told.
 #[test]
 fn a_keeper_switched_off_or_removed_while_its_store_is_admitted_lists_nothing() {
     let mode = "snapshot-big";
     let mut r = keeper_rig("let-go-mid-snapshot", &[mode], relaxed());
     let plugins = r.root.join("data/plugins");
     let sent = r.root.join("data/plugin-data").join(mode).join("sent");
+    // The store's folders made first, under no one's time.
+    let store = r.root.join("data/plugin-songs").join(mode);
+    let folder = |i| store.join(ddi_source_test_plugins::big_folder(i));
+    std::fs::create_dir_all(folder(0)).unwrap();
+    for i in 1..ddi_source_protocol::limits::MAX_MANAGED_SONGS {
+        std::fs::create_dir(folder(i)).unwrap();
+    }
     let h = &mut r.host;
-    // Every frame of the snapshot written (the plugin says so): the host
-    // is reading it or admitting it.
-    let until_sent = |h: &mut Host| {
-        let deadline = Instant::now() + LONG;
-        while !sent.exists() {
-            assert!(Instant::now() < deadline, "the plugin never sent its store");
-            if let Some(e) = h.wait_event(Duration::from_millis(5)) {
-                assert!(e.ends().is_none(), "before its snapshot was sent: {e:#?}");
+    let listed = |h: &Host| h.managed().lock().unwrap().of(mode).is_some();
+    let generation = |h: &Host| h.managed().lock().unwrap().generation();
+    // `ready`, then its store asked for, `let_go` of while it is admitted.
+    let let_go_mid_admission =
+        |h: &mut Host, ready: &dyn Fn(&mut Host), let_go: &dyn Fn(&mut Host)| {
+            loop {
+                ready(h);
+                let before = generation(h);
+                // A fetch it never answers: what it says its snapshot was
+                // taken with.
+                h.request(mode, fetch("held", None));
+                let op = h.snapshot(mode).unwrap();
+                // The snapshot's end taken by the host (the plugin says so):
+                // it is admitting it.
+                while !sent.exists() {
+                    if let Some(e) = h.wait_event(Duration::from_millis(5)) {
+                        assert!(e.ends().is_none(), "before its snapshot was taken: {e:#?}");
+                    }
+                }
+                std::fs::remove_file(&sent).unwrap();
+                let_go(h);
+                assert!(!listed(h), "let go at once");
+                // Admitted before the game let go of it (the list changed
+                // twice): rightly told so, and not what is tested. Again.
+                let caught = generation(h) == before;
+                let end = loop {
+                    if let Some(e) = h.wait_event(Duration::from_millis(50))
+                        && e.ends() == Some(op)
+                    {
+                        break e;
+                    }
+                };
+                while h.may_run(mode) {
+                    let _ = h.wait_event(Duration::from_millis(20));
+                }
+                assert!(
+                    !listed(h),
+                    "let go while its snapshot was admitted, it lists no song"
+                );
+                if caught {
+                    assert!(!matches!(end, Event::Managed { .. }), "let go: {end:#?}");
+                    return;
+                }
             }
-        }
-        let _ = std::fs::remove_file(&sent);
-    };
-    let until_ended = |h: &mut Host| {
-        let deadline = Instant::now() + LONG;
-        while h.may_run(mode) {
-            assert!(Instant::now() < deadline, "its thread never ended");
-            let _ = h.wait_event(Duration::from_millis(20));
-        }
-    };
-    let op = h.snapshot(mode).unwrap();
-    until_sent(h);
-    h.switch(mode, false);
-    assert!(
-        h.managed().lock().unwrap().of(mode).is_none(),
-        "let go at the switch"
-    );
-    let events = until_end(h, op, LONG);
-    assert!(
-        !matches!(end_of(&events, op), Event::Managed { .. }),
-        "switched off: {events:#?}"
-    );
-    until_ended(h);
-    assert!(
-        h.managed().lock().unwrap().of(mode).is_none(),
-        "switched off while its snapshot was admitted, it lists no song"
-    );
+        };
+    let_go_mid_admission(h, &|h| h.switch(mode, true), &|h| h.switch(mode, false));
     // On again, and taken out of the folder while it snapshots again.
-    h.switch(mode, true);
-    let op = h.snapshot(mode).unwrap();
-    until_sent(h);
     let on: BTreeSet<String> = [mode.to_string(), "keeper".into(), "example".into()].into();
-    std::fs::remove_dir_all(plugins.join(mode)).unwrap();
-    let installed = discover(&plugins)
-        .into_iter()
-        .filter_map(|f| match f {
-            Found::Plugin(p) => Some(p),
-            Found::Refused { .. } => None,
-        })
-        .collect();
-    h.set_installed(installed, &on);
-    assert!(
-        h.managed().lock().unwrap().of(mode).is_none(),
-        "let go once gone"
-    );
-    let events = until_end(h, op, LONG);
-    assert!(
-        !matches!(end_of(&events, op), Event::Managed { .. }),
-        "removed: {events:#?}"
-    );
-    until_ended(h);
-    assert!(
-        h.managed().lock().unwrap().of(mode).is_none(),
-        "removed while its snapshot was admitted, it lists no song"
+    let look_again = |h: &mut Host| {
+        let installed = discover(&plugins)
+            .into_iter()
+            .filter_map(|f| match f {
+                Found::Plugin(p) => Some(p),
+                Found::Refused { .. } => None,
+            })
+            .collect();
+        h.set_installed(installed, &on);
+    };
+    let_go_mid_admission(
+        h,
+        &|h| {
+            if !plugins.join(mode).exists() {
+                install_keeper(&plugins, mode);
+            }
+            look_again(h);
+        },
+        &|h| {
+            std::fs::remove_dir_all(plugins.join(mode)).unwrap();
+            look_again(h);
+        },
     );
 }
 

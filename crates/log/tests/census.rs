@@ -1,7 +1,8 @@
 //! What the shells' records say, counted (round S6C,
 //! plan `logging`, "Who may say what"): every `ddi_log::` call
 //! under `crates/desktop/src` and `crates/web/src` (and the records both
-//! wrote, moved to `crates/shell/src/records.rs`) read as text, and each
+//! wrote, moved to `crates/shell/src/records.rs`, and the achievements'
+//! in `crates/ui/src/state/achievements.rs`) read as text, and each
 //! value it writes by `%`, `?` or `{}` (a `Display` or `Debug` of
 //! something) found to be either a `said` function's result, which is the
 //! one place that decides what a record may carry of a thing, or one this
@@ -141,9 +142,10 @@ const REVIEWED: &[(&str, &str, Why)] = &[
     ("web/src/logging.rs", "unread = %unread.join(\",\")", Kind),
     // the remarks' expectation failed: its kind, the game's fixed words (never the worker's own).
     ("web/src/expected.rs", "reason = why", Kind),
-    // how many charts were asked of the worker that is gone.
-    ("web/src/expected.rs", "charts = asked.len()", Number),
-    ("web/src/expected.rs", "charts = 1", Number),
+    // how many charts it failed for (all a lost worker was asked, else one).
+    ("web/src/expected.rs", "charts = charts.len()", Number),
+    // why the chart ratings stopped: its kind, the game's fixed words (never the worker's own, nor a song's).
+    ("web/src/ratings.rs", "reason = why", Kind),
     // the web's record of the same trouble spots (desktop's above).
     ("web/src/history.rs", "spots = %m.spots", Number),
     // The game's own fixed words (`MovieShell::info` takes `&'static str`).
@@ -160,6 +162,8 @@ const REVIEWED: &[(&str, &str, Why)] = &[
     ("web/src/web/screen.rs", "error = %e", Device),
     // wgpu's validation words.
     ("web/src/web/screen.rs", "error = %error", Device),
+    // the goals awarded, by their stable ids (the game's fixed words).
+    ("ui/src/state/achievements.rs", "goals = %ids.join(\",\")", Kind),
     ("shell/src/records.rs", "report = %report", Number),
     ("shell/src/records.rs", "error = %error", Typed),
     ("shell/src/records.rs", "via = ?via", Kind),
@@ -209,7 +213,6 @@ const REVIEWED: &[(&str, &str, Why)] = &[
     ("desktop/src/preview_movie.rs", "kind = e.kind()", Kind),
     ("desktop/src/room.rs", "stage = order.number", Number),
     ("desktop/src/share.rs", r#"folder = "cache:rooms/…""#, Kind),
-    ("desktop/src/share.rs", r#"folder = "cache:rooms""#, Kind),
     ("desktop/src/share.rs", "song = n", Number),
     ("desktop/src/shell.rs", "why = line", Kind),
     ("desktop/src/shell.rs", "pacing = self.pacer.mode().name()", Kind),
@@ -233,8 +236,9 @@ const REVIEWED: &[(&str, &str, Why)] = &[
     ("web/src/scripts.rs", r#"what = "picture""#, Kind),
     ("web/src/scripts.rs", r#"kind = "not decoded""#, Kind),
     ("web/src/scripts.rs", r#"what = "movie""#, Kind),
-    ("web/src/web/audio.rs", "base_ms = f64::from(base_us) / 1000.0", Number),
-    ("web/src/web/audio.rs", "output_ms = f64::from(out_us) / 1000.0", Number),
+    ("web/src/web/audio.rs", "base_ms = to_us(base)", Number),
+    ("web/src/web/audio.rs", "output_ms = to_us(out)", Number),
+    ("web/src/web/audio.rs", "taken_off_ms = taken_off.map(to_us)", Number),
     ("web/src/web/audio.rs", "packets = pcm.skipped_packets", Number),
     ("web/src/web/gamepad.rs", "slot = index", Number),
     ("web/src/web/gamepad.rs", r#"mapping = if standard { "standard" } else { "none" }"#, Kind),
@@ -440,6 +444,9 @@ fn census() -> Vec<(String, usize, String)> {
     // The records both shells wrote, moved to one place (round S6C):
     // their values counted as where they were.
     files.push(crates.join("shell/src/records.rs"));
+    // What a play was awarded, said for both shells by the state they
+    // share.
+    files.push(crates.join("ui/src/state/achievements.rs"));
     let mut out = Vec::new();
     for f in files {
         let s = std::fs::read_to_string(&f).expect("a source file");

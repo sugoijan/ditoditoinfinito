@@ -224,6 +224,23 @@ fn the_toggle_is_an_empty_box_while_off() {
     );
 }
 
+/// A toggle's label has the room up to its box, and no more.
+#[test]
+fn a_toggles_label_ends_before_its_box() {
+    let t = Infinito::new();
+    for w in [400.0, 712.0] {
+        let mut a = look::component(&t, "Toggle", &Spec::new([w, 34.0], "Reverse"));
+        let label = ddi_ui::widgets::part(&mut a, "Label").unwrap();
+        let Kind::Text(text) = &label.kind else {
+            panic!()
+        };
+        let end = label.current().pos[0] + text.max_width;
+        let bx = ddi_ui::widgets::part(&mut a, "Box").unwrap();
+        // The box is placed by its left.
+        assert_eq!(bx.current().pos[0] - end, 12.0, "{w}");
+    }
+}
+
 #[test]
 fn a_chart_button_marks_a_generated_version_with_a_dot() {
     let t = Infinito::new();
@@ -683,6 +700,7 @@ fn the_dialogs_in_the_theme() {
             "Choose folder",
             "Imported 3 songs.",
             "A/B: no chart",
+            "Store a chosen folder's songs in this browser",
         ] {
             assert!(texts.iter().any(|x| x == t), "no {t:?} in {texts:?}");
         }
@@ -1852,6 +1870,334 @@ fn the_selected_rows_outline_is_drawn_over_the_next_row() {
     }
 }
 
+/// How far the live outline drawn last reaches past the clip it is drawn
+/// in: left, top, right, bottom (nothing: it is whole, or in no clip).
+fn outline_cut(h: &Harness) -> Option<[f32; 4]> {
+    use ddi_actor::Drawn;
+    let mut clips = Vec::new();
+    let mut cut = None;
+    for d in &h.drawn {
+        match d {
+            Drawn::ClipPush(c) => clips.push(c.scissor),
+            Drawn::ClipPop => {
+                clips.pop();
+            }
+            Drawn::Quad(q) if q.shape.vivid.is_some_and(|v| v.evolution_speed == 8.0) => {
+                let Some(clip) = clips.last() else { continue };
+                let m = q.transform;
+                let (w, h) = ((m[0] / 2.0).abs(), (m[3] / 2.0).abs());
+                let past = [
+                    clip[0] - (m[4] - w),
+                    clip[1] - (m[5] - h),
+                    m[4] + w - clip[2],
+                    m[5] + h - clip[3],
+                ];
+                if past.iter().any(|p| *p > 0.1) {
+                    cut = Some(past.map(|p| p.max(0.0)));
+                }
+            }
+            _ => {}
+        }
+    }
+    cut
+}
+
+/// Round SM: the outline of what has the focus is whole in every list
+/// that cuts its rows: at the list's first row (an upright phone's song
+/// select took its top edge off), at its last, and at each on the way
+/// down and up again, where the row stands at the list's edge.
+#[test]
+fn the_outline_is_whole_at_a_clipped_lists_edges() {
+    use ddi_ui::state::room::RoomClient;
+    type Open<'a> = (&'a str, &'a dyn Fn(&mut Harness, &Env));
+    let theme = Rc::new(Infinito::new());
+    let env = env(&theme);
+    // Twelve songs, so that the last row is in reach: in no pack, a song
+    // the first row; or each in its own, the rows the packs' headers.
+    let songs = |packs: bool| {
+        let mut d = sample::select();
+        d.songs.truncate(12);
+        for (i, song) in d.songs.iter_mut().enumerate() {
+            song.pack = packs.then(|| format!("Pack {i:02}"));
+        }
+        d
+    };
+    let select = |h: &mut Harness, e: &Env, packs: bool| {
+        h.push(ddi_ui::screens::select::SelectScreen::new(
+            e.clone(),
+            songs(packs),
+            None,
+            Rc::new(|_, _, _: &Env, _| {}),
+            Rc::new(|_, _| {}),
+        ));
+    };
+    let opens: [Open; 10] = [
+        ("songs", &|h, e| select(h, e, false)),
+        ("packs", &|h, e| select(h, e, true)),
+        ("songs in packs", &|h, e| {
+            h.push(sample::select_screen(e, None))
+        }),
+        ("a room's songs", &|h, e| {
+            h.push(sample::room_select(
+                e,
+                RoomClient::shared(0, 1),
+                songs(false),
+            ))
+        }),
+        ("Settings", &|h, e| h.push(sample::options_screen(e, None))),
+        ("a section", &|h, e| {
+            h.push(sample::options_section_screen(e, None))
+        }),
+        ("a page", &|h, e| {
+            h.push(sample::credits_page(e, &screens::credits::sample()))
+        }),
+        ("the join page", &|h, e| {
+            h.push(screens::online::OnlineScreen::new(
+                e.clone(),
+                sample::online(ddi_ui::state::online::Platform::Web),
+                screens::online::OnlinePage::JoinLink,
+                Rc::new(|_, _| {}),
+            ))
+        }),
+        ("a stage's results", &|h, e| h.push(stage_results(e))),
+        ("the import's report", &|h, e| {
+            h.push(long_import_report(e, 60))
+        }),
+    ];
+    let mut cuts = Vec::new();
+    for (size, design) in [
+        ([390.0, 844.0], COMPACT),
+        ([844.0, 390.0], COMPACT),
+        ([1280.0, 720.0], DESIGN),
+    ] {
+        for (name, open) in opens {
+            let mut h = harness(size, design);
+            open(&mut h, &env);
+            h.run(0.5);
+            let mut drawn = active_count(&h);
+            // Along the tabs too, where the first row is one of tabs.
+            let tabs = h.ui.actor("Tab.Stage").map_or(0, |_| 3);
+            let walk = [("ArrowDown", 14), ("ArrowUp", 16), ("ArrowRight", tabs)];
+            let keys = walk.iter().flat_map(|&(k, n)| std::iter::repeat_n(k, n));
+            for (step, key) in keys.enumerate() {
+                h.key(key, key);
+                h.run(0.5);
+                drawn += active_count(&h);
+                if let Some(past) = outline_cut(&h) {
+                    cuts.push(format!("{name} at {size:?}, step {step}: {past:?}"));
+                }
+            }
+            assert!(drawn > 12, "{name} at {size:?}: {drawn} outlines");
+        }
+    }
+    assert!(cuts.is_empty(), "{cuts:#?}");
+}
+
+/// A practice stage's results, on their tabs, before the others' are in.
+fn stage_results(env: &Env) -> screens::results::ResultsScreen {
+    use ddi_ui::screens::data::ResultsKind;
+    let room = ddi_ui::state::room::RoomClient::shared(0, 1);
+    let mut song = sample::select().songs.remove(0);
+    song.charts[0].digest = Some(ddi_chart::ChartDigest(1));
+    let stage = {
+        let mut r = room.borrow_mut();
+        r.set_rules_seen(true);
+        r.pick(&song, &song.charts[0]).unwrap();
+        for job in r.take_load_jobs() {
+            r.finish_load(&job, Ok(()));
+        }
+        r.set_ready(true).unwrap();
+        let now = r.now_ms() + 3_000;
+        r.tick(now);
+        r.take_stage_order().expect("the stage's order").stage
+    };
+    let mut data = sample::results();
+    data.kind = ResultsKind::Stage;
+    screens::results::ResultsScreen::new(env.clone(), data, Default::default())
+        .with_room(room, stage)
+}
+
+/// The report of an import of `songs` songs, each on a line of its list.
+fn long_import_report(env: &Env, songs: usize) -> screens::select_dialogs::ImportDialog {
+    use ddi_ui::screens::data::{ImportReportView, ImportView};
+    let view = ImportView {
+        report: Some(ImportReportView::Worded {
+            summary: format!("Imported {songs} songs."),
+            error: false,
+            sections: vec![(
+                "Songs".into(),
+                (0..songs).map(|i| format!("Song {i}")).collect(),
+            )],
+        }),
+        ..ImportView::default()
+    };
+    let view = Rc::new(std::cell::RefCell::new(view));
+    screens::select_dialogs::ImportDialog::new(env.clone(), view, None)
+}
+
+/// Round SM3: the outline is whole around every tile of every chooser
+/// Settings opens, over a phone held upright and sideways and a wide
+/// window (sideways, a tile with a note of two lines lost its bottom).
+#[test]
+fn the_outline_is_whole_around_every_choosers_tiles() {
+    use ddi_ui::state::settings::{Level, Settings};
+    use screens::chooser::{Area, ChooserDialog, Host};
+    use screens::options_choosers::{Entry, entry};
+    use screens::options_model::{OptionsModel, World};
+    let theme = Rc::new(Infinito::new());
+    let env = env(&theme);
+    let model = OptionsModel::new(Settings::default(), World::default());
+    let ids: Vec<String> = (model.data_at(Level::Advanced).sections.iter())
+        .flat_map(|s| s.options.iter().map(|o| o.id.clone()))
+        .collect();
+    let mut cuts = Vec::new();
+    // Where Settings puts them (`OptionsScreen::chooser_area_on`), on its
+    // own size and zoom: a phone held upright is laid out 480 wide.
+    for (size, design, screen, zoom, panel) in [
+        (
+            [390.0, 844.0],
+            COMPACT,
+            [480.0, 1038.0],
+            844.0 / 480.0,
+            [12.0, 50.0, 456.0, 976.0],
+        ),
+        (
+            [844.0, 390.0],
+            COMPACT,
+            [844.0, 390.0],
+            1.0,
+            [12.0, 50.0, 820.0, 328.0],
+        ),
+        (
+            [1280.0, 720.0],
+            DESIGN,
+            [1280.0, 720.0],
+            1.0,
+            [32.0, 88.0, 1216.0, 584.0],
+        ),
+    ] {
+        let mut choosers = 0;
+        for id in &ids {
+            let Some(Entry::Tiles(spec)) = entry(&model, id) else {
+                continue;
+            };
+            let host = Host {
+                pick: Rc::new(|_, _, _| {}),
+                respec: Rc::new(|| None),
+                sound: None,
+                clock: None,
+            };
+            let area = Area {
+                screen,
+                zoom,
+                panel,
+                upright: size[0] < size[1],
+            };
+            let mut h = harness(size, design);
+            let tiles = spec.tiles.len();
+            h.push(ChooserDialog::new(env.clone(), spec, area, host));
+            // It opens on the chosen tile: from the first one, every tile.
+            for _ in 1..tiles {
+                h.key("ArrowLeft", "ArrowLeft");
+            }
+            for i in 0..tiles {
+                h.run(0.2);
+                let tile = format!("Tile{i}");
+                assert_eq!(h.ui.focused(), Some(tile.as_str()), "{id} at {size:?}");
+                assert_eq!(active_count(&h), 1, "{id}, {tile} at {size:?}");
+                if let Some(past) = outline_cut(&h) {
+                    cuts.push(format!("{id} at {size:?}, {tile}: {past:?}"));
+                }
+                h.key("ArrowRight", "ArrowRight");
+            }
+            choosers += 1;
+        }
+        assert!(choosers > 20, "{size:?}: {choosers} choosers");
+    }
+    assert!(cuts.is_empty(), "{cuts:#?}");
+}
+
+/// A list draws past its rectangle for the outline alone: on the side
+/// where the row with the focus stands, while it does, and never for
+/// pointers.
+#[test]
+fn a_list_reaches_past_its_edge_only_where_the_outline_stands() {
+    use ddi_ui::PointerPhase;
+    let theme = Rc::new(Infinito::new());
+    let env = env(&theme);
+    for size in [[390.0, 844.0], [844.0, 390.0]] {
+        let mut h = harness(size, COMPACT);
+        let mut data = sample::select();
+        data.songs.truncate(16);
+        for (i, song) in data.songs.iter_mut().enumerate() {
+            song.pack = Some(format!("Pack {i:02}"));
+        }
+        h.push(ddi_ui::screens::select::SelectScreen::new(
+            env.clone(),
+            data,
+            None,
+            Rc::new(|_, _, _: &Env, _| {}),
+            Rc::new(|_, _| {}),
+        ));
+        h.run(0.5);
+        let room = |h: &Harness| h.ui.actor("Wheel").unwrap().clip_room;
+        let walk = |h: &mut Harness, key: &str| {
+            for _ in 0..20 {
+                h.key(key, key);
+                h.run(0.5);
+            }
+        };
+        // The last pack opened: its song is the list's last row.
+        walk(&mut h, "ArrowDown");
+        h.key("Enter", "Enter");
+        h.run(0.5);
+        walk(&mut h, "ArrowDown");
+        let [_, above, _, under] = room(&h);
+        assert!(above == 0.0 && under > 0.0, "{size:?}: {above}, {under}");
+        assert_eq!(outline_cut(&h), None);
+        walk(&mut h, "ArrowUp");
+        let [_, above, _, under] = room(&h);
+        assert!(above > 0.0 && under == 0.0, "{size:?}: {above}, {under}");
+        // Drawn in, and no more: a pointer there is not over the list.
+        let [x0, top, x1, _] = h.ui.bounds("Wheel").unwrap();
+        let middle = (x0 + x1) / 2.0;
+        h.hover([middle, top - 2.0]);
+        let over = h.ui.hovered();
+        assert!(!over.iter().any(|n| n == "Wheel"), "{over:?}");
+        // The row with the focus goes half out, cut as any other.
+        for (phase, up) in [
+            (PointerPhase::Down, 0.0),
+            (PointerPhase::Move, 15.0),
+            (PointerPhase::Move, 30.0),
+        ] {
+            h.pointer(1, PointerKind::Touch, phase, [middle, top + 120.0 - up]);
+        }
+        h.frame(0.1);
+        assert!(active_count(&h) > 0);
+        assert_eq!(room(&h)[1], 0.0, "{size:?}");
+    }
+}
+
+/// The import's report has the focus itself: its outline is whole and its
+/// rows are still cut at its rectangle.
+#[test]
+fn the_import_reports_outline_is_drawn_beside_its_rows() {
+    let theme = Rc::new(Infinito::new());
+    let env = env(&theme);
+    let mut h = harness([390.0, 844.0], COMPACT);
+    h.push(long_import_report(&env, 60));
+    h.run(0.5);
+    for _ in 0..6 {
+        if h.ui.focused() != Some("Report") {
+            h.key("ArrowDown", "ArrowDown");
+        }
+        h.run(0.5);
+    }
+    assert_eq!(h.ui.focused(), Some("Report"));
+    assert_eq!((active_count(&h), outline_cut(&h)), (1, None));
+    assert_eq!(h.ui.actor("Report").unwrap().clip_room, [0.0; 4]);
+}
+
 /// Round SF (checking the commit before): the selected row drawn over
 /// the others takes no tap meant for the row under it. A click or a tap
 /// on that row, at its middle or just under the selected row, selects
@@ -2546,6 +2892,12 @@ fn song_selects_footer_hints_never_overlap() {
 /// banners smaller than their places), and a row's title ends nearer its
 /// grade, a drifted row's as far before it as the drift brought it.
 /// Round ST1 moved the wide ones: the footer's link says Settings.
+/// Round SM moved the phone's: its list ends a little over the screen's
+/// edge, and its clip has room for the outline where that stands at an
+/// edge of it. Round SM3 moved the phone's on the song's ratings: its
+/// rows stand as far apart as a phone's do from the first frame. Round
+/// SM4 moved the first at 1024x768 on them: its chosen row is on the
+/// focus line before a key moves the list.
 #[test]
 fn song_select_draws_in_the_theme_as_pinned() {
     use ddi_ui::screens::select::SelectScreen;
@@ -2608,15 +2960,15 @@ const THEME_PINNED: [u64; 24] = [
     16139039727275870085,
     9411098070714548160,
     16596184721804501198,
-    17970194753357618052,
+    4146891073026814931,
     6040810831248600379,
     14749700397981723206,
     16139039727275870085,
     9411098070714548160,
     16596184721804501198,
-    14104443687203936483,
-    2702764880049156287,
-    3791805471093042694,
+    11146859951645099190,
+    17020932934623201893,
+    10068415964180917721,
     1869122418756813782,
     15173312669263563960,
     7217655075536431864,
@@ -2626,9 +2978,9 @@ const THEME_PINNED: [u64; 24] = [
     1869122418756813782,
     15173312669263563960,
     7217655075536431864,
-    8231656684227529799,
-    8882839260221760681,
-    7243115711895144043,
+    9928230723622684493,
+    834024545990451227,
+    10464294643792476401,
 ];
 
 /// Under "Chart ratings: DDI estimate" every number is the estimate to a
@@ -2999,8 +3351,8 @@ fn the_headers_wordmark_is_asked_for_at_its_drawn_side() {
     let preload = ddi_ui::screens::essential_images(&env, vp);
     let side = preload
         .iter()
-        .filter(|(s, _)| s == "title/dosis.png")
-        .map(|(_, side)| *side)
+        .filter(|i| &*i.source == "title/dosis.png")
+        .map(|i| i.side)
         .fold(0.0f32, f32::max);
     assert!(side >= sprites[0].frame_size[0], "{preload:?}");
 }

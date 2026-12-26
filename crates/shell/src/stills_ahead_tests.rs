@@ -105,14 +105,26 @@ fn pins(level: Level) -> Vec<(&'static str, usize, u64)> {
 fn the_list_drawn_ahead_is_pinned_at_basic() {
     let got = pins(Level::Basic);
     println!("{got:?}");
-    assert_eq!(got, [("desktop", 96, 9585281309244289692), ("phone", 96, 15731449065451265154)]);
+    assert_eq!(
+        got,
+        [
+            ("desktop", 96, 9585281309244289692),
+            ("phone", 90, 3585696198011826747)
+        ]
+    );
 }
 
 #[test]
 fn the_list_drawn_ahead_is_pinned_at_advanced() {
     let got = pins(Level::Advanced);
     println!("{got:?}");
-    assert_eq!(got, [("desktop", 229, 16466004776392273385), ("phone", 229, 4187396249256652824)]);
+    assert_eq!(
+        got,
+        [
+            ("desktop", 229, 16466004776392273385),
+            ("phone", 223, 8552114336880008795)
+        ]
+    );
 }
 
 /// Round S6A's measure (`--release`, `--ignored`): what making the list
@@ -218,6 +230,7 @@ fn what_no_still_reads_leaves_the_list_and_its_key_alone() {
         facts: None,
         offset: 0.0,
         calibrated: false,
+        asked: None,
         last_seen: seen,
     };
     let base = Settings {

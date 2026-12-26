@@ -469,6 +469,8 @@ impl<'gc> Convert<'_, 'gc> {
         let Some(read) = self.images.components(found.dir, &found.path) else {
             // Probing: the shell reads the file before the second pass, and
             // the materials' images are asked for now.
+            self.images
+                .ask_component(found.dir, &found.path, &component.id);
             if let Value::Table(parts) = self.get(t, "Parts") {
                 for (_, spec) in self.entries(parts)? {
                     if let Value::Table(spec) = spec
@@ -614,7 +616,7 @@ impl<'gc> Convert<'_, 'gc> {
         t: Table<'gc>,
         where_: &str,
     ) -> Result<Option<crate::component::PartMaterial>, Failure> {
-        use crate::component::{PartMaterial, Space, ramp_path};
+        use crate::component::{PartMaterial, Space, ramp_path, split_image_name};
         if text(self.get(t, "Class")).as_deref() != Some("Material") {
             self.note(format!("{where_}: Material is not a Def.Material"));
             return Ok(None);
@@ -705,14 +707,20 @@ impl<'gc> Convert<'_, 'gc> {
                     self.note(format!("{where_}: a material takes at most 2 Images"));
                     break;
                 }
-                let (file, id) = match name.rsplit_once('#') {
-                    Some((f, id)) => (f.to_string(), Some(id.to_string())),
-                    None => (name.clone(), None),
+                let (file, id) = match split_image_name(&name) {
+                    // A plain file, its own name holding a `#`.
+                    (file, Some(_))
+                        if !file.to_ascii_lowercase().ends_with(".svg")
+                            && self.is_file(t, &name) =>
+                    {
+                        (name.as_str(), None)
+                    }
+                    parted => parted,
                 };
-                let Some(found) = resolve(self, &file) else {
+                let Some(found) = resolve(self, file) else {
                     continue;
                 };
-                let path = match &id {
+                let path = match id {
                     Some(id) => ramp_path(&found.path, id),
                     None => found.path.clone(),
                 };
@@ -889,6 +897,12 @@ impl<'gc> Convert<'_, 'gc> {
             dir?
         };
         Some(format!("{dir}{file}"))
+    }
+
+    /// Whether the skin has `file`, as `t` names it.
+    fn is_file(&self, t: Table<'gc>, file: &str) -> bool {
+        self.relative_path(t, file, true)
+            .is_some_and(|p| self.host.skin.resolve_path(&p).is_ok())
     }
 
     /// The entries of `t`: the array from 1 on, then the rest (as

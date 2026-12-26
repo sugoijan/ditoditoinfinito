@@ -310,7 +310,7 @@ pub const TREE: &[Branch] = &[
             },
             Group {
                 name: m::group_known_devices,
-                entries: &[Family(&["profile."])],
+                entries: &[Row("sound_output"), Family(&["profile."])],
             },
         ],
         also: &[],

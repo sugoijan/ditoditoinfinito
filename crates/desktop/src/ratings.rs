@@ -43,32 +43,23 @@ impl Ratings {
     }
 }
 
+/// The thread; where there is none to be had (said in the log), a sender
+/// nobody takes from.
 fn spawn(
     wake: Option<Arc<dyn Fn() + Send + Sync>>,
 ) -> (Sender<Job>, Receiver<Answer>) {
-    let (jobs, take) = channel::<Job>();
-    let (give, answers) = channel();
-    let spawned = std::thread::Builder::new()
-        .name("ddi-ratings".into())
-        .spawn(move || {
-            for job in take {
-                // A chart that cannot be read or panics is no rating.
-                let rated = std::panic::catch_unwind(|| {
-                    crate::play::load::read_chart(&job.song)
-                        .map(|song| ratings::rate_song(&song, &job.charts, &job.estimates))
-                        .unwrap_or_default()
-                })
-                .unwrap_or_default();
-                if give.send((job.song, rated)).is_err() {
-                    return;
-                }
-                if let Some(w) = &wake {
-                    w();
-                }
-            }
-        });
-    if let Err(e) = spawned {
+    let started = crate::os::answering("ddi-ratings", wake, |job: Job| {
+        // A chart that cannot be read or panics is no rating.
+        let rated = std::panic::catch_unwind(|| {
+            crate::play::load::read_chart(&job.song)
+                .map(|song| ratings::rate_song(&song, &job.charts, &job.estimates))
+                .unwrap_or_default()
+        })
+        .unwrap_or_default();
+        (job.song, rated)
+    });
+    started.unwrap_or_else(|e| {
         ddi_log::warn!(target: "ddi::ratings", error = %ddi_session::said::io(&e), "no thread: charts keep their songs' numbers");
-    }
-    (jobs, answers)
+        (channel().0, channel().1)
+    })
 }

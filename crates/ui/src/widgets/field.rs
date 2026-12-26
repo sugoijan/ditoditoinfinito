@@ -8,14 +8,16 @@
 //! The popup lists suggestions for what is typed, from the screen's
 //! function (a library's, `ddi_library::suggest`). It is an overlay layer
 //! the field's screen owns ([`crate::Cx::overlay`]), so it lies over
-//! everything of the screen and leaves with it; its items are
+//! everything of the screen and leaves with it, drawn as large as the
+//! field is there (a phone held upright zooms its screens); its items are
 //! `<name>.Item<i>`. It opens under the field, or over it when it would
 //! pass the visible bottom (the shell's size is the visible area: a
-//! phone's keyboard shrinks it). It shows only while something is typed
-//! and nothing is being composed (an IME's candidates would cover it and
-//! its keys are the IME's): Up and Down move through it, Enter takes the
-//! highlighted one (else submits what is typed), Escape closes it (a
-//! second Escape stops typing), a tap takes one. A screen with a field
+//! phone's keyboard shrinks it), with the rows that fit there. It shows
+//! only while something is typed and nothing is being composed (an IME's
+//! candidates would cover it and its keys are the IME's): Up and Down move
+//! through it, Enter takes the highlighted one (else submits what is
+//! typed), Escape closes it (a second Escape stops typing), a tap takes
+//! one. A screen with a field
 //! hands it its messages ([`SearchField::message`]): that is how a tap on
 //! the popup comes back.
 
@@ -53,8 +55,11 @@ struct PopupState {
     open: bool,
     /// Its layer is up.
     layer: bool,
-    /// The field's rectangle, `[left, top, right, bottom]` on the screen.
-    field: [f32; 4],
+    /// The field's size before its zoom, and the zoom it is drawn at.
+    size: [f32; 2],
+    zoom: f32,
+    /// The middle of its top on the screen.
+    at: [f32; 2],
     dirty: bool,
 }
 
@@ -111,6 +116,14 @@ impl SearchField {
         self.popup.borrow().open
     }
 
+    /// The suggestions the popup shows, a row each: those that fit, none
+    /// while it is closed.
+    pub fn popup_rows(&self) -> Vec<String> {
+        let s = self.popup.borrow();
+        let rows = s.items.iter().filter(|_| s.open);
+        rows.map(|(text, _)| text.clone()).collect()
+    }
+
     pub fn highlight(&self) -> Option<usize> {
         self.popup.borrow().highlight
     }
@@ -150,17 +163,28 @@ impl SearchField {
         }
     }
 
-    /// Opens (or updates) the popup with `self.suggestions`, under the
-    /// field as it is on the screen.
+    /// Opens (or updates) the popup with `self.suggestions`, as many as
+    /// fit, under the field as it is on the screen, or over it when they
+    /// would pass the visible bottom.
     fn open(&mut self, root: &Actor, cx: &mut Cx) {
-        let rect = hit::find(root, &self.name)
-            .and_then(|p| hit::bounds_deep(root, &hit::IDENTITY, &p))
-            .unwrap_or([0.0; 4]);
+        let [zoom, _, _, _, x, y] = hit::find(root, &self.name)
+            .and_then(|p| hit::transform_of(root, &hit::IDENTITY, &p))
+            .unwrap_or(hit::IDENTITY);
+        let half = self.size[1] / 2.0 * zoom;
+        let (above, below) = (y - half - POPUP_GAP, y + half + POPUP_GAP);
+        let row = row_height(self.size) * zoom;
+        let fit = |room: f32| (room / row).max(0.0) as usize;
+        let (over, under) = (fit(above), fit(cx.viewport().screen.height - below));
         let mut s = self.popup.borrow_mut();
         s.items = self.suggestions.clone();
+        let flips = under < s.items.len().min(over);
+        s.items.truncate(if flips { over } else { under });
         s.highlight = None;
         s.open = !s.items.is_empty();
-        s.field = rect;
+        s.size = self.size;
+        s.zoom = zoom;
+        let up = s.items.len() as f32 * row;
+        s.at = [x, if flips { above - up } else { below }];
         s.dirty = true;
         if s.open && !s.layer {
             s.layer = true;
@@ -170,9 +194,6 @@ impl SearchField {
                     field: self.name.clone(),
                     state: self.popup.clone(),
                     look: self.look.clone(),
-                    max_items: self.max_items,
-                    item_h: self.size[1] * 0.85,
-                    width: self.size[0],
                 },
                 false,
             );
@@ -303,7 +324,7 @@ impl SearchField {
             }
             Input::Key(k) if self.popup_open() && k.down && !k.composing => {
                 let mut s = self.popup.borrow_mut();
-                let n = s.items.len().min(self.max_items);
+                let n = s.items.len();
                 if n == 0 {
                     return (Handled::No, None);
                 }
@@ -323,14 +344,19 @@ impl SearchField {
     }
 }
 
+/// Between the field and its popup, on the screen.
+const POPUP_GAP: f32 = 2.0;
+
+/// How high a row of the popup of a field of `size` is, before its zoom.
+fn row_height(size: [f32; 2]) -> f32 {
+    size[1] * 0.85
+}
+
 /// The popup's layer.
 struct Popup {
     field: String,
     state: Rc<RefCell<PopupState>>,
     look: Rc<dyn Look>,
-    max_items: usize,
-    item_h: f32,
-    width: f32,
 }
 
 impl Popup {
@@ -354,21 +380,9 @@ impl Screen for Popup {
         "popup"
     }
 
+    /// Its rows are built with what they show ([`Popup::update`]).
     fn build(&mut self, _cx: &mut Cx) -> Actor {
-        let look: &dyn Look = &*self.look;
-        let items = (0..self.max_items)
-            .map(|i| {
-                let mut it = look::component(
-                    look,
-                    "Popup.Item",
-                    &Spec::new([self.width, self.item_h - 2.0], ""),
-                );
-                it.name = self.item(i);
-                it.visible = false;
-                it
-            })
-            .collect();
-        Actor::new(Kind::Frame(items))
+        Actor::new(Kind::Frame(Vec::new()))
     }
 
     fn update(&mut self, _dt: f32, root: &mut Actor, cx: &mut Cx) {
@@ -383,39 +397,22 @@ impl Screen for Popup {
         if !std::mem::take(&mut s.dirty) {
             return;
         }
-        let n = s.items.len().min(self.max_items);
-        let [l, top, r, bottom] = s.field;
-        let x = (l + r) / 2.0;
-        // Under the field, or over it when it would pass the visible
-        // bottom.
-        let below = bottom + self.item_h * n as f32 + 2.0 <= cx.viewport().screen.height;
-        for i in 0..self.max_items {
-            let Some(it) = hit::find_mut(root, &self.item(i)) else {
-                continue;
-            };
-            match s.items.get(i).filter(|_| i < n) {
-                Some((text, note)) => {
-                    it.visible = true;
-                    let y = if below {
-                        bottom + 2.0 + self.item_h * (i as f32 + 0.5)
-                    } else {
-                        top - 2.0 - self.item_h * ((n - i) as f32 - 0.5)
-                    };
-                    call(it, "xy", &[x, y]);
-                    set_text(it, "Text", text);
-                    set_text(it, "Note", note);
-                    play(
-                        it,
-                        if s.highlight == Some(i) {
-                            "Select"
-                        } else {
-                            "Deselect"
-                        },
-                    );
-                }
-                None => it.visible = false,
-            }
-        }
+        let row = row_height(s.size);
+        let rows = s.items.iter().enumerate().map(|(i, (text, note))| {
+            let spec = Spec::new([s.size[0], row - 2.0], "");
+            let mut it = look::component(&*self.look, "Popup.Item", &spec);
+            it.name = self.item(i);
+            call(&mut it, "xy", &[0.0, row * (i as f32 + 0.5)]);
+            set_text(&mut it, "Text", text);
+            set_text(&mut it, "Note", note);
+            let lit = s.highlight == Some(i);
+            play(&mut it, if lit { "Select" } else { "Deselect" });
+            it
+        });
+        let mut list = Actor::new(Kind::Frame(rows.collect()));
+        call(&mut list, "xy", &s.at);
+        call(&mut list, "zoom", &[s.zoom]);
+        root.kind = Kind::Frame(vec![list]);
     }
 
     fn input(&mut self, input: &Input, _root: &mut Actor, cx: &mut Cx) -> Handled {

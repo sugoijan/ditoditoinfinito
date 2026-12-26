@@ -174,6 +174,9 @@ pub(crate) struct RemoteSeat {
     /// note's time): the median of the last few. Its moments are put back
     /// on its own song clock with it, so that its hits meet its notes.
     pub shift_us: i64,
+    /// When its stream said it failed and plays on (room song µs, as it
+    /// came: never by the shift, which moves on).
+    pub failed_us: Option<i64>,
     shifts: VecDeque<i64>,
     /// The rung its stream last said it stepped to (a match's "Charts:
     /// Adaptive"; 0 the stage's chart).
@@ -939,6 +942,7 @@ fn remote_seat(
         combo_part: 0,
         counted: 0,
         shift_us: 0,
+        failed_us: None,
         shifts: VecDeque::new(),
         steps: 0,
         shown: None,
@@ -1139,6 +1143,15 @@ impl Live {
     /// may be judged up to the shocks of (`crate::battle::cpus::Drive`).
     pub(crate) fn known_checkpoints(&self) -> usize {
         self.ledger.checkpoints.max(self.snapshot_known)
+    }
+
+    /// Whether the news of every checkpoint up to room song time `at_us`
+    /// has come: no attack committed by then is unknown here (none ever,
+    /// without the stage's battle plan).
+    pub(crate) fn knows_attacks_to(&self, at_us: i64) -> bool {
+        self.plan.as_ref().is_none_or(|p| {
+            p.checkpoints_us.partition_point(|&at| at <= at_us) <= self.known_checkpoints()
+        })
     }
 
     /// The stage's ladder (each rung's chart and whether it is above the
@@ -1724,6 +1737,9 @@ impl Live {
                     );
                 }
                 seat.count(m);
+                if m.kind == MomentKind::Failed && seat.failed_us.is_none() {
+                    seat.failed_us = Some(i64::from(m.at_ms) * 1_000);
+                }
                 // Back on its own song clock, where its notes are.
                 let at = f64::from(m.at_ms) / 1_000.0 - seat.shift_us as f64 / 1e6;
                 // A step: its field draws the rung's chart from the

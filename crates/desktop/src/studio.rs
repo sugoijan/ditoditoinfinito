@@ -69,9 +69,10 @@ const SAVE_EVERY_MS: f64 = 1000.0;
 /// How soon the loop looks again while something is under way.
 const SOON: Duration = Duration::from_millis(16);
 
-/// Where the studio keeps what it keeps: the data folder's `studio/`.
+/// Where the studio keeps what it keeps: the data folder's `studio/`,
+/// the profile's ([`crate::profile::Personal::Studio`]).
 fn folder() -> Option<PathBuf> {
-    Some(crate::paths::data_dir()?.join("studio"))
+    crate::profile::personal(crate::profile::Personal::Studio)
 }
 
 fn take_path(dir: &Path, id: u64) -> PathBuf {

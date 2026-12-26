@@ -1108,6 +1108,11 @@ pub struct Actor {
     /// A frame's clipping rectangle, `[left, top, right, bottom]` in its
     /// own space: our own, not StepMania's ([`Clip`]).
     pub clip: Option<[f32; 4]>,
+    /// How much further out than [`Self::clip`] the frame draws, on each
+    /// side (`[left, top, right, bottom]`): room for what is drawn around
+    /// a child that stands at the edge. Drawing alone reads it: the frame
+    /// takes no pointer there.
+    pub clip_room: [f32; 4],
     effect: Effect,
     secs_into_effect: f32,
     effect_delta: f32,
@@ -1533,6 +1538,7 @@ impl Actor {
             vanish: None,
             draw_by_z: false,
             clip: None,
+            clip_room: [0.0; 4],
             effect: Effect::None,
             secs_into_effect: 0.0,
             effect_delta: 0.0,
@@ -3234,6 +3240,8 @@ impl Actor {
                 let mut scissor = under.scissor;
                 let clipped = match self.clip {
                     Some(r) => {
+                        let by = self.clip_room;
+                        let r = [r[0] - by[0], r[1] - by[1], r[2] + by[2], r[3] + by[3]];
                         let rect: Mat = [
                             r[2] - r[0],
                             0.0,

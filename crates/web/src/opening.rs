@@ -467,5 +467,30 @@ impl Opening {
     }
 }
 
+/// The page's shell as the game looks at it once it has drawn under it,
+/// to let its art go (`crate::boot`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Shell {
+    /// None of it shows: its art may go.
+    Faded,
+    /// Some of it still shows: looked at again.
+    Fading,
+    /// There is none, or it shows the box that says the page cannot go on,
+    /// its art hidden: nothing to wait for.
+    Gone,
+}
+
+impl Shell {
+    /// What the page says of its shell: whether it shows the box, and its
+    /// opacity (`""` without a style); `None` where there is none.
+    pub(crate) fn seen(look: Option<(bool, &str)>) -> Shell {
+        match look {
+            None | Some((true, _) | (_, "")) => Shell::Gone,
+            Some((_, "0")) => Shell::Faded,
+            Some(_) => Shell::Fading,
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests;

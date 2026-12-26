@@ -1,7 +1,8 @@
-//! A Battle stage's outcome as the goals read it: a plain record a later
-//! hook fills once the stage's placements are confirmed, from the
-//! player's own seat and the others'. Battle plays DDI's rules under the
-//! match's settings; none of the Battle goals asks for a setting.
+//! A Battle stage's outcome as the goals read it: a plain record the game
+//! fills (`ddi_ui::state::achievements`) once the stage's placements are
+//! confirmed, from the player's own seat and the others'. Battle plays
+//! DDI's rules under the match's settings; none of the Battle goals asks
+//! for a setting.
 
 use crate::goals::{Goal, GoalId, Group};
 use crate::play::{Miss, Origin};

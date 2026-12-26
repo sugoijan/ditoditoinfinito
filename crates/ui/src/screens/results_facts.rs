@@ -2,16 +2,17 @@
 //! as plain data in, the results' data, whether Retry shows, the song
 //! offset's editor and the notes in their order out ([`plan`]); the room's
 //! standings put beside a stage's ([`in_room`]). What a shell adds of its
-//! own is its actions and its own notes ([`Finished::own_notes`]).
+//! own is its actions and its own notes ([`Finished::own_notes`]). A play
+//! shows the same as it ends, as a replay and from the history.
 
-use ddi_chart::Layout;
+use ddi_chart::{Layout, Song};
 use ddi_engine::{Results, Ruleset};
 
-use crate::state::history::{Replay, ReplayCheck};
+use crate::state::history::{KeptPress, Replay, ReplayCheck};
 use crate::state::room::{SharedRoom, StageMark, StageOrder};
 
 use super::data::{ResultsData, ResultsKind, SongEntry};
-use super::play::{PlayInfo, hand_off_note, mark_replay, results_data, results_notes};
+use super::play::{PlayInfo, hand_off_note, mark_replay, press_notes, results_data, results_notes};
 use super::results::{OffsetFn, ResultsScreen};
 
 /// The solo CPU a play was (plan `cpu-player`), as its results
@@ -50,9 +51,14 @@ pub struct Finished<'a> {
     /// The ruleset played by.
     pub ruleset: &'a Ruleset,
     pub layout: &'a Layout,
+    /// The song's names and pictures as the library has them; its length
+    /// is told from `read`.
     pub song: SongEntry,
-    /// The chart ("Hard 13 · Single").
-    pub chart: String,
+    /// The song as it was read.
+    pub read: &'a Song,
+    /// The chart it was played on; where a stage's charts step, the one
+    /// the player started on and the one they finished on.
+    pub charts: (usize, usize),
     /// The song's id, for its offset's editor.
     pub song_id: String,
     /// The song's offset: as played, as set now (seconds).
@@ -69,6 +75,9 @@ pub struct Finished<'a> {
     pub video_trouble: Option<&'a ddi_platform::video::VideoTrouble>,
     /// What the storage said when the play could not be kept.
     pub save_error: Option<&'a str>,
+    /// How its presses were corrected from the earlier plays, by kind of
+    /// device (an experiment; a replay's are its record's).
+    pub presses: Vec<KeptPress>,
     /// The dancing hand was turned off for the rest of the play.
     pub hand_gone: bool,
     pub replay: Option<ReplayShown<'a>>,
@@ -89,10 +98,14 @@ pub struct ResultsPlan {
 
 /// The results of the play `f` ([`ResultsPlan`]). Its notes, in order:
 /// the shell's own, the scripts stopped, the video's and the storage's
-/// and a replay's ([`results_notes`]), the hand gone, the CPU described;
+/// and a replay's ([`results_notes`]), the hand gone, the presses
+/// corrected ([`press_notes`]), the CPU described;
 /// a stage's mark before them all, and a replay's when and a final
-/// attack's draw before that.
+/// attack's draw before that. The chart's number is the one song select
+/// shows, and the song lasts what song select says, to its last note: a
+/// kept play knows nothing of its music's length.
 pub fn plan(f: Finished) -> ResultsPlan {
+    let style = super::data::style_name(&f.layout.id, &f.layout.name);
     let mut notes = f.own_notes;
     notes.extend(f.scripts_stopped);
     notes.extend(results_notes(
@@ -105,6 +118,10 @@ pub fn plan(f: Finished) -> ResultsPlan {
     if f.hand_gone {
         notes.push(hand_off_note());
     }
+    notes.extend(press_notes(match &f.replay {
+        Some(r) => &r.replay.record.presses,
+        None => &f.presses,
+    }));
     if let Some(cpu) = &f.cpu {
         notes.push(super::prompt::cpu_description_at(
             cpu.level,
@@ -123,8 +140,11 @@ pub fn plan(f: Finished) -> ResultsPlan {
         results: f.results,
         ruleset: f.ruleset,
         layout: f.layout,
-        song: f.song,
-        chart: f.chart,
+        song: SongEntry {
+            length: ddi_library::manifest::song_length(f.read) as f32,
+            ..f.song
+        },
+        chart: super::prompt::chart_line_played(f.read, f.charts, &style),
         mods: Vec::new(),
         device_changed: f.device_changed,
         video_notes: notes,
@@ -213,7 +233,18 @@ mod tests {
             ddi: None,
             steps: Vec::new(),
             course: None,
+            holds: None,
         }
+    }
+
+    /// A song of one chart, its last note at 2 seconds.
+    fn song() -> &'static Song {
+        static SONG: std::sync::LazyLock<Song> = std::sync::LazyLock::new(|| {
+            let sm = "#OFFSET:0;#BPMS:0=120;#NOTES:dance-single:d:Hard:13:0,0,0,0,0:\n\
+                      1000\n0000\n0000\n0000\n,\n1000\n0000\n0000\n0000\n;";
+            ddi_chart::formats::sm::parse_simfile(sm, "sm").unwrap()
+        });
+        &SONG
     }
 
     fn finished<'a>(r: &'a Results, rules: &'a Ruleset, layout: &'a Layout) -> Finished<'a> {
@@ -222,7 +253,8 @@ mod tests {
             ruleset: rules,
             layout,
             song: SongEntry::default(),
-            chart: "Hard 13 · Single".into(),
+            read: song(),
+            charts: (0, 0),
             song_id: "song".into(),
             song_offset: (0.01, 0.02),
             device_changed: false,
@@ -232,6 +264,7 @@ mod tests {
             video_off: None,
             video_trouble: None,
             save_error: None,
+            presses: Vec::new(),
             hand_gone: false,
             replay: None,
             cpu: None,
@@ -288,6 +321,66 @@ mod tests {
             rm::note_hand_dropped_frames().into(),
         ];
         assert_eq!(plan.data.notes, want);
+    }
+
+    /// The chart's line and the song's length are read off the song,
+    /// whatever the shell says of either.
+    #[test]
+    fn the_chart_and_the_length_are_the_songs() {
+        let layout = Layout::builtin("dance-single").unwrap();
+        let (r, rules) = (results(), presets::itg());
+        let plan = plan(Finished {
+            song: SongEntry {
+                title: "Song".into(),
+                length: 108.0,
+                ..SongEntry::default()
+            },
+            ..finished(&r, &rules, &layout)
+        });
+        let (line, song) = (&plan.data.line, &plan.data.song);
+        assert!(line.starts_with("Hard 13 · Single"), "{line}");
+        assert_eq!((song.length, &*song.title), (2.0, "Song"));
+    }
+
+    /// The presses corrected: a line for each kind that was, at the
+    /// Advanced level alone.
+    #[test]
+    fn corrected_presses_are_told_at_the_advanced_level_alone() {
+        use crate::state::presses::PressKind;
+        let (r, rules, layout) = (results(), presets::itg(), Layout::builtin("dance-single").unwrap());
+        let kept = |kind, by| KeptPress {
+            kind,
+            by,
+            hits: 30,
+            mean: 0.0,
+        };
+        let notes = |presses: &[KeptPress]| {
+            plan(Finished {
+                presses: presses.to_vec(),
+                ..finished(&r, &rules, &layout)
+            })
+            .data
+            .notes
+        };
+        let presses = [
+            kept(PressKind::Keyboard, 0.009),
+            kept(PressKind::Pad, -0.0045),
+            kept(PressKind::Touch, 0.0),
+        ];
+        let was = ddi_l10n::advanced();
+        ddi_l10n::set_advanced(false);
+        assert!(notes(&presses).is_empty());
+        ddi_l10n::set_advanced(true);
+        let told = notes(&presses);
+        assert!(notes(&[]).is_empty());
+        ddi_l10n::set_advanced(was);
+        assert_eq!(
+            told,
+            [
+                "Keyboard presses were corrected by +9.0 ms, going by your recent plays.",
+                "Controller presses were corrected by −4.5 ms, going by your recent plays.",
+            ]
+        );
     }
 
     /// The solo CPU: described last, Retry, no offset.

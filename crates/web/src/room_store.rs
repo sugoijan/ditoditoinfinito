@@ -16,12 +16,17 @@
 //!   song's chart, music and pictures, never a movie (`is_small`).
 //! - Out of storage (the browser's quota, or `__DDI_ROOM_QUOTA_BYTES`
 //!   for tests): [`PreloadProblem::Quota`], the plan falls back to Likely
-//!   next.
+//!   next, and a stage's song is held as below.
+//! - Where the browser keeps no files, or the library cannot be opened:
+//!   [`PreloadProblem::Refused`] before a file is fetched; a stage's song
+//!   is read down the link when its time comes, its chart and music kept in
+//!   memory ([`hold`]).
 //! - `window.__DDI_ROOM_STORE` (tests): `{store, files, bytes}`.
 
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 
+use ddi_ui::screens::errors::{FailureKind, kind_of};
 use ddi_ui::state::room::{Listing, PreloadProblem, Stop};
 use wasm_bindgen::JsCast;
 use web_sys::Blob;
@@ -39,15 +44,121 @@ const ALIVE: &str = "~alive";
 const SHARE_JSON: &str = "~share.json";
 
 /// The room's area this tab keeps: its store's name, the files in it
-/// (`<share>/<path>` and their sizes) and its toucher.
+/// (`<share>/<path>` and their sizes), whether it had no room for one since
+/// a song of it was last deleted, what stops a stage's song on its way into
+/// it ([`stage_song`]) and its toucher.
 struct Kept {
     store: String,
     files: BTreeMap<String, u64>,
+    full: bool,
+    stop: Stop,
     _touch: Option<gloo::timers::callback::Interval>,
+}
+
+impl Drop for Kept {
+    fn drop(&mut self) {
+        self.stop.stop();
+    }
+}
+
+/// Whether room store `store` is this tab's (else its room was left).
+fn keeps(store: &str) -> bool {
+    KEPT.with_borrow(|k| k.as_ref().is_some_and(|k| k.store == store))
+}
+
+/// A stage's song in memory ([`hold`]): its share, its files so far by
+/// path, and what stops one on its way.
+struct Held {
+    share: String,
+    files: BTreeMap<String, Blob>,
+    stop: Stop,
+}
+
+/// Whether the song in memory is share `share`'s.
+fn holds(share: &str) -> bool {
+    HELD.with_borrow(|h| h.as_ref().is_some_and(|h| h.share == share))
+}
+
+/// The song in memory made share `share`'s (another's let go): what stops
+/// a file on its way into it.
+fn slot(share: &str) -> Stop {
+    if !holds(share) {
+        let_go();
+    }
+    HELD.with_borrow_mut(|h| {
+        let h = h.get_or_insert_with(|| Held {
+            share: share.to_string(),
+            files: BTreeMap::new(),
+            stop: Stop::default(),
+        });
+        h.stop.clone()
+    })
+}
+
+/// File `path` of share `share` put into memory, where it is still the one
+/// `stop` stops ([`slot`]).
+fn take_in(stop: &Stop, path: String, blob: Blob) -> Result<(), PreloadProblem> {
+    HELD.with_borrow_mut(|h| {
+        // (Another is held, or none, where it was let go meanwhile.)
+        let h = h.as_mut().filter(|h| h.stop == *stop);
+        h.ok_or(PreloadProblem::Stopped)?.files.insert(path, blob);
+        Ok(())
+    })
+}
+
+/// A stage's song on its way here, over (however it ended) once dropped:
+/// meanwhile a read of its music ([`blob`]) waits for it, and does not ask
+/// for the same music beside it.
+pub(crate) struct Coming(String);
+
+impl Coming {
+    /// Share `share`'s song.
+    pub(crate) fn new(share: &str) -> Coming {
+        COMING.with_borrow_mut(|c| {
+            c.entry(share.to_string()).or_default();
+        });
+        Coming(share.to_string())
+    }
+}
+
+impl Drop for Coming {
+    fn drop(&mut self) {
+        let waiting = COMING.with_borrow_mut(|c| c.remove(&self.0));
+        for wake in waiting.unwrap_or_default() {
+            let _ = wake.call0(&wasm_bindgen::JsValue::UNDEFINED);
+        }
+    }
+}
+
+/// Once share `share`'s song is not on its way ([`Coming`]).
+async fn come(share: &str) {
+    let waits = || {
+        COMING.with_borrow_mut(|c| {
+            let waiting = c.get_mut(share)?;
+            Some(js_sys::Promise::new(&mut |wake, _| waiting.push(wake)))
+        })
+    };
+    while let Some(over) = waits() {
+        let _ = wasm_bindgen_futures::JsFuture::from(over).await;
+    }
+}
+
+/// The song in memory let go, a file on its way stopped.
+fn let_go() {
+    if let Some(h) = HELD.take() {
+        h.stop.stop();
+    }
 }
 
 thread_local! {
     static KEPT: RefCell<Option<Kept>> = const { RefCell::new(None) };
+    /// Where the browser keeps no files, or has no room: the stage's song,
+    /// one at a time.
+    static HELD: RefCell<Option<Held>> = const { RefCell::new(None) };
+    /// The shares whose song a stage's load brings ([`Coming`]), and what
+    /// waits for each.
+    static COMING: RefCell<BTreeMap<String, Vec<js_sys::Function>>> =
+        const { RefCell::new(BTreeMap::new()) };
     /// Bytes written to the area this session (the testing quota's).
     static WRITTEN: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
 }
@@ -63,8 +174,7 @@ fn key(store: &str, share: &str, path: &str) -> String {
 /// Room store `store` kept by this tab: its files known (an area left by a
 /// reload of the same room is used again), touched every minute.
 pub(crate) fn open(store: &str) {
-    let same = KEPT.with_borrow(|k| k.as_ref().is_some_and(|k| k.store == store));
-    if same {
+    if keeps(store) {
         return;
     }
     let name = store.to_string();
@@ -79,6 +189,8 @@ pub(crate) fn open(store: &str) {
         *k = Some(Kept {
             store: name.clone(),
             files: BTreeMap::new(),
+            full: false,
+            stop: Stop::default(),
             _touch: Some(toucher),
         })
     });
@@ -119,9 +231,11 @@ async fn sizes_of(db: &Db, keys: &[String]) -> BTreeMap<String, u64> {
         .collect()
 }
 
-/// The area marked alive now.
+/// The area marked alive now, while it is this tab's.
 async fn touch(store: &str) {
-    if let Ok(db) = Db::open().await {
+    if let Ok(db) = Db::open().await
+        && keeps(store)
+    {
         let _ = db
             .write(vec![Write::Put {
                 store: idb::FILES,
@@ -135,6 +249,7 @@ async fn touch(store: &str) {
 /// Room store `store` deleted (the room left or ended), and forgotten
 /// by this tab.
 pub(crate) fn forget_store(store: &str) {
+    let_go();
     KEPT.with_borrow_mut(|k| {
         if k.as_ref().is_some_and(|k| k.store == store) {
             *k = None;
@@ -164,10 +279,14 @@ pub(crate) fn forget_store(store: &str) {
 /// Share `share`'s files deleted from room store `store` (its song left
 /// the list).
 pub(crate) async fn forget(store: &str, share: &str) {
+    if holds(share) {
+        let_go();
+    }
     KEPT.with_borrow_mut(|k| {
         if let Some(k) = k.as_mut().filter(|k| k.store == store) {
             let prefix = format!("{share}/");
             k.files.retain(|f, _| !f.starts_with(&prefix));
+            k.full = false;
         }
     });
     publish();
@@ -232,10 +351,56 @@ pub(crate) fn sweep(keep: Option<String>) {
     });
 }
 
-/// File `file` of shared song `song_id` from the room's area, where it is
-/// there (none: read it down the link).
+/// File `file` of the stage's shared song `song_id` read down the link
+/// into memory, unless it is there or in the room's area (`progress`: its
+/// bytes so far and in all), for a browser that keeps no files or has no
+/// room for it: what follows reads it by [`blob`], not down the link
+/// again. The song held before is let go.
+/// [`PreloadProblem::Stopped`] once room store `store` is not this tab's
+/// (the room left).
+pub(crate) async fn hold(
+    store: &str,
+    song_id: &str,
+    file: &str,
+    progress: &dyn Fn(f64, f64),
+) -> Result<(), PreloadProblem> {
+    if !keeps(store) {
+        return Err(PreloadProblem::Stopped);
+    }
+    let (share, _) = crate::share::parse_song_id(song_id).ok_or(PreloadProblem::Download)?;
+    if held(song_id, file).is_some() || has(store, share, &ddi_library::share::share_path(file)) {
+        return Ok(());
+    }
+    let url = crate::share::file_url(song_id, file).ok_or(PreloadProblem::Download)?;
+    let total = crate::share::file_size(song_id, file).unwrap_or(0) as f64;
+    let progress = |got| progress(got, total);
+    let stop = slot(share);
+    let blob = fetch_blob_stopping(&url, For::Stage.priority(), &progress, &stop).await?;
+    take_in(&stop, ddi_library::share::share_path(file), blob)
+}
+
+/// File `file` of shared song `song_id`, where it is held in memory.
+fn held(song_id: &str, file: &str) -> Option<Blob> {
+    let (share, _) = crate::share::parse_song_id(song_id)?;
+    let path = ddi_library::share::share_path(file);
+    HELD.with_borrow(|h| {
+        let h = h.as_ref().filter(|h| h.share == share)?;
+        h.files.get(&path).cloned()
+    })
+}
+
+/// File `file` of shared song `song_id` from the room's area, or held in
+/// memory, where it is there (none: read it down the link). Its music is
+/// waited for while a stage's load brings it ([`Coming`]; the load itself
+/// reads no music here).
 pub(crate) async fn blob(song_id: &str, file: &str) -> Option<Blob> {
     let (share, _) = crate::share::parse_song_id(song_id)?;
+    if ddi_library::pack::is_audio(file) {
+        come(share).await;
+    }
+    if let Some(blob) = held(song_id, file) {
+        return Some(blob);
+    }
     let path = ddi_library::share::share_path(file);
     let name = format!("{share}/{path}");
     let store = KEPT.with_borrow(|k| {
@@ -293,7 +458,26 @@ fn over_quota(more: u64) -> bool {
         .is_some_and(|q| (WRITTEN.get() + more) as f64 > q)
 }
 
-/// `value` put at the area's `share`/`path`, its size `size`.
+/// Why the library did not keep a room's song.
+fn not_kept(e: &str) -> PreloadProblem {
+    let kind = kind_of(e);
+    if kind == Some(FailureKind::Full) {
+        return PreloadProblem::Quota;
+    }
+    ddi_log::warn!(
+        target: "ddi::room",
+        error = %ddi_session::said::js_error(e),
+        "a room's song was not kept"
+    );
+    match kind {
+        Some(FailureKind::FilesRefused) => PreloadProblem::Refused,
+        _ => PreloadProblem::Download,
+    }
+}
+
+/// `value` put at the area's `share`/`path`, its size `size`;
+/// [`PreloadProblem::Stopped`] once the area is not this tab's (its room
+/// left, and what it held deleted).
 async fn put(
     db: &Db,
     store: &str,
@@ -302,6 +486,9 @@ async fn put(
     value: wasm_bindgen::JsValue,
     size: u64,
 ) -> Result<(), PreloadProblem> {
+    if !keeps(store) {
+        return Err(PreloadProblem::Stopped);
+    }
     if over_quota(size) {
         return Err(PreloadProblem::Quota);
     }
@@ -311,18 +498,7 @@ async fn put(
         value,
     }])
     .await
-    .map_err(|e| {
-        if e.contains("ran out of storage") || e.contains("Quota") {
-            PreloadProblem::Quota
-        } else {
-            ddi_log::warn!(
-                target: "ddi::room",
-                error = %ddi_session::said::js_error(&e),
-                "a room's song was not kept"
-            );
-            PreloadProblem::Download
-        }
-    })?;
+    .map_err(|e| not_kept(&e))?;
     WRITTEN.set(WRITTEN.get() + size);
     KEPT.with_borrow_mut(|k| {
         if let Some(k) = k.as_mut().filter(|k| k.store == store) {
@@ -341,19 +517,23 @@ fn has(store: &str, share: &str, path: &str) -> bool {
     })
 }
 
-/// Share `share` read (from the link, kept in the area too) for room store
-/// `store`.
+/// Share `share` read (from the link, kept in the area too where the
+/// library opens) for room store `store`.
 async fn share_in(
     store: &str,
     share: &str,
 ) -> Result<std::rc::Rc<crate::share::Share>, PreloadProblem> {
-    if has(store, share, SHARE_JSON) {
+    let db = if has(store, share, SHARE_JSON) {
+        None
+    } else {
+        Db::open().await.ok()
+    };
+    let Some(db) = db else {
         return crate::share::load(share).await.map_err(|e| share_unread(&e));
-    }
+    };
     let (loaded, text) = crate::share::load_text(share)
         .await
         .map_err(|e| share_unread(&e))?;
-    let db = Db::open().await.map_err(|_| PreloadProblem::Download)?;
     let size = text.len() as u64;
     put(&db, store, share, SHARE_JSON, text.into(), size).await?;
     Ok(loaded)
@@ -369,8 +549,12 @@ pub(crate) async fn listing(store: &str, share: &str) -> Result<Listing, Preload
     if let Some(b) = entry.banner.as_ref() {
         let path = ddi_library::share::share_path(b.as_str());
         if let Some(f) = song.files.iter().find(|f| f.path == path) {
-            fetch_into(store, share, f, &|_| {}, &Stop::default()).await?;
-            banner = source(share, &path);
+            match fetch_into(For::Ahead, store, share, f, &|_| {}, &Stop::default()).await {
+                Ok(()) => banner = source(share, &path),
+                // The rest of the listing is worth having without it.
+                Err(PreloadProblem::Refused) => {}
+                Err(e) => return Err(e),
+            }
         }
     }
     let bytes = ddi_library::share::small_bytes(&song.files);
@@ -382,10 +566,56 @@ pub(crate) async fn listing(store: &str, share: &str) -> Result<Listing, Preload
     })
 }
 
-/// Room song `share` downloaded into the area: its chart, music and
-/// pictures (never a movie), `progress` told the bytes so far of all,
-/// given up where `stop` says so.
+/// Whom a room's song is downloaded for.
+#[derive(Clone, Copy, PartialEq)]
+enum For {
+    /// The stage about to be played: at the browser's own priority, a file
+    /// the storage has no room for held in memory ([`hold`]).
+    Stage,
+    /// The room's list, ahead of a pick: at a low priority, for it may wait
+    /// for what matters more.
+    Ahead,
+}
+
+impl For {
+    /// The browser's `priority` of its requests.
+    fn priority(self) -> &'static str {
+        match self {
+            For::Stage => "auto",
+            For::Ahead => "low",
+        }
+    }
+}
+
+/// Room song `share` for a stage into the area ([`song_for`]), stopped
+/// where the room is left.
+pub(crate) async fn stage_song(
+    store: &str,
+    share: &str,
+    progress: &dyn Fn(f64, f64),
+) -> Result<(), PreloadProblem> {
+    let stop = KEPT
+        .with_borrow(|k| Some(k.as_ref().filter(|k| k.store == store)?.stop.clone()))
+        .ok_or(PreloadProblem::Stopped)?;
+    song_for(For::Stage, store, share, progress, &stop).await
+}
+
+/// Room song `share` downloaded ahead into the area ([`song_for`]), given
+/// up where `stop` says so.
 pub(crate) async fn song(
+    store: &str,
+    share: &str,
+    progress: &dyn Fn(f64, f64),
+    stop: &Stop,
+) -> Result<(), PreloadProblem> {
+    song_for(For::Ahead, store, share, progress, stop).await
+}
+
+/// Room song `share` downloaded into the area for `whom`: its chart, music
+/// and pictures (never a movie), `progress` told the bytes so far of all,
+/// given up where `stop` says so.
+async fn song_for(
+    whom: For,
     store: &str,
     share: &str,
     progress: &dyn Fn(f64, f64),
@@ -405,16 +635,20 @@ pub(crate) async fn song(
             return Err(PreloadProblem::Stopped);
         }
         let before = done;
-        fetch_into(store, share, f, &|got| progress(before + got, total), stop).await?;
+        fetch_into(whom, store, share, f, &|got| progress(before + got, total), stop).await?;
         done += f.bytes.max(0.0);
         progress(done, total);
     }
     Ok(())
 }
 
-/// File `f` of share `share` into the area, unless it is there; told its
-/// bytes so far.
+/// File `f` of share `share` into the area for `whom`, unless it is there;
+/// told its bytes so far. Not fetched where the browser keeps no files,
+/// where the library cannot be opened (site data blocked, or a newer
+/// version of the game in another tab), or for a stage where the area was
+/// full before (it is held in memory at once, [`hold`]).
 async fn fetch_into(
+    whom: For,
     store: &str,
     share: &str,
     f: &ddi_library::share::ShareFileDoc,
@@ -424,18 +658,33 @@ async fn fetch_into(
     if has(store, share, &f.path) {
         return Ok(());
     }
-    let base = crate::share::base();
-    let url = ddi_library::share::listed_url(&base, share, 0, f);
-    let blob = fetch_blob_stopping(&url, progress, stop).await?;
+    if whom == For::Stage && KEPT.with_borrow(|k| k.as_ref().is_some_and(|k| k.full)) {
+        return Err(PreloadProblem::Quota);
+    }
+    let db = Db::open().await.map_err(|e| match not_kept(&e) {
+        PreloadProblem::Download => PreloadProblem::Refused,
+        full => full,
+    })?;
+    db.try_file().await.map_err(|e| not_kept(&e))?;
+    let url = ddi_library::share::listed_url(&crate::share::base(), share, 0, f);
+    let blob = fetch_blob_stopping(&url, whom.priority(), progress, stop).await?;
     let size = blob.size() as u64;
-    let db = Db::open().await.map_err(|_| PreloadProblem::Download)?;
-    put(&db, store, share, &f.path, blob.into(), size).await
+    let kept = put(&db, store, share, &f.path, blob.clone().into(), size).await;
+    if kept == Err(PreloadProblem::Quota) && keeps(store) {
+        KEPT.with_borrow_mut(|k| k.iter_mut().for_each(|k| k.full = true));
+        if whom == For::Stage {
+            take_in(&slot(share), f.path.clone(), blob)?;
+        }
+    }
+    kept
 }
 
 /// `url`'s body as a `Blob`, read chunk by chunk (told its bytes so far,
-/// given up where `stop` says so: its request aborted).
+/// given up where `stop` says so: its request aborted), asked at the
+/// browser's `priority` ([`For::priority`]).
 async fn fetch_blob_stopping(
     url: &str,
+    priority: &str,
     progress: &dyn Fn(f64),
     stop: &Stop,
 ) -> Result<Blob, PreloadProblem> {
@@ -453,8 +702,7 @@ async fn fetch_blob_stopping(
     let abort = web_sys::AbortController::new().map_err(|e| fail(format!("{e:?}")))?;
     let init = web_sys::RequestInit::new();
     init.set_signal(Some(&abort.signal()));
-    // What may wait for what matters more (a stage's own load).
-    let _ = js_sys::Reflect::set(&init, &"priority".into(), &"low".into());
+    let _ = js_sys::Reflect::set(&init, &"priority".into(), &priority.into());
     let resp: web_sys::Response =
         wasm_bindgen_futures::JsFuture::from(window.fetch_with_str_and_init(url, &init))
             .await

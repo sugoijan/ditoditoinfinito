@@ -93,6 +93,7 @@ pub const LEVELS: &[(&str, Level)] = &[
     ("sample", Basic),
     ("assist_clap", Basic),
     ("mine_sound", Advanced),
+    ("sound_output", Advanced),
     ("announcer", Basic),
     ("announcer_lines", Basic),
     ("announcer.language", Basic),
@@ -232,10 +233,9 @@ pub fn level_of(id: &str) -> Option<Level> {
 pub fn advanced_in_effect(s: &Settings) -> bool {
     use super::options_model::{OptionsModel, World};
     // The rows are the web's world's (`World::default()`), on desktop
-    // too: no Advanced row is desktop's alone with an effect today. One
-    // added (a row only `Platform::Desktop` makes) would be missed here
-    // for desktop's settings unless it is checked directly below, as the
-    // pump skin and the skins' and announcers' values are.
+    // too: a row only `Platform::Desktop` makes (the sound output) is
+    // missed here for desktop's settings unless it is checked directly
+    // below, as the pump skin and the skins' and announcers' values are.
     let model = OptionsModel::new(
         Settings {
             level: Advanced,
@@ -260,7 +260,11 @@ pub fn advanced_in_effect(s: &Settings) -> bool {
             .keys()
             .any(|k| k != ddi_library::announcer::pool::LANGUAGE)
     });
-    row_changed || s.pump_noteskin.is_some() || skin_values || announcer_values
+    row_changed
+        || s.pump_noteskin.is_some()
+        || s.sound_output.is_some()
+        || skin_values
+        || announcer_values
 }
 
 #[cfg(test)]
@@ -309,6 +313,22 @@ pub(crate) mod tests {
         d.sections.iter().find(|s| s.id == id)
     }
 
+    /// A made-up computer's sound outputs, two of one name.
+    pub(crate) fn outputs() -> crate::state::settings::SoundOutputs {
+        let output = |id: &str, name: &str| crate::state::settings::SoundOutput {
+            id: id.into(),
+            name: name.into(),
+        };
+        crate::state::settings::SoundOutputs {
+            default: Some("Speakers".into()),
+            list: vec![
+                output("test:speakers", "Speakers"),
+                output("test:usb-b", "USB Audio"),
+                output("test:usb-a", "USB Audio"),
+            ],
+        }
+    }
+
     /// Options as full as the model makes them: every conditional row
     /// shown (devices, controllers, pump skins, an announcer's tags and
     /// parameters, sharing, song folders, the chat, the covers), under
@@ -342,6 +362,7 @@ pub(crate) mod tests {
             facts: None,
             offset: 0.01,
             calibrated: true,
+            asked: None,
             last_seen: 0.0,
         };
         let mut out = Vec::new();
@@ -363,6 +384,7 @@ pub(crate) mod tests {
                         index: 0,
                         standard: true,
                     }],
+                    outputs: Some(outputs()),
                     ..World::default()
                 };
                 let settings = Settings {
@@ -741,10 +763,17 @@ pub(crate) mod tests {
             facts: None,
             offset: 0.02,
             calibrated: true,
+            asked: None,
             last_seen: 0.0,
         });
         assert!(!advanced_in_effect(&basic_only), "calibration is Basic's");
-        let changed: [fn(&mut Settings); 16] = [
+        let changed: [fn(&mut Settings); 17] = [
+            |s| {
+                s.sound_output = Some(crate::state::settings::SoundOutput {
+                    id: "test:one".into(),
+                    name: "Output One".into(),
+                })
+            },
             |s| s.transform.turn = ddi_engine::Turn::Mirror,
             |s| s.ruleset = "itg".into(),
             |s| s.audio_offset = 0.01,

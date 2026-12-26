@@ -11,7 +11,9 @@ use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
 
-use ddi_platform::{AudioBackend, ClockSample, HostTime, SoundId};
+use ddi_platform::diagnostics::{AudioFacts, Delay};
+use ddi_platform::web_clock::{Reading, WebClock, plausible_latency};
+use ddi_platform::{AudioBackend, ClockSample, SoundId};
 use js_sys::{Float64Array, Reflect};
 use wasm_bindgen::closure::Closure;
 use wasm_bindgen::prelude::wasm_bindgen;
@@ -25,23 +27,19 @@ use web_sys::{
 use super::clock::PerformanceClock;
 use super::js_err;
 
-/// Consecutive implausible `getOutputTimestamp()` readings before the
-/// implementation is distrusted for the rest of the session. A single bad
-/// reading (e.g. zeros right after `resume()`) must not disable it.
-const MAX_BAD_TIMESTAMPS: u32 = 5;
-
 /// Samples the output meter reads per frame.
 const ANALYSER_SIZE: usize = 2048;
 
 /// Floats [`read_audio_clock`] fills.
-const CLOCK_LEN: u32 = 6;
+const CLOCK_LEN: usize = 7;
 
 #[wasm_bindgen(inline_js = r#"
 // Fills `out` with one reading of the clock, so a tick makes one call into
 // JS: [baseLatency, outputLatency, currentTime, performance.now(),
-// contextTime, performanceTime]. The latencies are NaN
-// where the browser has none; the last two where `stamped` is false, the
-// context is not running or the browser has no getOutputTimestamp.
+// contextTime, performanceTime, whether the context runs (1 or 0)]. The
+// latencies are NaN where the browser has none; the pair where `stamped`
+// is false, the context is not running or the browser has no
+// getOutputTimestamp.
 export function ddiReadAudioClock(ctx, out, stamped) {
     out[0] = ctx.baseLatency;
     out[1] = ctx.outputLatency;
@@ -49,7 +47,9 @@ export function ddiReadAudioClock(ctx, out, stamped) {
     out[3] = performance.now();
     out[4] = NaN;
     out[5] = NaN;
-    if (stamped && ctx.state === "running" && ctx.getOutputTimestamp) {
+    const running = ctx.state === "running";
+    out[6] = running ? 1 : 0;
+    if (stamped && running && ctx.getOutputTimestamp) {
         try {
             const t = ctx.getOutputTimestamp();
             out[4] = t.contextTime;
@@ -63,14 +63,14 @@ extern "C" {
     fn read_audio_clock(ctx: &AudioContext, out: &Float64Array, stamped: bool);
 }
 
-/// A latency property's value in seconds, 0 when unsupported or
-/// implausible (anything ≥ 1 s is treated as garbage).
-fn plausible_latency(seconds: f64) -> f64 {
-    if seconds.is_finite() && (0.0..1.0).contains(&seconds) {
-        seconds
-    } else {
-        0.0
-    }
+/// An output as the log tells it from another: its rate, its base latency
+/// (microseconds) and its output latency (milliseconds).
+type Output = (u32, u32, u32);
+
+thread_local! {
+    /// The output the log said last, and whether with what the clock takes
+    /// off ([`WebAudio::tell_output`]).
+    static SAID: Cell<Option<(Output, bool)>> = const { Cell::new(None) };
 }
 
 struct Voice {
@@ -164,11 +164,10 @@ pub(crate) struct WebAudio {
     analyser: AnalyserNode,
     voices: Rc<RefCell<Voices>>,
     next_id: SoundId,
-    /// Consecutive implausible `getOutputTimestamp` readings; `None` once
-    /// the implementation has been given up on.
-    bad_timestamps: Cell<Option<u32>>,
+    /// The clock's readings made into samples.
+    clock: RefCell<WebClock>,
     /// Where [`read_audio_clock`] leaves its reading.
-    clock: Float64Array,
+    reading: Float64Array,
 }
 
 /// Starts `ctx` resuming without waiting, its promise's rejection caught
@@ -220,8 +219,8 @@ impl WebAudio {
             analyser,
             voices: Rc::new(RefCell::new(Voices::default())),
             next_id: 1,
-            bad_timestamps: Cell::new(Some(0)),
-            clock: Float64Array::new_with_length(CLOCK_LEN),
+            clock: RefCell::default(),
+            reading: Float64Array::new_with_length(CLOCK_LEN as u32),
         })
     }
 
@@ -294,10 +293,10 @@ impl WebAudio {
         length: f64,
         volume: f32,
     ) -> Result<SoundId, String> {
-        use ddi_session::preview::{FADE, LEAD};
+        use ddi_session::preview::{FADE, LEAD, heard};
         self.set_master_volume(volume);
         let start = self.ctx.current_time() + LEAD;
-        let end = start + length.max(2.0 * FADE);
+        let end = start + heard(length);
         let id = self.play(buffer, start, offset, 0.0)?;
         if let Some(voice) = self.voices.borrow().live.get(&id) {
             let gain = voice.gain.gain();
@@ -388,7 +387,7 @@ impl WebAudio {
     }
 
     /// Hardware/OS delay after the audio leaves the graph.
-    fn output_latency(&self) -> f64 {
+    pub(crate) fn output_latency(&self) -> f64 {
         self.latency_property("outputLatency")
     }
 
@@ -406,14 +405,7 @@ impl WebAudio {
     /// sixteen of them would hold up the music's decode of a stage that
     /// starts while the page is hidden (2026-11-17); it waits one then.
     pub(crate) async fn wait_for_latency(&self) {
-        let now = crate::web::clock::PerformanceClock::now_ms;
-        let start = now();
-        for _ in 0..16 {
-            if self.output_latency() > 0.0 || now() - start >= 800.0 {
-                break;
-            }
-            gloo::timers::future::TimeoutFuture::new(50).await;
-        }
+        until_latency(|| self.output_latency() > 0.0).await;
         self.tell_output();
     }
 
@@ -422,25 +414,42 @@ impl WebAudio {
     /// a device's settings, never what is unique to it (the rule of
     /// 2026-12-08, plan `logging`, "What a record carries").
     fn tell_output(&self) {
-        thread_local! {
-            static SAID: std::cell::Cell<Option<(u32, u32, u32)>> = const { std::cell::Cell::new(None) };
-        }
         let rate = self.ctx.sample_rate().round() as u32;
-        let base_us = (self.base_latency() * 1e6).round() as u32;
-        let out_us = (self.output_latency() * 1e6).round() as u32;
+        let [base_us, out_us] = self.latencies_ms().map(|ms| (ms * 1000.0).round() as u32);
         // Its output latency to the millisecond: a few microseconds of
         // jitter is the same output.
         let now = (rate, base_us, out_us / 1000);
-        if SAID.get() != Some(now) {
-            SAID.set(Some(now));
-            ddi_log::info!(
-                target: "ddi::audio",
-                rate,
-                base_ms = f64::from(base_us) / 1000.0,
-                output_ms = f64::from(out_us) / 1000.0,
-                "sound output"
-            );
+        if SAID.get().is_none_or(|(said, _)| said != now) {
+            self.say_output(now);
         }
+    }
+
+    /// The output said again, once, as soon as what the clock takes off is
+    /// known, with it.
+    pub(crate) fn tell_taken_off(&self) {
+        if let Some((said, false)) = SAID.get()
+            && self.taken_off_ms().is_some()
+        {
+            self.say_output(said);
+        }
+    }
+
+    /// [`Self::tell_output`]'s record, `output` what it is told apart by.
+    fn say_output(&self, output: Output) {
+        // (Never "-0", which nothing taken off may round to.)
+        let to_us = |ms: f64| (ms * 1000.0).round() / 1000.0 + 0.0;
+        let (rate, ..) = output;
+        let [base, out] = self.latencies_ms();
+        let taken_off = self.taken_off_ms();
+        SAID.set(Some((output, taken_off.is_some())));
+        ddi_log::info!(
+            target: "ddi::audio",
+            rate,
+            base_ms = to_us(base),
+            output_ms = to_us(out),
+            taken_off_ms = taken_off.map(to_us),
+            "sound output"
+        );
     }
 
     /// Identity of the audio output path from what the browser exposes
@@ -465,50 +474,49 @@ impl WebAudio {
     }
 
     /// The output's settings for Settings' Diagnostics: its rate, the
-    /// channels its destination takes, and the two latencies together,
-    /// unbucketed (never anything that names the device).
-    pub(crate) fn diagnostics(&self) -> ddi_platform::diagnostics::AudioFacts {
-        let latency = (self.output_latency() + self.base_latency()) * 1000.0;
-        ddi_platform::diagnostics::AudioFacts {
+    /// channels its destination takes, and the two latencies, unbucketed,
+    /// together and apart with what the clock really takes off (never
+    /// anything that names the device).
+    pub(crate) fn diagnostics(&self) -> AudioFacts {
+        let [base_ms, output_ms] = self.latencies_ms();
+        let latency = base_ms + output_ms;
+        AudioFacts {
             rate_hz: Some(self.ctx.sample_rate().round() as u32),
             channels: Some(self.ctx.destination().channel_count()),
             output_latency_ms: (latency > 0.0).then_some(latency),
+            delay: Some(match self.taken_off_ms() {
+                Some(taken_off_ms) => Delay::Web {
+                    base_ms,
+                    output_ms,
+                    taken_off_ms,
+                },
+                None => Delay::Unmeasured,
+            }),
         }
     }
 
-    /// `(contextTime, performanceTime)` from `getOutputTimestamp()`, as
-    /// [`read_audio_clock`] left them with `now_ctx` and `now_perf`, or
-    /// `None` if unsupported, implausible, or the context is not running (a
-    /// suspended context legitimately reports stale or zero values).
-    fn output_timestamp(
-        &self,
-        context_time: f64,
-        performance_time: f64,
-        now_ctx: f64,
-        now_perf: f64,
-    ) -> Option<(f64, f64)> {
-        let bad = self.bad_timestamps.get()?;
-        if context_time.is_nan() || performance_time.is_nan() {
-            return None;
+    /// The two latencies, milliseconds: `baseLatency`, `outputLatency`.
+    pub(crate) fn latencies_ms(&self) -> [f64; 2] {
+        [self.base_latency(), self.output_latency()].map(|s| s * 1000.0)
+    }
+
+    /// What the clock takes off a press's time for them, milliseconds,
+    /// once enough of its readings say so ([`WebClock::taken_off`]).
+    pub(crate) fn taken_off_ms(&self) -> Option<f64> {
+        self.clock.borrow().taken_off().map(|s| s * 1000.0)
+    }
+}
+
+/// Waits until an output's latency is `known`, no longer than
+/// [`WebAudio::wait_for_latency`] says.
+pub(crate) async fn until_latency(known: impl Fn() -> bool) {
+    let now = crate::web::clock::PerformanceClock::now_ms;
+    let start = now();
+    for _ in 0..16 {
+        if known() || now() - start >= 800.0 {
+            break;
         }
-        // Safari 15.1 reported contextTime ~10,000× too small; also reject
-        // pairs that disagree with a direct reading by more than half a second.
-        let plausible = context_time.is_finite()
-            && performance_time.is_finite()
-            && (context_time - now_ctx).abs() < 0.5
-            && (performance_time - now_perf).abs() < 500.0
-            && !(now_ctx > 1.0 && context_time < 0.001);
-        if !plausible {
-            // Right after start the first render quantum may not have reached
-            // the device yet and browsers hand back zeros; only a streak of
-            // bad readings means the implementation itself is broken.
-            let bad = bad + 1;
-            self.bad_timestamps
-                .set((bad < MAX_BAD_TIMESTAMPS).then_some(bad));
-            return None;
-        }
-        self.bad_timestamps.set(Some(0));
-        Some((context_time, performance_time))
+        gloo::timers::future::TimeoutFuture::new(50).await;
     }
 }
 
@@ -609,6 +617,48 @@ impl AudioDecoder {
         Ok(buffer)
     }
 
+    /// The part of `song`, a decode, that a preview of `length` seconds
+    /// from `from` plays ([`ddi_session::preview::part`]) in a buffer of
+    /// its own, its samples as they are and its lead kept on it, and
+    /// where in it the preview starts: the rest of the decode can go
+    /// (`None`: the song is not longer, or there is no room for another).
+    pub(crate) fn part(
+        &self,
+        song: &AudioBuffer,
+        from: f64,
+        length: f64,
+    ) -> Option<(AudioBuffer, f64)> {
+        let (rate, all) = (f64::from(song.sample_rate()), song.length() as usize);
+        let part = ddi_session::preview::part(from, length, lead(song), rate, all);
+        if part.frames.len() == all {
+            return None;
+        }
+        // Copied a piece at a time through our own memory: there may be
+        // little left beside the whole decode, and every step says so.
+        const PIECE: usize = 1 << 16;
+        let (first, len) = (part.frames.start, part.frames.len());
+        let channels = song.number_of_channels();
+        let buffer = self
+            .ctx
+            .create_buffer(channels, len as u32, song.sample_rate())
+            .ok()?;
+        let mut samples = Vec::new();
+        samples.try_reserve_exact(PIECE.min(len)).ok()?;
+        samples.resize(PIECE.min(len), 0.0_f32);
+        for c in 0..channels as i32 {
+            for at in (0..len).step_by(PIECE) {
+                let piece = &mut samples[..PIECE.min(len - at)];
+                song.copy_from_channel_with_start_in_channel(piece, c, (first + at) as u32)
+                    .ok()?;
+                buffer
+                    .copy_to_channel_with_start_in_channel(piece, c, at as u32)
+                    .ok()?;
+            }
+        }
+        set_lead(&buffer, part.lead);
+        Some((buffer, part.from))
+    }
+
     /// Whether `bytes` decode at all, by the browser's decoder or the
     /// built-in ones ([`Self::decode`] without the MP3 alignment): what
     /// "New song" checks before it makes a song of a music file.
@@ -701,11 +751,7 @@ impl AudioDecoder {
         let Some(first) = mp3::first_frame(bytes) else {
             return;
         };
-        let browser = mp3::Browser::from_user_agent(
-            &web_sys::window()
-                .and_then(|w| w.navigator().user_agent().ok())
-                .unwrap_or_default(),
-        );
+        let browser = super::browser();
         let candidates = first.candidates();
         // The left channel only, room for the first step (it grows if
         // more is needed), not the song.
@@ -872,7 +918,7 @@ pub(crate) fn lead(buffer: &AudioBuffer) -> f64 {
 /// browser's measured lag stood in (and why), and how long it took.
 fn report_mp3(
     first: &ddi_platform::mp3::FirstFrame,
-    browser: ddi_platform::mp3::Browser,
+    browser: ddi_platform::browser::Browser,
     result: Result<ddi_platform::mp3::Alignment, ddi_platform::mp3::Unsure>,
     lag: f64,
     lead: f64,
@@ -1077,31 +1123,19 @@ impl AudioBackend for WebAudio {
     }
 
     fn now(&self) -> ClockSample {
-        read_audio_clock(&self.ctx, &self.clock, self.bad_timestamps.get().is_some());
-        let at = |i| self.clock.get_index(i);
-        // Everything between `currentTime` and the speaker: the graph's own
-        // buffer (`baseLatency`) plus the hardware/OS path (`outputLatency`).
-        let output_latency = plausible_latency(at(0)) + plausible_latency(at(1));
-        let (current_time, now_ms) = (at(2), at(3));
-        match self.output_timestamp(at(4), at(5), current_time, now_ms) {
-            Some((heard_context_time, performance_ms)) => ClockSample {
-                // `getOutputTimestamp().contextTime` is the sample frame
-                // leaving the device at `performanceTime`, i.e. it already
-                // has the whole latency taken off. `ClockSample.context_time`
-                // is defined as the `currentTime`-equivalent and the engine
-                // subtracts `output_latency` itself, so add it back here;
-                // otherwise the latency would be counted twice.
-                context_time: heard_context_time + output_latency,
-                host_time: HostTime(performance_ms / 1000.0),
-                output_latency,
-            },
-            None => ClockSample {
-                // Read back to back: both are "now".
-                context_time: current_time,
-                host_time: HostTime(now_ms / 1000.0),
-                output_latency,
-            },
-        }
+        let mut clock = self.clock.borrow_mut();
+        read_audio_clock(&self.ctx, &self.reading, clock.wants_timestamp());
+        let mut r = [f64::NAN; CLOCK_LEN];
+        self.reading.copy_to(&mut r);
+        clock.sample(&Reading {
+            base_latency: r[0],
+            output_latency: r[1],
+            current_time: r[2],
+            now_ms: r[3],
+            stamp_context: r[4],
+            stamp_ms: r[5],
+            running: r[6] == 1.0,
+        })
     }
 
     fn play(

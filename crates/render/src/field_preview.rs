@@ -693,6 +693,15 @@ impl FieldPreview {
         self.renderer.warm(device, encoder, layer)
     }
 
+    /// Packs the skin put on and shares it with the device's other
+    /// renderers before any frame draws it, where it is readied ahead
+    /// ([`Renderer::pack_noteskin`]).
+    pub fn share_noteskin(&mut self, device: &wgpu::Device, encoder: &mut wgpu::CommandEncoder) {
+        if let Some(skin) = &self.noteskin {
+            self.renderer.pack_noteskin(device, encoder, skin);
+        }
+    }
+
     /// The dusk sky's id among the renderer's backgrounds, drawn for a
     /// picture of `size` pixels: at its background frame's size, made (or
     /// made and drawn again) when first asked at that size, the still
@@ -894,7 +903,9 @@ impl FieldPreview {
         play: Option<NoteskinPlay>,
         upload: impl FnOnce(&mut Renderer, &mut NoteskinPlay),
     ) {
-        self.noteskin = self.renderer.install_noteskin(device, queue, play, upload);
+        self.noteskin = self
+            .renderer
+            .install_noteskin(device, queue, play, false, upload);
         self.looks += 1;
         self.receptor_time = None;
         self.receptor_active = None;

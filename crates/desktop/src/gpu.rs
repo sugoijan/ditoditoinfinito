@@ -353,8 +353,9 @@ impl Gpu {
         // its stills begin (round VF): in on its first frame.
         let scale = ui.viewport().scale;
         for (source, side) in self.ahead.take_images() {
-            let side = ddi_ui::textures::drawn_side(side) * scale;
-            self.painter.load_texture(ddi_render::texture_cache::TextureKey::drawn(source, side));
+            let image = ddi_ui::textures::TextureSource::drawn(source, side);
+            self.painter
+                .load_texture(ddi_shell::image_key(&image, scale));
         }
     }
 

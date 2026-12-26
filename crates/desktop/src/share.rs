@@ -208,7 +208,8 @@ fn store_name(store: &str) -> String {
         .collect()
 }
 
-/// Room store `store`'s folder (`rooms/<store>/` in the cache folder).
+/// Room store `store`'s folder (`rooms/<store>/` in the cache folder, or
+/// in the profile's there).
 pub fn store_dir(store: &str) -> Option<PathBuf> {
     Some(rooms_dir()?.join(store_name(store)))
 }
@@ -275,25 +276,28 @@ pub fn forget_in(store: &str, share: &str) {
 }
 
 /// Every room's store left by a run that ended without leaving its room
-/// (a crash, a quit in a room): deleted at the start of a run that opens
-/// the window (the one app of the data folder, `crate::instance`).
+/// (a crash, a quit in a room), whichever profile it was: deleted at the
+/// start of a run that opens the window (the one app of the data folder,
+/// `crate::instance`).
 pub fn clear_stores() {
-    let Some(dir) = rooms_dir() else {
+    let Some(cache) = crate::paths::cache_dir() else {
         return;
     };
-    match crate::cache::discard(&dir) {
-        Ok(true) => ddi_log::info!(
-            target: "ddi::room",
-            folder = "cache:rooms",
-            "songs of rooms left before deleted"
-        ),
-        Ok(false) => {}
-        Err(e) => ddi_log::warn!(
-            target: "ddi::room",
-            folder = "cache:rooms",
-            error = %e.kind(),
-            "songs of rooms left before were not deleted"
-        ),
+    for dir in crate::cache::plan::rooms_folders(&cache) {
+        match crate::cache::discard(&dir) {
+            Ok(true) => ddi_log::info!(
+                target: "ddi::room",
+                folder = %crate::logging::relative(&dir),
+                "songs of rooms left before deleted"
+            ),
+            Ok(false) => {}
+            Err(e) => ddi_log::warn!(
+                target: "ddi::room",
+                folder = %crate::logging::relative(&dir),
+                error = %e.kind(),
+                "songs of rooms left before were not deleted"
+            ),
+        }
     }
 }
 
@@ -542,7 +546,8 @@ fn ensure_file(
     if let Some(parent) = target.parent() {
         std::fs::create_dir_all(parent).map_err(|e| {
             ShareError::of(
-                parent.display().to_string(),
+                // Shown and printed: never with an account's id.
+                ddi_log::redact::accountless(&parent.display().to_string()).into_owned(),
                 ShareError::failed("making a folder")(e),
             )
         })?;

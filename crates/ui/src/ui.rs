@@ -12,8 +12,10 @@
 //! press fires from a frame and is never one, nor is the lift after it.
 //! Where gestures are required (the web), a request that needs one made
 //! outside one is refused: the screen that made it gets
-//! [`Input::NeedsGesture`] and asks again from the next activation. Nothing
-//! is queued for later, so nothing stale fires on an unrelated tap.
+//! [`Input::NeedsGesture`] and asks again from the next activation (a copy
+//! whose answer it waits for is answered instead, as the shell answers one
+//! the clipboard refused). Nothing is queued for later, so nothing stale
+//! fires on an unrelated tap.
 //!
 //! **Per frame** [`Ui::update`] steps key repeats, long presses, the
 //! actors (tweens, effects), the screens and their transitions;
@@ -66,7 +68,7 @@ use crate::gesture::{Gesture, Tracker};
 use crate::hit::{self, Affine, IDENTITY, Target};
 use crate::message::Message;
 use crate::nav::{self, MenuAction, Repeater, Source};
-use crate::request::{CssRect, Cursor, InputHints, UiRequest};
+use crate::request::{CssRect, Cursor, InputHints, UiRequest, copy_answer};
 use crate::screen::{Cx, Handled, Input, Mark, Op, Screen, Spot, Stage, TextChange, Waiting};
 use crate::text_field::{KeyResult, TextField, TextMode};
 use crate::textures::TextureTable;
@@ -636,6 +638,19 @@ impl Ui {
     /// first (a shell's screen shown once what it needs has loaded).
     pub fn push_over(&mut self, screen: impl Screen + 'static) {
         self.push_screen(Box::new(screen), false);
+    }
+
+    /// The current screen leaves for `route` from outside its events, as
+    /// with its own [`UiRequest::Navigate`] (a shell that looked at
+    /// something first). Whether it does: not where there is none, or it
+    /// is leaving already.
+    pub fn navigate(&mut self, route: String) -> bool {
+        if self.current_screen_mut().is_none_or(|l| l.phase.going()) {
+            return false;
+        }
+        self.leave_with(UiRequest::Navigate(route));
+        self.touch();
+        true
     }
 
     /// Opens a dialog over the current screen from outside its events
@@ -2124,6 +2139,18 @@ impl Ui {
         self.layer(id)?.focused.as_deref()
     }
 
+    /// The focused actor of the page's own screen, the first one, under
+    /// whatever screen or dialog is over it: what a shell keeps to come
+    /// back to the page by ([`Ui::focused`] is the top dialog's while one
+    /// is open).
+    pub fn page_focused(&self) -> Option<&str> {
+        self.layers
+            .iter()
+            .find(|l| !l.chrome && !l.overlay)?
+            .focused
+            .as_deref()
+    }
+
     /// Whether the focus ring shows (after a key or pad press, until the
     /// pointer is used).
     pub fn focus_ring_shown(&self) -> bool {
@@ -2637,12 +2664,15 @@ impl Ui {
     }
 
     /// A request from layer `id`: out now, or refused outside a gesture
-    /// where one is needed.
+    /// where one is needed. No answer of the shell's will come to a copy
+    /// refused here, so one waited for is answered here in its words.
     fn emit(&mut self, id: u64, r: UiRequest, gesture: bool) {
-        if self.refused(&r, gesture) {
-            self.dispatch(id, Input::NeedsGesture(r), false);
-        } else {
+        if !self.refused(&r, gesture) {
             self.out.push(r);
+        } else if let UiRequest::CopyText(_, number @ Some(_)) = r {
+            self.tell(id, &copy_answer(false, number), false);
+        } else {
+            self.dispatch(id, Input::NeedsGesture(r), false);
         }
     }
 
@@ -2668,16 +2698,21 @@ impl Ui {
 
     fn broadcast_inner(&mut self, message: &Message, gesture: bool) {
         for id in self.layer_ids() {
-            let mut cx = self.cx(id, gesture);
-            let Some(layer) = self.layer_mut(id) else {
-                continue;
-            };
-            let mut problems = Problems::default();
-            message.deliver(&mut layer.root, &mut problems);
-            layer.screen.message(message, &mut layer.root, &mut cx);
-            self.problems.messages.extend(problems.messages);
-            self.apply(id, cx);
+            self.tell(id, message, gesture);
         }
+    }
+
+    /// `message` to layer `id`: its actors, then its screen.
+    fn tell(&mut self, id: u64, message: &Message, gesture: bool) {
+        let mut cx = self.cx(id, gesture);
+        let Some(layer) = self.layer_mut(id) else {
+            return;
+        };
+        let mut problems = Problems::default();
+        message.deliver(&mut layer.root, &mut problems);
+        layer.screen.message(message, &mut layer.root, &mut cx);
+        self.problems.messages.extend(problems.messages);
+        self.apply(id, cx);
     }
 
     // Focus.
@@ -3127,7 +3162,7 @@ impl Ui {
                     KeyResult::Submit => self.text_changed(TextChange::Submit, gesture),
                     KeyResult::Cancel => self.text_changed(TextChange::Cancel, gesture),
                     KeyResult::Copy { text, cut } => {
-                        self.emit(layer, UiRequest::CopyText(text), gesture);
+                        self.emit(layer, UiRequest::CopyText(text, None), gesture);
                         if cut {
                             self.text_changed(TextChange::Edited, gesture);
                         }

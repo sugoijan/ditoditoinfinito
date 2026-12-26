@@ -246,12 +246,15 @@ pub enum Tag {
     Lamp,
     /// Says how a battle stage ended for the player (out of it, won, not
     /// won, drawn; the match's): once such a line has started in a stage,
-    /// the play's own outcome ([`Tag::PlayOutcome`]) is not said after it
-    /// (today's `battle-voice-v2`, kept by round S2a).
+    /// the play's own outcome ([`Rules::tells_play_outcome`]) is not said
+    /// after it (today's `battle-voice-v2`, kept by round S2a); a lamp
+    /// above a plain Clear is, by its own line. Such a line is not said
+    /// itself where the play's own outcome was told with that very line.
     Settles,
     /// The play's own outcome (cleared, failed, and a stage's mark said
     /// in cleared's place): not said in a stage once a line tagged
-    /// [`Tag::Settles`] has started there.
+    /// [`Tag::Settles`] has started there, nor is its line for another
+    /// moment that falls back on it ([`Rules::tells_play_outcome`]).
     PlayOutcome,
     /// A battle line known to be due at a time ahead (a step decided
     /// before its boundary; the moment's [`crate::Moment::until`]): noted,
@@ -822,6 +825,19 @@ impl Rules {
 
     pub fn kind(&self, id: &str) -> Option<&Kind> {
         self.kinds.iter().find(|k| k.id == id)
+    }
+
+    /// Whether `line`, said for a moment of `kind`, tells the play's own
+    /// outcome ([`Tag::PlayOutcome`]): the kind's own business, or a line
+    /// that is such a kind's whichever moment came to it (a lamp above a
+    /// plain Clear whose line the pack lacks, come down to `gameplay
+    /// cleared`: a clear is never heard after a win).
+    pub fn tells_play_outcome(&self, kind: &Kind, line: &str) -> bool {
+        kind.has(Tag::PlayOutcome)
+            || self
+                .kinds
+                .iter()
+                .any(|k| k.has(Tag::PlayOutcome) && k.line.as_deref() == Some(line))
     }
 
     /// Whether kind `id` is told in `place` ([`Rules::told_in`]; the

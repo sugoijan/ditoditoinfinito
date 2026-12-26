@@ -204,12 +204,40 @@ pub fn decode_svg(bytes: &[u8]) -> Result<(Rgba, (u32, u32)), String> {
     ))
 }
 
-/// An SVG drawn, with the size the skin sees it at.
-type Drawn = Arc<(Rgba, (u32, u32))>;
+/// An image decoded.
+#[derive(Clone)]
+struct Decoded {
+    image: Rgba,
+    /// The size the skin sees it at.
+    own: (u32, u32),
+    /// Its pixels' hash (`report::pixels_hash`).
+    pixels: u64,
+}
+
+impl Decoded {
+    /// Whether `other` is this very drawing: the pixels themselves are
+    /// compared where the hashes agree, as a file can be made to hash as
+    /// another skin's.
+    fn same(&self, other: &Decoded) -> bool {
+        self.pixels == other.pixels
+            && self.own == other.own
+            && self.image.size == other.image.size
+            && self.image.data == other.image.data
+    }
+
+    /// Keeps it in `recent`, drawing `key` of skin `owner`.
+    fn keep(self: Arc<Self>, recent: &mut Recent, owner: &str, key: ImageKey, now: f64) {
+        let [w, h] = self.image.size.map(u64::from);
+        recent.insert(owner, key, self, |a, b| a.same(b), w * h, now);
+    }
+}
+
+type Recent = RecentImages<Arc<Decoded>>;
 
 /// SVGs a skin's load drew, kept a while for the next load of the same
-/// skin (the prompt's diagram's, then the play's).
-static RECENT: LazyLock<Mutex<RecentImages<Drawn>>> = LazyLock::new(Mutex::default);
+/// skin (the prompt's diagram's, then the play's), one for the documents
+/// drawn to the same pixels and seen at the same size.
+static RECENT: LazyLock<Mutex<Recent>> = LazyLock::new(Mutex::default);
 
 /// Lets every drawing kept go (tests).
 #[doc(hidden)]
@@ -225,15 +253,12 @@ static TRIMMING: AtomicBool = AtomicBool::new(false);
 /// [`decode_bytes`] of an image of skin `owner` whose bytes hash to
 /// `hash`, an SVG drawn by a load of the same skin a moment ago taken
 /// from [`RECENT`] (a decoder that panics fails that file only).
-fn decode_kept(
-    owner: &str,
-    hash: &str,
-    bytes: &[u8],
-    svg: bool,
-) -> Result<(Rgba, (u32, u32)), String> {
+fn decode_kept(owner: &str, hash: &str, bytes: &[u8], svg: bool) -> Result<Decoded, String> {
     let decode = || {
-        std::panic::catch_unwind(|| decode_bytes(bytes, svg))
-            .unwrap_or_else(|_| Err("its decoder failed".into()))
+        let (image, own) = std::panic::catch_unwind(|| decode_bytes(bytes, svg))
+            .unwrap_or_else(|_| Err("its decoder failed".into()))?;
+        let pixels = ddi_noteskin::report::pixels_hash(image.size, &image.data);
+        Ok(Decoded { image, own, pixels })
     };
     let at = svg
         .then(|| std::str::from_utf8(bytes).ok())
@@ -255,12 +280,12 @@ fn decode_kept(
     if let Some(kept) = kept {
         return Ok(kept.as_ref().clone());
     }
-    let (rgba, own) = decode()?;
-    let pixels = u64::from(rgba.size[0]) * u64::from(rgba.size[1]);
+    let drawn = decode()?;
+    let kept = Arc::new(drawn.clone());
     if let Ok(mut r) = RECENT.lock() {
-        r.insert(owner, key, Arc::new((rgba.clone(), own)), pixels, now);
+        kept.keep(&mut r, owner, key, now);
     }
-    Ok((rgba, own))
+    Ok(drawn)
 }
 
 /// Lets [`RECENT`]'s images go once unused long enough: on a thread
@@ -585,10 +610,11 @@ impl Read {
     /// [`MAX_PIXELS`] (each one's from its header), then decoded on
     /// several threads.
     fn decode(&mut self) {
-        // Component files: their components read, every part drawn as an
-        // image of its own (`ddi_noteskin::component`).
+        // Component files: their components read, every part of those the
+        // skin asked for drawn as an image of its own
+        // (`ddi_noteskin::component`).
         let mut generated: Vec<(usize, String, String)> = Vec::new();
-        for (i, path) in self.sizes.take_asked_components() {
+        for ((i, path), ids) in self.sizes.take_asked_components() {
             let read = self
                 .dirs
                 .get(i)
@@ -597,7 +623,9 @@ impl Read {
                 .and_then(|file| std::fs::read_to_string(file).map_err(|e| e.to_string()));
             let found = read.and_then(|text| {
                 let read = ddi_noteskin::component::part_documents(&path, &text)?;
-                generated.extend(read.documents.into_iter().map(|(p, doc)| (i, p, doc)));
+                let mut asked = read.documents;
+                asked.retain(|d| ids.contains(&d.component));
+                generated.extend(asked.into_iter().map(|d| (i, d.path, d.document)));
                 Ok(read.components)
             });
             if let Err(e) = &found {
@@ -728,11 +756,7 @@ impl Read {
                                 .unwrap_or_default();
                             let result = bytes
                                 .map_err(|e| e.to_string())
-                                .and_then(|b| decode_kept(owner, &hash, &b, svg))
-                                .map(|(rgba, size)| {
-                                    let pixels = ddi_noteskin::report::pixels_hash(rgba.size, &rgba.data);
-                                    (rgba, size, pixels)
-                                });
+                                .and_then(|b| decode_kept(owner, &hash, &b, svg));
                             out.push((n, hash, result));
                         }
                     })
@@ -749,13 +773,13 @@ impl Read {
             let cost = &mut self.report.images[*at];
             cost.hash = hash;
             match result {
-                Ok((rgba, size, pixels)) => {
-                    cost.own = size;
-                    cost.decoded = (rgba.size[0], rgba.size[1]);
+                Ok(Decoded { image, own, pixels }) => {
+                    cost.own = own;
+                    cost.decoded = (image.size[0], image.size[1]);
                     cost.outcome = Outcome::Kept;
-                    self.sizes.sizes.insert((*i, path.clone()), size);
+                    self.sizes.sizes.insert((*i, path.clone()), own);
                     self.pixels_hashes.insert((*i, path.clone()), pixels);
-                    self.decoded.insert((*i, path.clone()), rgba);
+                    self.decoded.insert((*i, path.clone()), image);
                 }
                 Err(e) => {
                     ddi_shell::records::skin_image_unread(&self.keys[*i], path, &e);
@@ -1163,6 +1187,66 @@ impl Reading {
             Ok(r) => Some(r),
             Err(std::sync::mpsc::TryRecvError::Empty) => None,
             Err(std::sync::mpsc::TryRecvError::Disconnected) => Some(None),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Two documents drawn to the same pixels are kept as one image.
+    #[test]
+    fn drawings_of_the_same_pixels_are_kept_once() {
+        let svg = |more: &str| {
+            format!(
+                "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"8\" height=\"8\">\
+                 <rect width=\"8\" height=\"8\" fill=\"#123456\"/>{more}</svg>"
+            )
+        };
+        let kept = |doc: &str| {
+            let hash = ddi_noteskin::report::hash(doc.as_bytes());
+            let drawn = decode_kept("kept once", &hash, doc.as_bytes(), true).expect("it draws");
+            let checked = ddi_noteskin::svg::check_svg(doc).unwrap();
+            let at = checked.raster_size(svg_scale());
+            let now = crate::clock::now().0;
+            let mut r = RECENT.lock().unwrap();
+            let key = ImageKey { hash, at };
+            (r.get("kept once", &key, now).cloned().expect("kept"), drawn)
+        };
+        let (one, _) = kept(&svg(""));
+        let (other, drawn) = kept(&svg("<g/>"));
+        assert!(Arc::ptr_eq(&one, &other));
+        assert_eq!((drawn.own, drawn.pixels), (one.own, one.pixels));
+        assert!(drawn.image.data == one.image.data);
+    }
+
+    /// Two images of one size whose pixels hash alike, as a file made to
+    /// hash as another skin's does, are kept as two.
+    #[test]
+    fn drawings_that_only_hash_alike_are_kept_as_two() {
+        let mut recent = Recent::default();
+        let key = |hash: &str| ImageKey {
+            hash: hash.into(),
+            at: (1, 1),
+        };
+        let drawings = [("one", 0), ("other", 255)];
+        for (skin, value) in drawings {
+            let image = Rgba {
+                size: [1, 1],
+                data: vec![value; 4],
+            };
+            let drawn = Decoded {
+                image,
+                own: (1, 1),
+                pixels: 7,
+            };
+            Arc::new(drawn).keep(&mut recent, skin, key(skin), 0.0);
+        }
+        assert_eq!(recent.pixels(), 2);
+        for (skin, value) in drawings {
+            let kept = recent.get(skin, &key(skin), 0.0).expect("kept");
+            assert_eq!(kept.image.data, [value; 4], "{skin}'s own");
         }
     }
 }

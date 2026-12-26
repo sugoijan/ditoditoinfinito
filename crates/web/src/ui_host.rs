@@ -226,6 +226,11 @@ pub(crate) struct Host {
     /// closing as it navigates): done once they are, or the pop, which
     /// Firefox carries out later, would undo it.
     navigate_after_pops: Option<String>,
+    /// What hears whether the page goes where [`navigate`] sent it.
+    as_it_goes: Option<Box<dyn FnOnce(bool)>>,
+    /// The route this host runs on (`crate::router::current_page` as it
+    /// was made): the history's entries of that route alone are its own.
+    route: crate::router::Route,
     files_picked: u32,
     last_consumed: bool,
     /// The pointer's shape the screen asked for (`screen::set_shape`,
@@ -467,6 +472,11 @@ pub(crate) fn stop_ui(host: &Rc<RefCell<Host>>, pads: Option<&Gamepads>) {
         if let Some(gfx) = h.gfx.take() {
             gfx.set_mode(SurfaceMode::Scene);
         }
+        let as_it_goes = h.as_it_goes.take();
+        drop(h);
+        if let Some(f) = as_it_goes {
+            f(false);
+        }
     }
 }
 
@@ -541,13 +551,35 @@ pub(crate) fn broadcast_message_soon(host: Weak<RefCell<Host>>, message: Message
     });
 }
 
+/// `host`'s screen leaves for `route` from outside its events, by the way
+/// its own [`UiRequest::Navigate`] takes ([`ddi_ui::Ui::navigate`]).
+/// `as_it_goes` is called once: with true as the address changes, once the
+/// screen has left; with false where it does not leave for it, at once, or
+/// where the page goes another way meanwhile, the address changed already.
+pub(crate) fn navigate(
+    host: &Weak<RefCell<Host>>,
+    route: String,
+    as_it_goes: impl FnOnce(bool) + 'static,
+) {
+    let leaving = host.upgrade().filter(|rc| {
+        rc.try_borrow_mut()
+            .is_ok_and(|mut h| !h.closed && h.ui.navigate(route))
+    });
+    let Some(rc) = leaving else {
+        as_it_goes(false);
+        return;
+    };
+    rc.borrow_mut().as_it_goes = Some(Box::new(as_it_goes));
+    wake(&rc);
+}
+
 /// Puts `text` on the clipboard (inside the gesture that asked, as
 /// browsers want), then tells the hosts' screens how it went once the
-/// browser says: `ddi_ui::request::TEXT_COPIED`, or `COPY_REFUSED` where
-/// the page has no clipboard (not a secure context) or the browser
-/// refuses it the write. The refusal is answered here, never left to the
+/// browser says (`ddi_ui::request::copy_answer`, with the request's
+/// `number`): copied, or refused where the page has no clipboard (not a
+/// secure context) or the browser refuses it the write. The refusal is answered here, never left to the
 /// page's unhandled rejections.
-fn copy_text(text: String) {
+fn copy_text(text: String, number: Option<u32>) {
     let written = web_sys::window().and_then(|w| {
         let nav = w.navigator();
         let cb = js_sys::Reflect::get(&nav, &"clipboard".into()).ok()?;
@@ -561,14 +593,9 @@ fn copy_text(text: String) {
             .dyn_into::<js_sys::Promise>()
             .ok()
     });
-    let tell = |copied: bool| {
-        let name = if copied {
-            ddi_ui::request::TEXT_COPIED
-        } else {
-            ddi_ui::request::COPY_REFUSED
-        };
+    let tell = move |copied: bool| {
         for host in UP.with_borrow(|up| up.clone()) {
-            broadcast_soon(host, name);
+            broadcast_message_soon(host, ddi_ui::request::copy_answer(copied, number));
         }
     };
     match written {
@@ -747,7 +774,7 @@ fn new_host(
     // The menus' controller bindings (Options gives the UI its edits),
     // and whether a pad's press is a user gesture here (not in WebKit).
     ui.set_controls(settings.controls, settings.controller_styles);
-    ui.set_pad_gesture(!is_webkit());
+    ui.set_pad_gesture(pad_gesture());
     let host = Rc::new(RefCell::new(Host {
         ui,
         dev: Shared::default(),
@@ -771,6 +798,8 @@ fn new_host(
         pending_source: None,
         entries: Default::default(),
         navigate_after_pops: None,
+        as_it_goes: None,
+        route: crate::router::current_page(),
         files_picked: 0,
         last_consumed: false,
         cursor: "default",
@@ -1121,13 +1150,9 @@ impl Drop for Embedded {
     }
 }
 
-/// WebKit (Safari, and every browser on iOS) does not count a pad press
-/// as a user gesture.
-fn is_webkit() -> bool {
-    let ua = web_sys::window()
-        .and_then(|w| w.navigator().user_agent().ok())
-        .unwrap_or_default();
-    ua.contains("AppleWebKit") && !ua.contains("Chrome/") && !ua.contains("Chromium/")
+/// Whether a pad press counts as a user gesture here: not in WebKit.
+fn pad_gesture() -> bool {
+    crate::web::browser() != ddi_platform::browser::Browser::WebKit
 }
 
 fn modifiers(e: &web_sys::MouseEvent) -> Modifiers {
@@ -1433,12 +1458,12 @@ fn listen(
     }
     if !host.borrow().embedded {
         let weak = weak.clone();
-        // The route this host runs on: a pop to another one is a
-        // navigation away (Firefox fires `popstate` at once when the hash
-        // is set), not the browser's Back out of a dialog.
-        let route = route_path();
+        // A pop to another route than this host's is a navigation away
+        // (Firefox fires `popstate` at once when the hash is set), not
+        // the browser's Back out of a dialog.
+        let route = host.borrow().route.clone();
         out.push(EventListener::new(&window, "popstate", move |_| {
-            if route_path() != route {
+            if crate::router::current_page() != route {
                 return;
             }
             let Some(h) = weak.upgrade() else { return };
@@ -1822,14 +1847,7 @@ impl Host {
                 }
                 // After our own entries' pops (`navigate_now`).
                 UiRequest::Navigate(route) => {
-                    if let Some(theme) = &self.theme {
-                        crate::router::save_view(
-                            self.ui.focused(),
-                            Some(&theme.env.state.borrow()),
-                            self.entries.busy(),
-                            true,
-                        );
-                    }
+                    self.save_view(true);
                     if matches!(crate::router::Route::current(), crate::router::Route::Songs) {
                         crate::select_preview::close();
                     }
@@ -1837,6 +1855,12 @@ impl Host {
                     self.navigate_after_pops = Some(route);
                 }
                 UiRequest::Back => {
+                    // As before a navigation: a change held back since the
+                    // last write is what the browser's Forward comes back
+                    // to. (The browser's own Back is heard of only once
+                    // the history stands on another entry: what was held
+                    // then is lost.)
+                    self.save_view(true);
                     BARS_CARRIED.with(|c| c.set(self.ui.bars_kept()));
                     if matches!(crate::router::Route::current(), crate::router::Route::Songs) {
                         crate::select_preview::close();
@@ -1864,7 +1888,7 @@ impl Host {
                     self.cursor = css;
                     screen::set_shape(css);
                 }
-                UiRequest::CopyText(text) => copy_text(text),
+                UiRequest::CopyText(text, number) => copy_text(text, number),
                 // The textarea pastes by itself.
                 UiRequest::Paste => {}
                 // Where the options screen shows the field (the preview
@@ -1953,13 +1977,34 @@ impl Host {
             return;
         }
         if let Some(route) = self.navigate_after_pops.take() {
+            let as_it_goes = self.as_it_goes.take();
             crate::web::next_task(move || {
+                if let Some(f) = as_it_goes {
+                    f(true);
+                }
                 if route == "back" {
                     crate::router::back();
                 } else {
                     crate::router::navigate(&route);
                 }
             });
+        }
+    }
+
+    /// The page's view kept in the history's entry
+    /// ([`crate::router::save_view`]; `must`, at once). The focus is the
+    /// page's own screen's, never its dialog's: a dialog's entry is a
+    /// copy of its page's, and a page made on either looks for the name
+    /// among its own (the start menu, `crate::router::saved_focus`).
+    fn save_view(&self, must: bool) {
+        if let Some(theme) = &self.theme {
+            crate::router::save_view(
+                self.ui.page_focused(),
+                Some(&theme.env.state.borrow()),
+                self.entries.busy(),
+                must,
+                &self.route,
+            );
         }
     }
 
@@ -1998,10 +2043,8 @@ impl Host {
             + self.ui.back_steps();
         let step = self.entries.sync(depth, now);
         // The view held back written into the entry being left first.
-        if !step.push.is_empty()
-            && let Some(theme) = &self.theme
-        {
-            crate::router::save_view(self.ui.focused(), Some(&theme.env.state.borrow()), false, true);
+        if !step.push.is_empty() {
+            self.save_view(true);
         }
         for mark in step.push {
             let marker = crate::router::history_state();
@@ -2081,7 +2124,7 @@ impl Host {
         // with it all in, so the menu shows whole under it, its rain
         // where the loader's stood.
         if let Some(theme) = &self.theme {
-            crate::preload::start(theme.env(), self.ui.viewport().screen, &gfx, !self.embedded);
+            crate::preload::start(theme.env(), self.ui.viewport(), &gfx, !self.embedded);
         }
         if crate::boot::waiting() {
             crate::boot::frame(self.ui.settled());
@@ -2093,15 +2136,8 @@ impl Host {
                 crate::boot::entrance_done();
             }
         }
-        if !self.embedded
-            && let Some(theme) = &self.theme
-        {
-            crate::router::save_view(
-                self.ui.focused(),
-                Some(&theme.env.state.borrow()),
-                self.entries.busy(),
-                false,
-            );
+        if !self.embedded {
+            self.save_view(false);
         }
         let frame_requests = self.ui.take_requests();
         self.run(frame_requests);
@@ -2274,6 +2310,7 @@ impl Host {
         gfx.queue.submit(Some(encoder.finish()));
         gfx.queue.present(surface);
         screen::after_submit();
+        crate::boot::drawn();
         self.frames += 1;
         // The draw asks for the images it lacks: frames go on until they
         // are in (a first display, a new device, a new size).
@@ -2591,7 +2628,7 @@ fn publish_now(h: &Host) {
     // The online room kept for the session, wherever the page is (a page
     // over it runs it: Options, Calibrate).
     set(&ui, "keptRoom", crate::room::kept_debug());
-    set(&ui, "padGesture", (!is_webkit()).into());
+    set(&ui, "padGesture", pad_gesture().into());
     {
         let d = h.dev.borrow();
         set(&ui, "status", d.status.as_str().into());
@@ -3271,16 +3308,4 @@ fn publish_now(h: &Host) {
         extra(&obj);
     }
     let _ = js_sys::Reflect::set(&window, &"__DDI_DEBUG".into(), &obj);
-}
-
-/// The address's route without its parameters (`#/options`).
-fn route_path() -> String {
-    let hash = web_sys::window()
-        .and_then(|w| w.location().hash().ok())
-        .unwrap_or_default();
-    hash.split('?')
-        .next()
-        .unwrap_or("")
-        .trim_end_matches('/')
-        .to_string()
 }

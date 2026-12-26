@@ -415,6 +415,16 @@
     "draft": false
   },
   {
+    "id": "stage-lamp-after-last-standing",
+    "title": "A stage's end: a full combo's lamp after the last one standing",
+    "draft": false
+  },
+  {
+    "id": "stage-lamp-after-last-standing-no-line",
+    "title": "A stage's end: a pack without the lamp's line says nothing after the last one standing",
+    "draft": false
+  },
+  {
     "id": "stage-knockout-of-two",
     "title": "A stage of two won by a knockout: the knockout's line in place of last one standing",
     "draft": false

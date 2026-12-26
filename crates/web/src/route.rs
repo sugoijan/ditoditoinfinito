@@ -339,6 +339,13 @@ impl Route {
         }
     }
 
+    /// The page an address names, its parameters left out, however it is
+    /// spelled (`#settings`, `#//settings` and the old `#/options` are
+    /// `#/settings`): the app keeps the page it shows for each of them.
+    pub(crate) fn page(hash: &str) -> Route {
+        Route::parse(split_hash(hash).0)
+    }
+
     /// The address of the route, `testing` the testing parameters kept
     /// for the session (`&`-joined, as written: the start menu's and song
     /// select's addresses carry them).
@@ -640,6 +647,16 @@ pub(crate) fn has_bars(route: &Route) -> bool {
     )
 }
 
+/// Whether the route's page plays on song select's sound context
+/// (`crate::select_preview`): song select, the songs' own, a share's and a
+/// room's, and the announcer studio, whose scenes are staged on it.
+pub(crate) fn plays_previews(route: &Route) -> bool {
+    matches!(
+        route,
+        Route::Songs | Route::Shared { .. } | Route::Room | Route::MpRoom { .. } | Route::Studio
+    )
+}
+
 /// The hosts a testing parameter's address may name: this machine.
 const LOOPBACK: [&str; 3] = ["127.0.0.1", "localhost", "[::1]"];
 
@@ -908,6 +925,52 @@ mod tests {
         assert_eq!(fallback_parent(Route::Options), Route::Home);
     }
 
+    /// A page's own history entries are told by its route, not by how the
+    /// address is written: the spellings the app keeps a page under are
+    /// one page's, and another page's never.
+    #[test]
+    fn a_page_is_the_same_however_its_address_is_spelled() {
+        for (page, spelled) in [
+            (
+                "#/settings",
+                &[
+                    "#settings",
+                    "#//settings",
+                    "#/settings/",
+                    "#/settings?x=1",
+                    "#/options",
+                ][..],
+            ),
+            (
+                "#/select",
+                &["#select", "#//select", "#/select?auto=1&gfx=gl"],
+            ),
+            ("#/", &["", "#", "#//", "#/?perf=1"]),
+            ("#/room", &["#/room/pick", "#room"]),
+            (
+                "#/mp/room/Room000001",
+                &["#mp/room/Room000001?mpfakeroom=1"],
+            ),
+        ] {
+            for s in spelled {
+                assert_eq!(Route::page(s), Route::page(page), "{s} and {page}");
+            }
+        }
+        let pages = [
+            "#/",
+            "#/select",
+            "#/settings",
+            "#/room",
+            "#/mp/room/a",
+            "#/mp/room/b",
+        ];
+        for (i, a) in pages.iter().enumerate() {
+            for b in &pages[i + 1..] {
+                assert_ne!(Route::page(a), Route::page(b), "{a} and {b}");
+            }
+        }
+    }
+
     #[test]
     fn decode_round_trips_encode() {
         for s in [
@@ -1089,6 +1152,33 @@ mod tests {
             Route::Edit { song: "a".into(), chart: 0 },
         ] {
             assert!(!has_bars(&route), "{route:?}");
+        }
+    }
+
+    /// The sound a press on the start menu made or resumed stays on for
+    /// every song select and the studio's scenes, and for no other page the
+    /// player may turn to instead: a calibration run and a play have their
+    /// own.
+    #[test]
+    fn song_select_s_sound_is_for_its_pages_alone() {
+        for route in [
+            Route::Songs,
+            Route::Shared { id: "s".into() },
+            Route::Room,
+            Route::MpRoom { id: "r".into() },
+            Route::Studio,
+        ] {
+            assert!(plays_previews(&route), "{route:?}");
+        }
+        for route in [
+            Route::Home,
+            Route::Options,
+            Route::Multiplayer,
+            Route::Calibrate,
+            Route::parse("#/calibrate/run?mode=rough"),
+            Route::Play(PlayRoute::song("a", 0)),
+        ] {
+            assert!(!plays_previews(&route), "{route:?}");
         }
     }
 }

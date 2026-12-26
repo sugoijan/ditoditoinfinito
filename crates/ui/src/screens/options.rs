@@ -904,9 +904,9 @@ impl OptionsScreen {
             let mut list = frame("SectionRail", items);
             call(&mut list, "y", &[-scroll]);
             let mut r = frame("Sections", vec![list]);
-            // Room for the chosen one's ring; cut only where it scrolls.
+            // Cut only where it scrolls.
             if scroll > 0.0 || self.rail_overflows() {
-                r.clip = Some([-6.0, -6.0, sw + 6.0, sh + 6.0]);
+                r.clip = Some([0.0, 0.0, sw, sh]);
             }
             call(&mut r, "xy", &[sx, sy]);
             return r;

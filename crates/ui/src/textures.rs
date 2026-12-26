@@ -12,12 +12,37 @@ use std::sync::Arc;
 
 /// An actor image requested from the shell, with its processing kept separate
 /// from sharp images of the same source.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct TextureSource {
     pub source: Arc<str>,
     /// Virtual pixels for sharp images, physical pixels for cached blurs.
     pub side: f32,
     pub blurred: bool,
+}
+
+impl TextureSource {
+    /// `source` drawn at most `side` virtual pixels long, its side rounded
+    /// up to one of a few ([`TextureTable::id`]'s).
+    pub fn drawn(source: impl Into<Arc<str>>, side: f32) -> TextureSource {
+        TextureSource {
+            source: source.into(),
+            side: drawn_side(side),
+            blurred: false,
+        }
+    }
+
+    /// `source`, an atlas whose parts are drawn as if the whole were `side`
+    /// virtual pixels long: rounded once, to the size it is kept at on the
+    /// screen it is drawn on, never here too, so a large atlas is no larger
+    /// than its parts need ([`TextureTable::atlas`]'s). So is the game's
+    /// title asked for too, drawn whole but large.
+    pub fn atlas(source: impl Into<Arc<str>>, side: f32) -> TextureSource {
+        TextureSource {
+            source: source.into(),
+            side: side.ceil(),
+            blurred: false,
+        }
+    }
 }
 
 /// Sources by id.
@@ -32,8 +57,7 @@ pub struct TextureTable {
 const SIDES: [f32; 6] = [64.0, 128.0, 256.0, 512.0, 1024.0, 2048.0];
 
 /// The side an image asked for at `side` virtual pixels is kept at
-/// ([`TextureTable::id`]'s), for a shell loading one ahead as the screens
-/// will ask for it (round VF).
+/// ([`TextureTable::id`]'s).
 pub fn drawn_side(side: f32) -> f32 {
     SIDES.iter().copied().find(|&s| s >= side).unwrap_or(SIDES[SIDES.len() - 1])
 }
@@ -41,26 +65,29 @@ pub fn drawn_side(side: f32) -> f32 {
 impl TextureTable {
     /// The id of `source` drawn at most `side` virtual pixels long.
     pub fn id(&mut self, source: &str, side: f32) -> u32 {
-        self.image(source, side, false)
+        self.image(TextureSource::drawn(source, side))
+    }
+
+    /// The id of the atlas `source`, its parts drawn as if the whole were
+    /// `side` virtual pixels long ([`TextureSource::atlas`]).
+    pub fn atlas(&mut self, source: &str, side: f32) -> u32 {
+        self.image(TextureSource::atlas(source, side))
     }
 
     pub fn blurred(&mut self, source: &str, side: f32) -> u32 {
-        self.image(source, side, true)
+        self.image(TextureSource {
+            blurred: true,
+            ..TextureSource::drawn(source, side)
+        })
     }
 
-    fn image(&mut self, source: &str, side: f32, blurred: bool) -> u32 {
-        let side = drawn_side(side);
-        let source: Arc<str> = source.into();
-        let key = (source.clone(), side as u32, blurred);
+    fn image(&mut self, image: TextureSource) -> u32 {
+        let key = (image.source.clone(), image.side as u32, image.blurred);
         if let Some(&id) = self.ids.get(&key) {
             return id;
         }
         let id = self.sources.len() as u32 + 1;
-        self.sources.push(TextureSource {
-            source,
-            side,
-            blurred,
-        });
+        self.sources.push(image);
         self.ids.insert(key, id);
         id
     }

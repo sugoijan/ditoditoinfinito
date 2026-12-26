@@ -64,9 +64,7 @@ use crate::widgets::{part, set_image, set_text};
 mod stage_mode;
 #[cfg(test)]
 pub use stage_mode::{choose_tab, forget_tab, opening_tab};
-pub use stage_mode::{
-    MARKS_LOOK, MarksLook, StageRowView, StageView, Tab, TableView, picture_marks_as,
-};
+pub use stage_mode::{StageRowView, StageView, Tab, TableView};
 pub(crate) use stage_mode::{
     TableWho, move_lead as stage_move_icon, standings as stage_standings, view_of as stage_view_of,
 };
@@ -502,7 +500,7 @@ impl ResultsScreen {
         self.content_h = content_h;
         call(&mut content, "y", &[-self.scroll]);
         let mut clip = frame("ResultsClip", vec![content]);
-        clip.clip = Some([-4.0, 0.0, view[2] + 4.0, view[3]]);
+        clip.clip = Some([0.0, 0.0, view[2], view[3]]);
         call(&mut clip, "xy", &[view[0], view[1]]);
         children.push(clip);
         children.push(env.component(
@@ -2406,7 +2404,7 @@ impl Screen for ResultsScreen {
             super::relaid(root, left, cx);
             self.publish();
         }
-        if self.env.state.borrow().screen != "results" {
+        if cx.is_current_screen() && self.env.state.borrow().screen != "results" {
             self.publish();
         }
         self.reveal_step(root, cx);
@@ -2463,8 +2461,9 @@ impl Screen for ResultsScreen {
             self.tell_landed(cx, Landed::Revealed);
         }
         if let Some(pointer) = self.skips(input) {
-            // A press on a tab stops a stage's view moving to its
-            // standings by itself, and does what it says too (round RT).
+            // A press on a tab of a stage's results does what it says too,
+            // and stops the view moving to its standings by itself (round
+            // RT).
             let tab = self.stage_tab_press(input, cx);
             if self.reveal.is_some() {
                 self.finish_reveal(root, cx, Landed::Skipped);

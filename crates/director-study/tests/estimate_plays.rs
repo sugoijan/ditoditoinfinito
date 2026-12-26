@@ -10,7 +10,9 @@
 //! estimate_plays_study` reads the plays in place, read-only, finds each
 //! one's chart by its digest among the bundled songs and the simfiles
 //! under `DDI_ESTIMATE_SONGS` (read in place), and prints aggregates
-//! only: no song, no path, no date, no play of its own.
+//! only, none of fewer than [`AT_LEAST_PLAYS`] plays, nor what gives such
+//! a one back taken away from the whole ([`printed`]): no song, no path,
+//! no date, no play of its own.
 //! `DDI_ESTIMATE_OUT=<file>` writes the same aggregates as TSV. Without
 //! `DDI_ESTIMATE_PLAYS` it does nothing.
 //!
@@ -47,9 +49,6 @@
 //! `FilePlayStore`).
 
 use ddi_chart::{NoteKind, Song};
-// A curve of the ten levels made monotone, and read at a level (the
-// expected accuracy there): the study's.
-use ddi_director_study::expect::{at_level, monotone};
 use ddi_engine::cpu::{
     CPU_LEVELS_V2, CpuPlay, MINE_RESPONSE_V0, Plan, SKILL_NAMES, Skills, Strength,
 };
@@ -57,13 +56,27 @@ use ddi_engine::player::{PlayOptions, Player};
 use ddi_engine::rules::ddi::{self, DdiOptions, Difficulty};
 use ddi_engine::transform::Turn;
 use ddi_library::manifest::{ChartEstimate, ProfileSpoke};
+// A play placed on a curve of the ten levels, and the curve read at a
+// level (the expected accuracy there): the game's own.
+use ddi_rating::{at_level, placement};
+// Whether a play was judged as the estimate is: the game's own.
+use ddi_ui::state::expected::level::reads as is_target;
 use ddi_ui::state::history::{
-    Ask, ChartKey, Ending, JUDGE_VERSION, LoggedInput, PlayEntry, PlayLog, PlayRecord, PlaySetup,
-    PlaySummary, RECORD_VERSION, RulesetKey, Worked, new_entry, play_id, replay, rework,
+    Ask, Ending, PlayEntry, PlayLog, PlayRecord, PlaySummary, RulesetKey, Worked, new_entry,
+    play_id, replay, rework,
 };
 use std::collections::{BTreeMap, HashMap};
+use std::ffi::OsString;
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
+
+// The songs' and the kept plays' reading, the achievements' tool's too.
+#[path = "../../ui/tests/kept/mod.rs"]
+mod kept;
+use kept::{
+    Charts, bundled, chart_key, empty_or_new, logged, made_up_record, read_folder, simfiles,
+    write_folder,
+};
 
 /// DDI Normal, Boos off, Practice on: what the estimate is of.
 const TARGET: DdiOptions = DdiOptions {
@@ -76,13 +89,49 @@ fn target_key() -> RulesetKey {
     ddi::ruleset(&TARGET).key()
 }
 
-/// Whether `key` judges as DDI Normal with Boos off (Practice either way:
-/// it changes only what zero life does).
-fn is_target(key: &RulesetKey) -> bool {
-    key.id == ddi::ID
-        && key
-            .ddi
-            .is_some_and(|o| o.difficulty == Difficulty::Normal && !o.boos)
+/// The fewest plays (or charts, where a chart gives one number) the tools
+/// print a number of; a smaller group's line says a dash and how many it
+/// has ([`withheld`]). The tools promise no play's own number, and a line
+/// says up to five of its group (a median, two quartiles and two
+/// percentiles; two means and three percentiles): of five plays or fewer
+/// they give every play's back, and a median of three alone is one play's.
+/// From six there are more plays than numbers said of them. A median of
+/// more may still be the value of one of its plays: which, nothing says.
+const AT_LEAST_PLAYS: usize = 6;
+
+fn enough(n: usize) -> bool {
+    n >= AT_LEAST_PLAYS
+}
+
+/// Which groups' numbers are printed, of a split into groups of `counts`
+/// plays (or charts) where the same numbers are printed of the whole: each
+/// group's that is [`enough`]; but where those left out are together fewer
+/// than [`AT_LEAST_PLAYS`], the whole less the groups printed would give
+/// their numbers back, and the smallest group left is withheld too (the
+/// first of two of one size). Every group's count is printed all the same.
+fn printed(counts: &[usize]) -> Vec<bool> {
+    let mut printed: Vec<bool> = counts.iter().map(|&n| enough(n)).collect();
+    let left_out: usize = counts.iter().filter(|&&n| !enough(n)).sum();
+    if left_out > 0 && !enough(left_out) {
+        let groups = (0..counts.len()).filter(|&i| printed[i]);
+        if let Some(smallest) = groups.min_by_key(|&i| counts[i]) {
+            printed[smallest] = false;
+        }
+    }
+    printed
+}
+
+/// What stands in the place of the numbers of `n` `what` (plays, charts):
+/// too few to print ([`AT_LEAST_PLAYS`]), or those that would give too few
+/// others' back ([`printed`]).
+fn withheld(n: usize, what: &str) -> String {
+    let beside = if enough(n) { "beside a group of " } else { "" };
+    format!("- ({what}: {n}, {beside}fewer than {AT_LEAST_PLAYS})")
+}
+
+/// `value` as a TSV row has it: a dash where it is not `printed`.
+fn tsv_of(printed: bool, value: String) -> String {
+    if printed { value } else { "-".into() }
 }
 
 /// Why a play was left out, in the order they are tried.
@@ -130,6 +179,7 @@ fn band(v: f64, edges: &[(&'static str, f64)]) -> &'static str {
 /// What the study keeps of a chart: its curve and the facts it groups by.
 struct ChartFacts {
     curve: [f64; 10],
+    /// Its group in each split of the charts, the splits in one order.
     groups: Vec<&'static str>,
     /// The whole level song select shows: the estimate's where it
     /// qualifies, else the chart's own meter (round C2).
@@ -211,25 +261,6 @@ fn chart_facts(song: &Song, index: usize) -> Result<ChartFacts, String> {
     })
 }
 
-/// The CPU level (1 to 10) whose expected accuracy on `curve` is `acc`,
-/// and whether it was below level 1's (-1) or above level 10's (1).
-fn placement(curve: &[f64; 10], acc: f64) -> (f64, i8) {
-    let m = monotone(curve);
-    if acc < m[0] {
-        return (1.0, -1);
-    }
-    if acc > m[9] {
-        return (10.0, 1);
-    }
-    for i in 0..9 {
-        if acc <= m[i + 1] && m[i + 1] > m[i] && acc >= m[i] {
-            return (i as f64 + 1.0 + (acc - m[i]) / (m[i + 1] - m[i]), 0);
-        }
-    }
-    // Flat at `acc` from level 1 (it equals level 1's).
-    (1.0, 0)
-}
-
 /// The study's median ([`ddi_director_study::expect::median`]), not a
 /// number where `v` is empty. What the tool takes one of is finite: a
 /// play's accuracy, a level placed on a curve, seconds.
@@ -307,7 +338,9 @@ struct Study {
     histogram: [usize; 9],
     level_median: f64,
     level_quartiles: (f64, f64),
+    /// Over the plays of the charts with two or more, this many.
     within_chart_sd: f64,
+    within_chart_plays: usize,
     across_charts_sd: f64,
     /// Held out: the estimate's prediction and no expectation, every
     /// chart; then the three on the charts with earlier plays.
@@ -316,99 +349,30 @@ struct Study {
     estimate_repeat: Errors,
     earlier: Errors,
     none_repeat: Errors,
-    /// By group: the estimate's held-out errors, and the placements'
-    /// median and count.
-    groups: BTreeMap<&'static str, (Errors, f64, usize)>,
+    groups: BTreeMap<&'static str, Group>,
 }
 
-/// Every simfile under `dir` (one a folder, `.ssc` before `.sm`), never
-/// through a symlinked folder (review 7).
-fn simfiles(dir: &Path, out: &mut Vec<PathBuf>) {
-    let Ok(entries) = std::fs::read_dir(dir) else {
-        return;
-    };
-    let mut entries: Vec<PathBuf> = entries.flatten().map(|e| e.path()).collect();
-    entries.sort();
-    let pick = ["ssc", "sm"].into_iter().find_map(|ext| {
-        entries
-            .iter()
-            .find(|p| p.is_file() && p.extension().is_some_and(|e| e.eq_ignore_ascii_case(ext)))
-    });
-    if let Some(p) = pick {
-        out.push(p.clone());
-    }
-    let folder = |p: &&PathBuf| std::fs::symlink_metadata(p).is_ok_and(|m| m.is_dir());
-    for p in entries.iter().filter(folder) {
-        simfiles(p, out);
-    }
+/// A group of the charts, one of those a split makes of them all
+/// ([`ChartFacts::groups`]).
+#[derive(Clone, Copy, Debug, Default)]
+struct Group {
+    split: usize,
+    /// The estimate's held-out errors.
+    held_out: Errors,
+    /// The placements' median and count.
+    median: f64,
+    plays: usize,
 }
 
-fn read_song(path: &Path) -> Option<Song> {
-    let bytes = std::fs::read(path).ok()?;
-    let ext = path.extension()?.to_str()?.to_ascii_lowercase();
-    ddi_library::scan::parse_simfile(&ddi_library::pack::decode_text(&bytes), &ext).ok()
-}
-
-/// The charts of the songs in `dirs` whose digests are in `wanted`.
-fn songs_by_digest(
-    dirs: &[PathBuf],
-    wanted: &std::collections::HashSet<ddi_chart::ChartDigest>,
-) -> (Vec<Song>, HashMap<ddi_chart::ChartDigest, (usize, usize)>) {
-    let mut files = Vec::new();
-    for d in dirs {
-        simfiles(d, &mut files);
-    }
-    let (mut songs, mut found) = (Vec::new(), HashMap::new());
-    for f in files {
-        let Some(song) = read_song(&f) else { continue };
-        let hits: Vec<(ddi_chart::ChartDigest, usize)> = (0..song.charts.len())
-            .map(|i| (song.chart_digest(i), i))
-            .filter(|(d, _)| wanted.contains(d) && !found.contains_key(d))
-            .collect();
-        if hits.is_empty() {
-            continue;
-        }
-        for (d, i) in hits {
-            found.insert(d, (songs.len(), i));
-        }
-        songs.push(song);
-    }
-    (songs, found)
-}
-
-/// A kept play as the desktop's store has it: the play, and its summary
-/// where there is one that reads.
+/// The plays kept in `dir` ([`read_folder`]), each with its summary: how
+/// many files there were, how many of them did not read, and the plays.
 fn read_plays(dir: &Path) -> (usize, usize, Vec<(PlayEntry, PlaySummary)>) {
-    let mut names: Vec<PathBuf> = std::fs::read_dir(dir)
-        .map(|d| d.flatten().map(|e| e.path()).collect())
-        .unwrap_or_default();
-    names.sort();
-    let (mut files, mut unread, mut out) = (0, 0, Vec::new());
-    for path in names {
-        let name = path
-            .file_name()
-            .map(|n| n.to_string_lossy().to_string())
-            .unwrap_or_default();
-        if !name.ends_with(".json") || name.ends_with(".summary.json") {
-            continue;
-        }
-        files += 1;
-        let read = || -> Option<(PlayEntry, PlaySummary)> {
-            let entry = PlayEntry::from_json(&std::fs::read_to_string(&path).ok()?).ok()?;
-            let summary = std::fs::read_to_string(
-                path.with_file_name(name.replace(".json", ".summary.json")),
-            )
-            .ok()
-            .and_then(|s| serde_json::from_str(&s).ok())
-            .or_else(|| PlaySummary::from_record(&entry.record).ok())?;
-            Some((entry, summary))
-        };
-        match read() {
-            Some(p) => out.push(p),
-            None => unread += 1,
-        }
-    }
-    (files, unread, out)
+    let (files, read) = read_folder(dir);
+    let plays: Vec<_> = read
+        .into_iter()
+        .filter_map(|(entry, summary)| Some((entry, summary?)))
+        .collect();
+    (files, files - plays.len(), plays)
 }
 
 /// Why a play is left out by its record's own facts, in [`REASONS`]'s
@@ -509,18 +473,18 @@ fn take(plays: &Path, songs: &[PathBuf]) -> Taking {
         }
     }
     let wanted = first.iter().map(|(_, _, r)| r.chart.digest).collect();
-    let (library, found) = songs_by_digest(songs, &wanted);
+    let mut library = Charts::default();
+    library.add_folders(songs, &wanted);
     let mut facts: HashMap<ddi_chart::ChartDigest, Option<ChartFacts>> = HashMap::new();
     let mut charts: Vec<ddi_chart::ChartDigest> = Vec::new();
     let mut taken: Vec<Taken> = Vec::new();
     let target = target_key();
     for (entry, summary, record) in first {
         let digest = record.chart.digest;
-        let Some(&(song_i, index)) = found.get(&digest) else {
+        let Some((song, index)) = library.find(digest) else {
             left(&mut s, "chart not found");
             continue;
         };
-        let song = &library[song_i];
         let chart = &song.charts[index];
         if chart.layout != "dance-single" || chart.derivation.is_some() {
             left(&mut s, "not an original Single chart");
@@ -608,6 +572,7 @@ fn study(plays: &Path, songs: &[PathBuf]) -> Study {
         let m = v.iter().map(|t| t.level).sum::<f64>() / v.len() as f64;
         ss += v.iter().map(|t| (t.level - m).powi(2)).sum::<f64>();
         df += v.len() as f64 - 1.0;
+        s.within_chart_plays += v.len();
     }
     s.within_chart_sd = if df > 0.0 { (ss / df).sqrt() } else { f64::NAN };
     let chart_medians: Vec<f64> = by_chart
@@ -659,15 +624,51 @@ fn study(plays: &Path, songs: &[PathBuf]) -> Study {
     s.none_repeat = errors(&none_r);
     let mut placed: BTreeMap<&'static str, Vec<f64>> = BTreeMap::new();
     for t in &taken {
-        for g in groups_of(t.chart) {
+        for (split, g) in groups_of(t.chart).into_iter().enumerate() {
+            s.groups.entry(g).or_default().split = split;
             placed.entry(g).or_default().push(t.level);
         }
     }
-    for (g, levels) in placed {
-        let e = by_group.get(g).map(|v| errors(v)).unwrap_or_default();
-        s.groups.insert(g, (e, median(&levels), levels.len()));
+    for (name, g) in &mut s.groups {
+        let levels = &placed[name];
+        g.held_out = by_group.get(name).map(|v| errors(v)).unwrap_or_default();
+        (g.median, g.plays) = (median(levels), levels.len());
     }
     s
+}
+
+/// How a report begins, after its title: the plays kept, taken (of how
+/// many charts, where it says) and left out by reason, and the same as the
+/// TSV's rows.
+fn report_head(
+    out: &mut String,
+    row: &mut impl FnMut(&str, &str, &str, String),
+    (files, taken, charts): (usize, usize, Option<usize>),
+    left_out: &[(&str, usize)],
+) {
+    let left: Vec<String> = left_out.iter().map(|(w, n)| format!("{w} {n}")).collect();
+    let of = charts.map_or(String::new(), |c| format!(", of {c} charts"));
+    let _ = writeln!(
+        out,
+        "plays: {files} kept, {taken} taken{of}; left out: {}",
+        left.join(", ")
+    );
+    row("counts", "all", "kept", files.to_string());
+    row("counts", "all", "taken", taken.to_string());
+    if let Some(c) = charts {
+        row("counts", "all", "charts", c.to_string());
+    }
+    for (w, n) in left_out {
+        row("left out", w, "plays", n.to_string());
+    }
+}
+
+/// The plays left out by reason, in [`REASONS`]' order.
+fn by_reason(left_out: &BTreeMap<&'static str, usize>) -> Vec<(&'static str, usize)> {
+    REASONS
+        .iter()
+        .map(|w| (*w, left_out.get(w).copied().unwrap_or(0)))
+        .collect()
 }
 
 /// The printout and its TSV (section, group, measure, value).
@@ -683,27 +684,8 @@ fn report(s: &Study) -> (String, String) {
         ddi_rating::ESTIMATOR,
         ddi_rating::SCALE
     );
-    let left: Vec<String> = REASONS
-        .iter()
-        .map(|w| format!("{w} {}", s.left_out.get(w).copied().unwrap_or(0)))
-        .collect();
-    let _ = writeln!(
-        out,
-        "plays: {} kept, {} taken; left out: {}",
-        s.files,
-        s.taken,
-        left.join(", ")
-    );
-    row("counts", "all", "kept", s.files.to_string());
-    row("counts", "all", "taken", s.taken.to_string());
-    for w in REASONS {
-        row(
-            "left out",
-            w,
-            "plays",
-            s.left_out.get(w).copied().unwrap_or(0).to_string(),
-        );
-    }
+    let taking = (s.files, s.taken, None);
+    report_head(&mut out, &mut row, taking, &by_reason(&s.left_out));
     let _ = writeln!(
         out,
         "taken: {} as played under DDI Normal, {} judged again under it; {} played to the end at zero life (Practice); {} charts, {} with two plays or more",
@@ -730,74 +712,81 @@ fn report(s: &Study) -> (String, String) {
         .enumerate()
         .map(|(i, n)| format!("{}-{} {n}", i + 1, i + 2))
         .collect();
+    let placements = if enough(s.taken) {
+        format!(
+            "below level 1 {}, {}, above level 10 {}",
+            s.below,
+            hist.join(", "),
+            s.above
+        )
+    } else {
+        withheld(s.taken, "plays")
+    };
     let _ = writeln!(
         out,
-        "placement (the CPU level whose expected accuracy on the chart's curve is the play's): below level 1 {}, {}, above level 10 {}",
-        s.below,
-        hist.join(", "),
-        s.above
+        "placement (the CPU level whose expected accuracy on the chart's curve is the play's): {placements}"
     );
-    row("placement", "all", "below level 1", s.below.to_string());
+    let count = |n: usize| tsv_of(enough(s.taken), n.to_string());
+    row("placement", "all", "below level 1", count(s.below));
     for (i, n) in s.histogram.iter().enumerate() {
-        row(
-            "placement",
-            "all",
-            &format!("level {}-{}", i + 1, i + 2),
-            n.to_string(),
-        );
+        let level = format!("level {}-{}", i + 1, i + 2);
+        row("placement", "all", &level, count(*n));
     }
-    row("placement", "all", "above level 10", s.above.to_string());
+    row("placement", "all", "above level 10", count(s.above));
+    let or_withheld = |printed: bool, n: usize, what: &str, text: String| {
+        if printed { text } else { withheld(n, what) }
+    };
+    let (q1, q3) = s.level_quartiles;
     let _ = writeln!(
         out,
-        "placement: median {:.2}, quartiles {:.2} / {:.2}; SD within a chart {:.2} levels (charts with two plays or more), SD of the charts' medians {:.2}",
-        s.level_median,
-        s.level_quartiles.0,
-        s.level_quartiles.1,
-        s.within_chart_sd,
-        s.across_charts_sd
+        "placement: median {}; SD within a chart {} (charts with two plays or more), SD of the charts' medians {}",
+        or_withheld(
+            enough(s.taken),
+            s.taken,
+            "plays",
+            format!("{:.2}, quartiles {q1:.2} / {q3:.2}", s.level_median)
+        ),
+        or_withheld(
+            enough(s.within_chart_plays),
+            s.within_chart_plays,
+            "plays",
+            format!("{:.2} levels", s.within_chart_sd)
+        ),
+        or_withheld(
+            enough(s.charts),
+            s.charts,
+            "charts",
+            format!("{:.2}", s.across_charts_sd)
+        )
     );
-    row(
-        "placement",
-        "all",
-        "median",
-        format!("{:.3}", s.level_median),
-    );
-    row(
-        "placement",
-        "all",
-        "quartile 1",
-        format!("{:.3}", s.level_quartiles.0),
-    );
-    row(
-        "placement",
-        "all",
-        "quartile 3",
-        format!("{:.3}", s.level_quartiles.1),
-    );
-    row(
-        "placement",
-        "all",
-        "SD within a chart",
-        format!("{:.3}", s.within_chart_sd),
-    );
-    row(
-        "placement",
-        "all",
-        "SD of the charts' medians",
-        format!("{:.3}", s.across_charts_sd),
-    );
-    let e = |x: &Errors| {
+    for (m, n, v) in [
+        ("median", s.taken, s.level_median),
+        ("quartile 1", s.taken, q1),
+        ("quartile 3", s.taken, q3),
+        ("SD within a chart", s.within_chart_plays, s.within_chart_sd),
+        ("SD of the charts' medians", s.charts, s.across_charts_sd),
+    ] {
+        row("placement", "all", m, tsv_of(enough(n), format!("{v:.3}")));
+    }
+    let e = |x: &Errors, printed: bool| {
+        if !printed {
+            return withheld(x.n, "plays");
+        }
         format!(
             "n {}, bias {:+.2}, MAE {:.2}, RMSE {:.2}",
             x.n, x.bias, x.mae, x.rmse
         )
     };
-    let mut errs = |g: &str, x: &Errors| {
+    let mut errs = |g: &str, x: &Errors, printed: bool| {
         row("held out", g, "n", x.n.to_string());
-        row("held out", g, "bias", format!("{:.3}", x.bias));
-        row("held out", g, "MAE", format!("{:.3}", x.mae));
-        row("held out", g, "RMSE", format!("{:.3}", x.rmse));
+        for (m, v) in [("bias", x.bias), ("MAE", x.mae), ("RMSE", x.rmse)] {
+            row("held out", g, m, tsv_of(printed, format!("{v:.3}")));
+        }
     };
+    let every = enough(s.estimate.n);
+    // The charts played once are the rest of them, though no line's.
+    let once = s.estimate.n - s.estimate_repeat.n;
+    let repeats = printed(&[s.estimate_repeat.n, once])[0];
     let _ = writeln!(
         out,
         "held out, each chart's latest play (actual minus predicted, accuracy points):"
@@ -805,40 +794,70 @@ fn report(s: &Study) -> (String, String) {
     let _ = writeln!(
         out,
         "  the estimate (the median level on the other charts, read through the chart's curve): {}",
-        e(&s.estimate)
+        e(&s.estimate, every)
     );
     let _ = writeln!(
         out,
         "  no expectation (the median accuracy on the other charts): {}",
-        e(&s.none)
+        e(&s.none, every)
     );
     let _ = writeln!(out, "  on the charts with earlier plays:");
-    let _ = writeln!(out, "    the estimate: {}", e(&s.estimate_repeat));
+    let estimate = e(&s.estimate_repeat, repeats);
+    let _ = writeln!(out, "    the estimate: {estimate}");
     let _ = writeln!(
         out,
         "    the median of the chart's last five earlier plays: {}",
-        e(&s.earlier)
+        e(&s.earlier, enough(s.earlier.n))
     );
-    let _ = writeln!(out, "    no expectation: {}", e(&s.none_repeat));
-    errs("the estimate", &s.estimate);
-    errs("no expectation", &s.none);
+    let none = e(&s.none_repeat, repeats);
+    let _ = writeln!(out, "    no expectation: {none}");
+    errs("the estimate", &s.estimate, every);
+    errs("no expectation", &s.none, every);
     errs(
         "the estimate, charts with earlier plays",
         &s.estimate_repeat,
+        repeats,
     );
-    errs("the chart's earlier plays", &s.earlier);
-    errs("no expectation, charts with earlier plays", &s.none_repeat);
+    errs("the chart's earlier plays", &s.earlier, enough(s.earlier.n));
+    errs(
+        "no expectation, charts with earlier plays",
+        &s.none_repeat,
+        repeats,
+    );
     let _ = writeln!(
         out,
         "where it fails (the estimate's held-out errors; the placements' median over every taken play):"
     );
-    for (g, (x, m, n)) in &s.groups {
-        let _ = writeln!(out, "  {g}: {}; placement median {m:.2} of {n} plays", e(x));
-        row("by group", g, "held-out n", x.n.to_string());
-        row("by group", g, "held-out bias", format!("{:.3}", x.bias));
-        row("by group", g, "held-out MAE", format!("{:.3}", x.mae));
-        row("by group", g, "placement median", format!("{m:.3}"));
-        row("by group", g, "plays", n.to_string());
+    // Which groups' numbers are printed, their split's counts as `n` has
+    // them.
+    let groups_printed = |n: fn(&Group) -> usize| {
+        let mut splits: BTreeMap<usize, Vec<(&str, usize)>> = BTreeMap::new();
+        for (name, g) in &s.groups {
+            splits.entry(g.split).or_default().push((*name, n(g)));
+        }
+        let of_split = |groups: Vec<(&'static str, usize)>| {
+            let counts: Vec<usize> = groups.iter().map(|g| g.1).collect();
+            groups.into_iter().map(|g| g.0).zip(printed(&counts))
+        };
+        let all: BTreeMap<&str, bool> = splits.into_values().flat_map(of_split).collect();
+        all
+    };
+    let held_out = groups_printed(|g| g.held_out.n);
+    let placed = groups_printed(|g| g.plays);
+    for (name, g) in &s.groups {
+        let (x, n) = (&g.held_out, g.plays);
+        let (held_out, placed) = (held_out[name], placed[name]);
+        let median = format!("{:.2} of {n} plays", g.median);
+        let median = or_withheld(placed, n, "plays", median);
+        let errors = e(x, held_out);
+        let _ = writeln!(out, "  {name}: {errors}; placement median {median}");
+        row("by group", name, "held-out n", x.n.to_string());
+        for (m, v) in [("held-out bias", x.bias), ("held-out MAE", x.mae)] {
+            row("by group", name, m, tsv_of(held_out, format!("{v:.3}")));
+        }
+        let median = tsv_of(placed, format!("{:.3}", g.median));
+        row("by group", name, "placement median", median);
+        row("by group", name, "plays", n.to_string());
     }
     (out, tsv)
 }
@@ -847,22 +866,44 @@ fn bundled_songs() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/songs")
 }
 
-#[test]
-#[ignore = "a study: prints the DDI estimate beside a person's kept plays"]
-fn estimate_plays_study() {
-    let Some(plays) = std::env::var_os("DDI_ESTIMATE_PLAYS") else {
+/// What `study` prints and writes of the plays in the folder `plays`, over
+/// the bundled songs and those in the folders `songs` lists; none without
+/// a plays folder.
+fn tool(
+    plays: Option<OsString>,
+    songs: Option<OsString>,
+    study: impl FnOnce(&Path, &[PathBuf]) -> (String, String),
+) -> Option<(String, String)> {
+    let plays = plays?;
+    let mut dirs = vec![bundled_songs()];
+    if let Some(d) = songs {
+        dirs.extend(std::env::split_paths(&d));
+    }
+    Some(study(Path::new(&plays), &dirs))
+}
+
+/// An opt-in tool: [`tool`] over the folders `DDI_ESTIMATE_PLAYS` and
+/// `DDI_ESTIMATE_SONGS` name, printed, and its TSV written to the file the
+/// variable `out_var` names.
+fn run_tool(out_var: &str, study: impl FnOnce(&Path, &[PathBuf]) -> (String, String)) {
+    let plays = std::env::var_os("DDI_ESTIMATE_PLAYS");
+    let songs = std::env::var_os("DDI_ESTIMATE_SONGS");
+    let Some((out, tsv)) = tool(plays, songs, study) else {
         println!("DDI_ESTIMATE_PLAYS names no plays folder: nothing to read");
         return;
     };
-    let mut songs = vec![bundled_songs()];
-    if let Some(dirs) = std::env::var_os("DDI_ESTIMATE_SONGS") {
-        songs.extend(std::env::split_paths(&dirs));
-    }
-    let (out, tsv) = report(&study(Path::new(&plays), &songs));
     print!("{out}");
-    if let Some(path) = std::env::var_os("DDI_ESTIMATE_OUT") {
+    if let Some(path) = std::env::var_os(out_var) {
         std::fs::write(path, tsv).unwrap();
     }
+}
+
+#[test]
+#[ignore = "a study: prints the DDI estimate beside a person's kept plays"]
+fn estimate_plays_study() {
+    run_tool("DDI_ESTIMATE_OUT", |plays, songs| {
+        report(&study(plays, songs))
+    });
 }
 
 /// A CPU player's play of chart `index` of `song` at `level` (0 to 9)
@@ -893,63 +934,22 @@ fn keep_cpu_play(
             )
         })
         .unwrap();
-    let mut inputs: Vec<LoggedInput> = presses
-        .iter()
-        .flat_map(|p| {
-            [(p.press, true), (p.release, false)].map(|(time, pressed)| LoggedInput {
-                time,
-                lane: p.lane,
-                pressed,
-            })
-        })
-        .collect();
-    // Presses before releases at the same time, as teacher-v1 feeds them.
-    inputs.sort_by(|a, b| a.time.total_cmp(&b.time).then(b.pressed.cmp(&a.pressed)));
     let log = PlayLog {
         start: 0.0,
-        inputs,
+        inputs: logged(&presses),
         ..Default::default()
     };
     let results = replay(song, index, rules, &options, &log);
-    let record = PlayRecord {
-        version: RECORD_VERSION,
-        chart: ChartKey {
-            song: song_id.to_string(),
-            digest: song.chart_digest(index),
-            index: index as u32,
-        },
-        ruleset: rules.clone(),
-        options,
-        song_offset: 0.0,
-        setup: PlaySetup::default(),
-        settings: serde_json::Value::Null,
-        ended,
-        autoplay: autoplay.then(Default::default),
-        time,
-        app_version: String::new(),
-        judge_version: JUDGE_VERSION,
-        origin: None,
-        announcer: None,
-        remarks: None,
-    };
+    let chart = chart_key(song_id, song, index);
+    let record = made_up_record(chart, rules, options, ended, autoplay, time);
     let (entry, _) = new_entry(play_id(time, seed as u32), &record, &log, &results).unwrap();
-    // `ddi_desktop::plays::FilePlayStore::append`'s two files.
-    std::fs::create_dir_all(dir).unwrap();
-    let summary = entry.summary.clone().unwrap();
-    let played = PlayEntry {
-        summary: None,
-        ..entry
-    };
-    std::fs::write(dir.join(format!("{}.json", played.id)), played.to_json()).unwrap();
-    std::fs::write(dir.join(format!("{}.summary.json", played.id)), summary).unwrap();
+    write_folder(dir, &[entry]);
 }
 
 /// Every bundled original Single chart: (song folder, song, index).
 fn bundled_single() -> Vec<(String, Song, usize)> {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let songs = ddi_library::bundled_charts::songs(&root).expect("the bundled songs read");
     let mut out = Vec::new();
-    for (id, song) in songs {
+    for (id, song) in bundled() {
         for (i, c) in song.charts.iter().enumerate() {
             if c.layout == "dance-single" && c.derivation.is_none() {
                 out.push((id.clone(), song.clone(), i));
@@ -975,15 +975,6 @@ fn the_walk_of_song_folders_follows_no_link() {
     simfiles(&root, &mut files);
     assert_eq!(files, [root.join("x/song.sm")]);
     let _ = std::fs::remove_dir_all(&root);
-}
-
-/// Whether `dir` may take made-up plays: a folder not there yet, or an
-/// empty one (review 7: never beside a person's own plays).
-fn empty_or_new(dir: &Path) -> bool {
-    match std::fs::read_dir(dir) {
-        Ok(mut entries) => entries.next().is_none(),
-        Err(e) => e.kind() == std::io::ErrorKind::NotFound,
-    }
 }
 
 /// Review 7: made-up plays go only to a folder not there yet or empty.
@@ -1165,35 +1156,16 @@ fn the_study_places_cpu_plays_by_their_level() {
     // A CPU plays Single alone: a Double play of no presses.
     let log = PlayLog::default();
     let results = replay(song, double, &ddi, &PlayOptions::default(), &log);
-    let record = PlayRecord {
-        version: RECORD_VERSION,
-        chart: ChartKey {
-            song: id.clone(),
-            digest: song.chart_digest(double),
-            index: double as u32,
-        },
-        ruleset: ddi.clone(),
-        options: PlayOptions::default(),
-        song_offset: 0.0,
-        setup: PlaySetup::default(),
-        settings: serde_json::Value::Null,
-        ended: Ending::Finished,
-        autoplay: None,
-        time: next(),
-        app_version: String::new(),
-        judge_version: JUDGE_VERSION,
-        origin: None,
-        announcer: None,
-        remarks: None,
-    };
+    let record = made_up_record(
+        chart_key(id, song, double),
+        &ddi,
+        PlayOptions::default(),
+        Ending::Finished,
+        false,
+        next(),
+    );
     let (entry, _) = new_entry(play_id(record.time, 9), &record, &log, &results).unwrap();
-    let summary = entry.summary.clone().unwrap();
-    let played = PlayEntry {
-        summary: None,
-        ..entry
-    };
-    std::fs::write(dir.join(format!("{}.json", played.id)), played.to_json()).unwrap();
-    std::fs::write(dir.join(format!("{}.summary.json", played.id)), summary).unwrap();
+    write_folder(&dir, &[entry]);
     // A file that does not read.
     std::fs::write(dir.join(format!("{}.json", play_id(next(), 10))), "{").unwrap();
 
@@ -1217,14 +1189,14 @@ fn the_study_places_cpu_plays_by_their_level() {
     assert_eq!(s.below + s.above + s.histogram.iter().sum::<usize>(), 15);
     // The strong CPU (level 8) placed above the weak one (level 3) on
     // every chart, each about its own level.
-    let songs = [bundled_songs()];
-    let (library, found) = songs_by_digest(
-        &songs,
+    let mut library = Charts::default();
+    library.add_folders(
+        &[bundled_songs()],
         &picked.iter().map(|(_, s, i)| s.chart_digest(*i)).collect(),
     );
     for (_, song, index) in picked {
-        let (si, i) = found[&song.chart_digest(*index)];
-        let curve = chart_facts(&library[si], i).unwrap().curve;
+        let (found, i) = library.find(song.chart_digest(*index)).unwrap();
+        let curve = chart_facts(found, i).unwrap().curve;
         let place = |level, seed| {
             let tmp = dir.join(format!("one-{level}-{seed}"));
             let _ = std::fs::remove_dir_all(&tmp);
@@ -1272,6 +1244,155 @@ fn the_study_places_cpu_plays_by_their_level() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// `n` made-up songs (16 at most) of one Single chart each, in a songs
+/// folder of their own under `root`: each the same slow eighths in another
+/// order, but the last, alone of twice the notes at twice the tempo, with
+/// a mine and a hold.
+fn songs_and_an_odd_one(root: &Path, n: usize) -> (PathBuf, Vec<(String, Song, usize)>) {
+    let songs = root.join("songs");
+    let mut read = Vec::new();
+    for i in 0..n {
+        let odd = i + 1 == n;
+        // Which pairs of a measure's notes are the other two lanes: the
+        // bits of the song's number.
+        let lane = |k: usize| (k + (i >> (k / 2) & 1) * 2) % 4;
+        let mut measures: Vec<String> = (0..24)
+            .map(|m| {
+                let rows = (0..if odd { 16 } else { 8 }).map(|k| {
+                    let at = lane(k + m);
+                    (0..4).map(|l| if l == at { '1' } else { '0' }).collect()
+                });
+                rows.collect::<Vec<String>>().join("\n")
+            })
+            .collect();
+        if odd {
+            measures.push("2000\n0000\n3000\n000M".into());
+        }
+        let (bpm, meter) = if odd { (120, 10) } else { (60, 4) };
+        let id = format!("made-up-{i}");
+        let file = songs.join(&id).join("song.sm");
+        std::fs::create_dir_all(songs.join(&id)).unwrap();
+        let text = format!(
+            "#TITLE:{id};#OFFSET:0;#BPMS:0={bpm};#NOTES:dance-single::Medium:{meter}::{};",
+            measures.join(",\n")
+        );
+        std::fs::write(&file, text).unwrap();
+        read.push((id, kept::read_song(&file).unwrap(), 0));
+    }
+    (songs, read)
+}
+
+/// The values a study's TSV has of `group` in `section`, by measure.
+fn values(tsv: &str, section: &str, group: &str) -> BTreeMap<String, String> {
+    let of_group = format!("{section}\t{group}\t");
+    let rows = tsv.lines().filter_map(|l| l.strip_prefix(&of_group));
+    rows.map(|r| r.split_once('\t').unwrap())
+        .map(|(m, v)| (m.to_owned(), v.to_owned()))
+        .collect()
+}
+
+/// Which of a split's groups are printed: those of six or more, but the
+/// smallest of them where the others' numbers, taken from the whole's,
+/// would leave those of fewer than six.
+#[test]
+fn a_split_prints_no_group_that_gives_a_small_one_back() {
+    for (counts, expected) in [
+        (&[1, 6][..], &[false, false][..]),
+        (&[5, 40], &[false, false]),
+        (&[6, 6], &[true, true]),
+        (&[0, 7], &[false, true]),
+        (&[20, 1, 9, 30], &[true, false, false, true]),
+        // Two left out that are too few together, and two that are not.
+        (&[2, 3, 8, 7], &[false, false, true, false]),
+        (&[3, 3, 8, 7], &[false, false, true, true]),
+        (&[1, 7, 7], &[false, false, true]),
+        (&[2, 3], &[false, false]),
+        (&[], &[]),
+    ] {
+        assert_eq!(printed(counts), expected, "{counts:?}");
+    }
+    assert_eq!(withheld(5, "plays"), "- (plays: 5, fewer than 6)");
+    assert_eq!(
+        withheld(6, "plays"),
+        "- (plays: 6, beside a group of fewer than 6)"
+    );
+}
+
+/// One chart unlike the eleven others, and one play unlike the six others
+/// with a usual: the numbers of the many are withheld with the one's,
+/// which the whole's would give back, and every count is printed.
+#[test]
+fn the_studies_give_no_small_group_back_from_the_whole() {
+    let root = PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("estimate-back-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let (songs, charts) = songs_and_an_odd_one(&root, 12);
+    let songs = [songs];
+    let mut time = 1_700_000_000_000.0;
+    let mut keep = |dir: &Path, c: usize, level: usize| {
+        time += 60_000.0;
+        let (id, song, index) = &charts[c];
+        let (rules, options) = (target_key(), PlayOptions::default());
+        let ended = Ending::Finished;
+        keep_cpu_play(
+            dir, id, song, *index, level, 1, &rules, options, ended, false, time,
+        );
+    };
+
+    // Every chart once; then again, all but the last.
+    let plays = root.join("plays");
+    (0..12).chain(0..11).for_each(|c| keep(&plays, c, 7));
+    let s = study(&plays, &songs);
+    let (out, tsv) = report(&s);
+    let whole = values(&tsv, "held out", "the estimate");
+    assert_eq!(whole["n"], "12");
+    assert!(whole["bias"].contains('.'), "{whole:?}");
+    for (group, held_out, plays) in [("with mines", "1", "1"), ("no mines", "11", "22")] {
+        let g = values(&tsv, "by group", group);
+        assert_eq!((&*g["held-out n"], &*g["plays"]), (held_out, plays));
+        for m in ["held-out bias", "held-out MAE", "placement median"] {
+            assert_eq!(g[m], "-", "{group}: {m}");
+        }
+    }
+    assert!(out.contains(&withheld(11, "plays")), "{out}");
+    // A split that does not part them is printed; no other is.
+    for (name, g) in &s.groups {
+        let g_printed = values(&tsv, "by group", name)["held-out bias"] != "-";
+        assert_eq!(g_printed, g.held_out.n == 12, "{name}");
+    }
+    assert!(s.groups.values().any(|g| g.held_out.n == 12));
+    // The charts with earlier plays: all but one, then all.
+    let repeats = |tsv: &str| {
+        ["the estimate", "no expectation"]
+            .map(|g| values(tsv, "held out", &format!("{g}, charts with earlier plays")))
+            .map(|v| (v["n"].clone(), v["bias"] != "-"))
+    };
+    assert_eq!(repeats(&tsv), [("11".into(), false), ("11".into(), false)]);
+    keep(&plays, 11, 7);
+    let (_, tsv) = report(&study(&plays, &songs));
+    assert_eq!(repeats(&tsv), [("12".into(), true), ("12".into(), true)]);
+
+    // The remarks: one chart, the same strong play eight times (six with a
+    // usual, about it), then a weak one, well under it.
+    let plays = root.join("remarks");
+    let levels = [7, 7, 7, 7, 7, 7, 7, 7, 0];
+    levels.iter().for_each(|&level| keep(&plays, 0, level));
+    let s = remarks_study(&plays, &songs);
+    assert_eq!(s.split_plays, [7, 1, 6, 0]);
+    let (out, tsv) = remarks_report(&s);
+    for way in WAYS {
+        let said = |split: &str| values(&tsv, "said", &format!("{split}: {way}"));
+        assert!(said("all")["Even a play"].contains('.'), "{way}");
+        assert!(said("well under").is_empty() && said("about").is_empty());
+        for n in [1, 6] {
+            let line = format!("  {way}: {}\n", withheld(n, "plays"));
+            assert!(out.contains(&line), "{line}{out}");
+        }
+    }
+    assert_eq!(values(&tsv, "split", "about")["plays"], "6");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 #[test]
 fn a_placement_reads_the_curve_both_ways() {
     let curve = [50.0, 60.0, 70.0, 80.0, 85.0, 84.0, 90.0, 93.0, 96.0, 98.0];
@@ -1303,8 +1424,9 @@ fn a_placement_reads_the_curve_both_ways() {
 // estimate_plays_remarks` reads the same plays as `estimate_plays_study`,
 // takes the same ones (and leaves out a play whose chart has no
 // expectation by part: past the estimator's 3,200 notes), and prints
-// aggregates only (none over fewer than three plays): no song, no title,
-// no path, no date, no play's own numbers. `DDI_ESTIMATE_REMARKS_OUT=<file>`
+// aggregates only (none of fewer than `AT_LEAST_PLAYS` plays, nor what
+// gives such a one back: `printed`): no song, no title, no path, no date,
+// no play's own numbers. `DDI_ESTIMATE_REMARKS_OUT=<file>`
 // writes them as TSV. Here, in the same file as round E1's study, so that
 // a play is read, taken and judged under DDI Normal exactly as there.
 //
@@ -1354,9 +1476,6 @@ const LEVEL_BANDS: [(&str, f64); 4] = [
     ("levels 7 to 8", 9.0),
     ("levels 9 to 10", f64::INFINITY),
 ];
-
-/// Fewer plays than this and an aggregate is not printed.
-const AT_LEAST_PLAYS: usize = 3;
 
 /// What a rule said over a group of plays.
 #[derive(Clone, Debug, Default)]
@@ -1537,7 +1656,8 @@ fn remarks_study(plays: &Path, songs: &[PathBuf]) -> Remarks {
         }
     }
     let wanted = first.iter().map(|(_, _, r)| r.chart.digest).collect();
-    let (library, found) = songs_by_digest(songs, &wanted);
+    let mut library = Charts::default();
+    library.add_folders(songs, &wanted);
     let target = target_key();
     let mut estimated: HashMap<ddi_chart::ChartDigest, bool> = HashMap::new();
     let mut parts: HashMap<ddi_chart::ChartDigest, Option<[Vec<ddi_rating::PartPoints>; 10]>> =
@@ -1545,11 +1665,10 @@ fn remarks_study(plays: &Path, songs: &[PathBuf]) -> Remarks {
     let mut taken: Vec<Kept> = Vec::new();
     for (entry, summary, record) in first {
         let digest = record.chart.digest;
-        let Some(&(song_i, index)) = found.get(&digest) else {
+        let Some((song, index)) = library.find(digest) else {
             left(&mut s, "chart not found");
             continue;
         };
-        let song = &library[song_i];
         let chart = &song.charts[index];
         if chart.layout != "dance-single" || chart.derivation.is_some() {
             left(&mut s, "not an original Single chart");
@@ -1704,7 +1823,6 @@ fn remarks_report(s: &Remarks) -> (String, String) {
     let mut row = |sec: &str, g: &str, m: &str, v: String| {
         let _ = writeln!(tsv, "{sec}\t{g}\t{m}\t{v}");
     };
-    let enough = |n: usize| n >= AT_LEAST_PLAYS;
     let _ = writeln!(
         out,
         "== the evaluation's rules ({}, {}, {}) on kept plays, judged under DDI Normal; the study's model of what is said (remarks alone)",
@@ -1712,19 +1830,8 @@ fn remarks_report(s: &Remarks) -> (String, String) {
         ddi_voice_director::BY_PART,
         ddi_voice_director::HYBRID
     );
-    let left: Vec<String> = s.left_out.iter().map(|(w, n)| format!("{w} {n}")).collect();
-    let _ = writeln!(
-        out,
-        "plays: {} kept, {} taken; left out: {}",
-        s.files,
-        s.taken,
-        left.join(", ")
-    );
-    row("counts", "all", "kept", s.files.to_string());
-    row("counts", "all", "taken", s.taken.to_string());
-    for (w, n) in &s.left_out {
-        row("left out", w, "plays", n.to_string());
-    }
+    let left: Vec<(&str, usize)> = s.left_out.iter().map(|(w, n)| (*w, *n)).collect();
+    report_head(&mut out, &mut row, (s.files, s.taken, None), &left);
     let earlier: Vec<String> = s.earlier.iter().map(|(e, n)| format!("{e} {n}")).collect();
     let _ = writeln!(
         out,
@@ -1738,29 +1845,48 @@ fn remarks_report(s: &Remarks) -> (String, String) {
     row("counts", "all", "with a usual", s.with_usual.to_string());
     let _ = writeln!(
         out,
-        "rebuilt judgments against the plays' own DDI Normal accuracy: at most {:.3} points apart",
-        s.rebuilt_off
+        "rebuilt judgments against the plays' own DDI Normal accuracy: {}",
+        if enough(s.taken) {
+            format!("at most {:.3} points apart", s.rebuilt_off)
+        } else {
+            withheld(s.taken, "plays")
+        }
     );
     row(
         "counts",
         "all",
         "rebuilt accuracy off at most (points)",
-        format!("{:.4}", s.rebuilt_off),
+        tsv_of(enough(s.taken), format!("{:.4}", s.rebuilt_off)),
     );
     let _ = writeln!(
         out,
         "plays with a usual by their result against it (cut {} points): {}",
         ABOUT * 100.0,
-        SPLITS
-            .iter()
-            .zip(s.split_plays)
-            .map(|(n, c)| format!("{n} {c}"))
-            .collect::<Vec<_>>()
-            .join(", ")
+        if enough(s.split_plays[0]) {
+            SPLITS
+                .iter()
+                .zip(s.split_plays)
+                .map(|(n, c)| format!("{n} {c}"))
+                .collect::<Vec<_>>()
+                .join(", ")
+        } else {
+            withheld(s.split_plays[0], "plays")
+        }
     );
     for (n, c) in SPLITS.iter().zip(s.split_plays) {
-        row("split", n, "plays", c.to_string());
+        let plays = tsv_of(enough(s.split_plays[0]), c.to_string());
+        row("split", n, "plays", plays);
     }
+    // Whether a way's numbers over a split's plays are printed, the plays
+    // counted as `n` has them: every play's, or one of the three they
+    // split into.
+    let said_printed = |w: usize, sp: usize, n: fn(&Said) -> usize| {
+        let of = |sp: usize| s.said.get(&(w, sp)).map_or(0, n);
+        match sp {
+            0 => enough(of(0)),
+            _ => printed(&[of(1), of(2), of(3)])[sp - 1],
+        }
+    };
     for (sp, split) in SPLITS.iter().enumerate() {
         let _ = writeln!(
             out,
@@ -1770,8 +1896,8 @@ fn remarks_report(s: &Remarks) -> (String, String) {
             let Some(c) = s.said.get(&(w, sp)) else {
                 continue;
             };
-            if !enough(c.plays) {
-                let _ = writeln!(out, "  {way}: fewer than {AT_LEAST_PLAYS} plays");
+            if !said_printed(w, sp, |c| c.plays) {
+                let _ = writeln!(out, "  {way}: {}", withheld(c.plays, "plays"));
                 continue;
             }
             let n = c.plays as f64;
@@ -1780,10 +1906,13 @@ fn remarks_report(s: &Remarks) -> (String, String) {
                 .iter()
                 .map(|f| format!("{:.2}", *f as f64 / n))
                 .collect();
-            let first = if enough(c.first_rough.len()) {
-                format!("{:.0} s", median(&c.first_rough))
+            let told = c.first_rough.len();
+            let first_s = format!("{:.0} s", median(&c.first_rough));
+            let first_printed = said_printed(w, sp, |c| c.first_rough.len());
+            let first = if first_printed {
+                first_s.clone()
             } else {
-                "-".into()
+                withheld(told, "plays")
             };
             let _ = writeln!(
                 out,
@@ -1811,7 +1940,12 @@ fn remarks_report(s: &Remarks) -> (String, String) {
                 "plays praised (%)",
                 format!("{:.1}", 100.0 * c.with_praise as f64 / n),
             );
-            row("said", &g, "median s to the first Rough", first);
+            row(
+                "said",
+                &g,
+                "median s to the first Rough",
+                tsv_of(first_printed, first_s),
+            );
             row(
                 "said",
                 &g,
@@ -1826,7 +1960,12 @@ fn remarks_report(s: &Remarks) -> (String, String) {
     );
     for (b, (zs, plays)) in &s.wander {
         if !enough(*plays) || zs.len() < 2 {
-            let _ = writeln!(out, "  {b}: fewer than {AT_LEAST_PLAYS} plays");
+            let few = if enough(*plays) {
+                format!("- ({} bar ends)", zs.len())
+            } else {
+                withheld(*plays, "plays")
+            };
+            let _ = writeln!(out, "  {b}: {few}");
             continue;
         }
         let mean = zs.iter().sum::<f64>() / zs.len() as f64;
@@ -1848,19 +1987,9 @@ fn remarks_report(s: &Remarks) -> (String, String) {
 #[test]
 #[ignore = "a study: counts what each evaluation rule would have said on a person's kept plays"]
 fn estimate_plays_remarks() {
-    let Some(plays) = std::env::var_os("DDI_ESTIMATE_PLAYS") else {
-        println!("DDI_ESTIMATE_PLAYS names no plays folder: nothing to read");
-        return;
-    };
-    let mut songs = vec![bundled_songs()];
-    if let Some(dirs) = std::env::var_os("DDI_ESTIMATE_SONGS") {
-        songs.extend(std::env::split_paths(&dirs));
-    }
-    let (out, tsv) = remarks_report(&remarks_study(Path::new(&plays), &songs));
-    print!("{out}");
-    if let Some(path) = std::env::var_os("DDI_ESTIMATE_REMARKS_OUT") {
-        std::fs::write(path, tsv).unwrap();
-    }
+    run_tool("DDI_ESTIMATE_REMARKS_OUT", |plays, songs| {
+        remarks_report(&remarks_study(plays, songs))
+    });
 }
 
 /// Round E5a: a few CPU plays of one chart, kept in a folder of their

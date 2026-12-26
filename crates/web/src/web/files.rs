@@ -3,6 +3,9 @@
 //! `Blob`s back. Paths are `/`-separated and relative to what the user
 //! picked, e.g. `My Pack/Song/song.ssc`.
 
+use std::cell::{Cell, RefCell};
+
+use gloo::events::EventListener;
 use js_sys::{Array, Function, Promise, Reflect, Uint8Array};
 use wasm_bindgen::closure::Closure;
 use wasm_bindgen::{JsCast, JsValue};
@@ -60,6 +63,79 @@ pub(crate) async fn blob_bytes(blob: &Blob) -> Result<Vec<u8>, String> {
         .await
         .map_err(|e| js_err("reading a file", e))?;
     Ok(Uint8Array::new(&buffer).to_vec())
+}
+
+thread_local! {
+    /// Whether the page is being left ([`page_shown`]).
+    static LEFT: Cell<bool> = const { Cell::new(false) };
+    /// How often it was, so far.
+    static LEAVINGS: Cell<u32> = const { Cell::new(0) };
+    /// What waits for it to be come back to.
+    static WAITING: RefCell<Vec<Function>> = const { RefCell::new(Vec::new()) };
+    /// What keeps [`LEFT`], from the first read on: the only listeners,
+    /// however many wait.
+    static WATCHED: [EventListener; 3] = {
+        let window = gloo::utils::window();
+        let document = gloo::utils::document();
+        let seen = document.clone();
+        [
+            EventListener::new(&window, "pagehide", |_| {
+                LEFT.set(true);
+                LEAVINGS.set(LEAVINGS.get() + 1);
+            }),
+            EventListener::new(&window, "pageshow", |_| come_back()),
+            EventListener::new(&document, "visibilitychange", move |_| {
+                if seen.visibility_state() == web_sys::VisibilityState::Visible {
+                    come_back();
+                }
+            }),
+        ]
+    };
+}
+
+/// The page is no longer being left: what waited goes on.
+fn come_back() {
+    LEFT.set(false);
+    for wake in WAITING.take() {
+        let _ = wake.call0(&JsValue::UNDEFINED);
+    }
+}
+
+/// Once the page is shown: at once, but where it is being left, when it is
+/// come back to (never, if it is not). It is come back to at its
+/// `pageshow`, or once it is visible again: by the standard every
+/// `pagehide` of a page that lives on has a `pageshow` after it, but a
+/// browser that left one out would keep every later read waiting until a
+/// reload, and a page that is seen is not being left (one that is goes
+/// hidden after its `pagehide`, never visible).
+async fn page_shown() {
+    WATCHED.with(|_| ());
+    while LEFT.get() {
+        let shown = Promise::new(&mut |wake, _| WAITING.with_borrow_mut(|w| w.push(wake)));
+        let _ = JsFuture::from(shown).await;
+    }
+}
+
+/// `blob`'s text, read while the page is shown: WebKit refuses a read once
+/// the page is being left, and cuts off one under way, which is no fault of
+/// the file's. A read that failed is tried again, once the page is shown,
+/// where the page was left since it began: it may be come back to by the
+/// time the failure is seen.
+pub(crate) async fn blob_text(blob: &Blob) -> Result<String, String> {
+    loop {
+        page_shown().await;
+        let leavings = LEAVINGS.get();
+        let e = match JsFuture::from(blob.text()).await {
+            Ok(text) => return text.as_string().ok_or_else(|| "not text".into()),
+            Err(e) => e,
+        };
+        // (WebKit's refusal can be seen in the middle of the `pagehide`,
+        // before [`WATCHED`] is told: the task it is told in goes first.)
+        gloo::timers::future::TimeoutFuture::new(0).await;
+        if LEAVINGS.get() == leavings {
+            return Err(js_err("reading a file", e));
+        }
+    }
 }
 
 /// `URL.createObjectURL`; pair with [`revoke_object_url`].

@@ -2,15 +2,16 @@
 //! design note): a renderer that installs a skin whose images another
 //! renderer on the same device has uploaded and packed already adopts
 //! them, making only its own bind groups ([`crate::Renderer::adopt_noteskin`]);
-//! the first one to install it shares what it uploaded once its first
-//! frame has packed it ([`crate::Renderer::share_noteskin`]). Options'
+//! the first one to install it shares what it uploaded once it is packed,
+//! by its first frame or as it is readied ahead of any
+//! ([`crate::Renderer::share_noteskin`]). Options'
 //! field preview, a chooser's stills and live tiles, the editor's field
 //! and a play draw one skin from one copy where their textures are made
 //! alike (the same format choices: [`ShareKey`]).
 //!
 //! The store keeps no texture alive: it holds each skin weakly, so a
 //! skin's textures go once the last renderer using them lets go (another
-//! skin installed, the renderer dropped). It is per device (a lost
+//! skin installed, which looks here first, or the renderer dropped). It is per device (a lost
 //! device's renderers are made again on the new one, and its entries die
 //! with them), on the thread that draws.
 //!
@@ -25,8 +26,9 @@ use std::collections::HashMap;
 use std::rc::{Rc, Weak};
 
 /// What makes two renderers' copies of a skin the same: its content (its
-/// textures and their images' pixels) and how this renderer makes its
-/// textures (sRGB or plain, with a plain view or not).
+/// textures, their images' pixels and which lie in atlas pages) and how
+/// this renderer makes its textures (sRGB or plain, with a plain view or
+/// not).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct ShareKey {
     pub content: u64,

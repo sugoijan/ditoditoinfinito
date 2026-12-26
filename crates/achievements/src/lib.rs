@@ -8,11 +8,13 @@
 //! (there are none yet), and its threshold and conditions are data
 //! ([`Rules`]) so that they can change without a new id.
 //!
-//! Nothing calls this yet. A Freeplay play's hook would build a
-//! [`FreeplayPlay`] from the finished play ([`FreeplayPlay::of`]) and a
-//! Battle stage's a [`Stage`] once the stage's placements are confirmed,
-//! and hand each to the profile's [`Progress`]; what is newly earned comes
-//! back as goal ids.
+//! The game asks as a Freeplay play reaches its results and as a Battle
+//! stage's result is confirmed (`ddi_ui::state::achievements`). It builds
+//! a [`FreeplayPlay`] from the finished play ([`FreeplayPlay::of`]), or a
+//! [`Stage`] from the room's confirmed placements and the player's own
+//! play, and hands it to a [`Progress`], a Freeplay play's with the
+//! history's clears and the halves of Hidden and Sudden it kept
+//! ([`Halves`]); what is newly earned comes back as goal ids.
 
 pub mod goals;
 pub mod play;
@@ -21,5 +23,5 @@ pub mod stage;
 
 pub use goals::{Boos, Goal, GoalId, Group, Rules};
 pub use play::{FreeplayPlay, Miss, Origin};
-pub use progress::{ClearFact, Progress};
+pub use progress::{ClearFact, Halves, Progress};
 pub use stage::{Seat, Stage};

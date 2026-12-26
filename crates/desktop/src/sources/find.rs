@@ -1394,7 +1394,11 @@ impl Finder {
                         HostStep::Downloading => Step::Downloading,
                         HostStep::Reading => Step::Reading,
                         HostStep::Converting => Step::Converting,
+                        HostStep::ConvertingMusic => Step::ConvertingMusic,
+                        HostStep::WorkingOutTiming => Step::WorkingOutTiming,
+                        HostStep::MakingPictures => Step::MakingPictures,
                         HostStep::Checking => Step::Checking,
+                        HostStep::ComparingCharts => Step::ComparingCharts,
                         HostStep::Saving => Step::Saving,
                     });
                     f.done = done;

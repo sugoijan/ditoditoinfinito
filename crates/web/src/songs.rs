@@ -369,6 +369,18 @@ impl Library {
             .chain(self.imported.iter().map(|s| &s.entry))
     }
 
+    /// The first song with a chart of one of these contents
+    /// ([`find_by_digest`]).
+    pub(crate) fn id_by_digest(&self, digests: &[ddi_chart::ChartDigest]) -> Option<String> {
+        self.entries()
+            .find(|e| {
+                e.charts
+                    .iter()
+                    .any(|c| c.digest.is_some_and(|d| digests.contains(&d)))
+            })
+            .map(|e| e.id.clone())
+    }
+
     /// The song `id`.
     pub(crate) fn entry(&self, id: &str) -> Option<&ManifestEntry> {
         self.entries().find(|e| e.id == id)
@@ -739,6 +751,23 @@ pub(crate) fn picture_source(id: &str, file: &str) -> String {
     }
 }
 
+/// The picture behind the menus and the results of the song `entry`, as a
+/// texture source: an imported song's opening movie's still first
+/// (`crate::stills`), then its background (one left in a kept folder is
+/// not in the store: none).
+pub(crate) fn backdrop_source(
+    entry: &ManifestEntry,
+    record: Option<&ImportedSong>,
+) -> Option<String> {
+    let stored = record.filter(|_| is_imported_id(&entry.id));
+    if let Some(still) = stored.and_then(ImportedSong::still_file) {
+        return Some(format!("files:{still}"));
+    }
+    let file = entry.background.as_ref()?;
+    let linked = stored.is_some_and(|s| s.links.contains_key(file.as_str()));
+    (!linked).then(|| picture_source(&entry.id, file.as_str()))
+}
+
 /// Key of an imported song's file in the `files` store.
 pub(crate) fn file_key(id: &str, file: impl AsRef<str>) -> String {
     let file = file.as_ref();
@@ -960,6 +989,7 @@ async fn find_song(id: &str) -> Result<Found, LoadError> {
             .into_iter()
             .find(|e| e.id == id)
             .ok_or(LoadFailure::NoSong)?;
+        ddi_ui::state::select_view::remember_ratings(&entry);
         Ok(Found {
             entry,
             origin: Origin::Bundled,
@@ -1089,15 +1119,7 @@ async fn fill_digests(found: &Found, song: &Song) {
 /// digests the song list keeps): where plays of a song id that is gone (a
 /// pack imported again from another folder) find their chart.
 pub(crate) async fn find_by_digest(digests: &[ddi_chart::ChartDigest]) -> Option<String> {
-    let library = Library::load().await.ok()?;
-    library
-        .entries()
-        .find(|e| {
-            e.charts
-                .iter()
-                .any(|c| c.digest.is_some_and(|d| digests.contains(&d)))
-        })
-        .map(|e| e.id.clone())
+    Library::load().await.ok()?.id_by_digest(digests)
 }
 
 /// An imported song's simfile, its text and extension, for the rating

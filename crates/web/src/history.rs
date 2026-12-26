@@ -341,6 +341,8 @@ pub(crate) fn rejudge(rules: &ddi_ui::state::settings::RuleChoice) {
 pub(crate) fn set_playing(on: bool) {
     // Chart ratings wait too (`crate::ratings`).
     ddi_ui::state::ratings::set_playing(on);
+    // And the player's level for the experimental remarks.
+    crate::expected::set_playing(on);
     if let Some(ms) = REWORKER.with(|r| r.borrow_mut().set_playing(on)) {
         schedule(ms);
     }
@@ -535,9 +537,9 @@ fn rework(id: String, song: Rc<Song>, next: u32) {
     });
 }
 
-/// Keeps a play that ended (finished or failed); `done` hears whether it
-/// was kept, with its id (a play the library could not keep is not kept
-/// in memory either).
+/// Keeps a play that reached its results, and awards the goals it earns
+/// (`Plays::record_played`); `done` hears whether it was kept, with its id
+/// (a play the library could not keep is not kept in memory either).
 pub(crate) fn record(
     record: &ddi_ui::state::history::PlayRecord,
     log: &ddi_ui::state::history::PlayLog,
@@ -547,7 +549,7 @@ pub(crate) fn record(
     let random = (js_sys::Math::random() * 4_294_967_296.0) as u32;
     let id = ddi_platform::history::play_id(record.time, random);
     let kept = id.clone();
-    let r = plays().record(id, record, log, results, move |r| {
+    let r = plays().record_played(id, record, log, results, move |r| {
         if let Err(e) = &r {
             ddi_shell::play_log::not_kept(&ddi_session::said::js_error(e));
         }
@@ -811,6 +813,8 @@ pub(crate) fn watch(watcher: Option<Rc<dyn Fn()>>) {
 /// Writes `__DDI_DEBUG.history` now (pages that do not draw keep it too),
 /// and tells the page that follows.
 pub(crate) fn publish() {
+    // A play kept: its chart's curve, where the player's level wants it.
+    crate::expected::make_level();
     if let Some(w) = WATCHER.with(|w| w.borrow().clone()) {
         w();
     }

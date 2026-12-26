@@ -2484,6 +2484,90 @@ fn a_knockout_in_a_stage_of_two_is_said_in_place_of_last_one_standing() {
     assert_eq!(r.trace[1].fate, Fate::Said);
 }
 
+/// What the play's end still says once a line has settled the stage (the
+/// last one standing; the knockout of two in its place), decided by the
+/// line it comes to and not by the moment that asked: a lamp above a plain
+/// Clear is told; a plain Clear, Absolute Dito (cleared is its line) and a
+/// mark are not; nor is a lamp whose line the pack lacks and which comes
+/// down to cleared (a clear is never heard after a win). The same where
+/// the end's line waited behind the settling one. Settled by nothing, each
+/// is said.
+#[test]
+fn after_a_win_a_lamp_is_told_and_cleared_never() {
+    const FULL_COMBO: &str = "gameplay lamp full combo";
+    const BREAK_FLAG: &str = "gameplay lamp break flag";
+    const DODGED: &str = "battle mark every shock dodged";
+    let mut p = pack(false);
+    for id in [
+        FULL_COMBO,
+        BREAK_FLAG,
+        DODGED,
+        "battle mark knockout",
+        "battle last one standing",
+    ] {
+        p.lines.retain(|l| l.id != id);
+        p.lines.push(line(id, 1.6, 1.0));
+    }
+    p.lines.retain(|l| !l.id.contains("full combo w"));
+    p.fallbacks.insert(
+        FULL_COMBO.into(),
+        vec!["gameplay full combo w3".into(), "gameplay cleared".into()],
+    );
+    let bare = {
+        let mut q = p.clone();
+        let lacks = [FULL_COMBO, BREAK_FLAG, DODGED];
+        q.lines.retain(|l| !lacks.contains(&l.id.as_str()));
+        q
+    };
+    let end = |kind: &str, line: Option<&str>| Moment {
+        line: line.map(str::to_string),
+        ..m(30.0, kind)
+    };
+    let cleared = "gameplay cleared";
+    for (pack, moment, comes_to, after_a_win) in [
+        (&p, end("end_lamp", Some(FULL_COMBO)), FULL_COMBO, true),
+        (&p, end("end_lamp", Some(BREAK_FLAG)), BREAK_FLAG, true),
+        // A plain Clear, and Absolute Dito.
+        (&p, end("cleared", None), cleared, false),
+        (&p, end("end_mark", Some(DODGED)), DODGED, false),
+        // A pack without the lamp's line, the mark's.
+        (&bare, end("end_lamp", Some(FULL_COMBO)), cleared, false),
+        (&bare, end("end_lamp", Some(BREAK_FLAG)), cleared, false),
+        (&bare, end("end_mark", Some(DODGED)), cleared, false),
+    ] {
+        let rules = Rules::default();
+        let alone = run(&rules, pack, Place::Stage, std::slice::from_ref(&moment));
+        assert_eq!(alone.trace[0].line.as_deref(), Some(comes_to));
+        assert_eq!(alone.trace[0].fate, Fate::Said, "{comes_to}");
+        for settles in ["last_one_standing", "knockout_standing"] {
+            // Long before the end; and at the end's own second, behind an
+            // attack's line, the settling one waiting too.
+            let long = vec![m(20.0, settles), moment.clone()];
+            let close = vec![m(28.8, "attack_incoming"), m(29.4, settles), moment.clone()];
+            for moments in [long, close] {
+                let r = run(&rules, pack, Place::Stage, &moments);
+                let n = moments.len();
+                let what = format!("{settles}, {comes_to}, of {n}: {:?}", r.trace);
+                let said = |e: &Entry| matches!(e.fate, Fate::Said | Fate::WaitedThenSaid);
+                assert!(said(&r.trace[n - 2]), "{what}");
+                assert_eq!(said(&r.trace[n - 1]), after_a_win, "{what}");
+                if !after_a_win {
+                    assert!(
+                        matches!(
+                            r.trace[n - 1].steps.last(),
+                            Some(Step::Dropped {
+                                reason: Reason::OutcomeTold { .. },
+                                ..
+                            })
+                        ),
+                        "{what}"
+                    );
+                }
+            }
+        }
+    }
+}
+
 /// The stage's outcome is told once (review 9): decided within a line's
 /// length of the play's end while another line speaks, the knockout of
 /// two waits, and the play's own outcome (its mark, cleared) is raised
@@ -2543,6 +2627,92 @@ fn an_outcome_waiting_as_the_stage_is_settled_is_not_said_after_it() {
             };
             assert!(said("battle mark knockout") <= 1, "{what}");
             assert_eq!(said("gameplay cleared"), 0, "{what}");
+        }
+    }
+}
+
+/// The other way round (an online stage of two decided after the end
+/// moment of the winner's play): the play's end has said "Knockout!" as
+/// its mark, so the win by that knockout, whose line it is, is dropped,
+/// as the mark's line speaks and once it is over.
+/// Another line of the play's end leaves the win's as it is.
+#[test]
+fn a_win_is_not_said_with_the_line_the_play_s_end_was_told_with() {
+    const KNOCKOUT: &str = "battle mark knockout";
+    const DODGED: &str = "battle mark every shock dodged";
+    const STANDING: &str = "battle last one standing";
+    let mut p = pack(false);
+    for id in [KNOCKOUT, DODGED, STANDING] {
+        p.lines.push(line(id, 1.8, 1.2));
+    }
+    let mark = |line: &str| Moment {
+        line: Some(line.into()),
+        ..m(30.0, "end_mark")
+    };
+    for (end, win, says) in [
+        (mark(KNOCKOUT), "knockout_standing", None),
+        (mark(KNOCKOUT), "last_one_standing", Some(STANDING)),
+        (mark(DODGED), "knockout_standing", Some(KNOCKOUT)),
+        (m(30.0, "cleared"), "knockout_standing", Some(KNOCKOUT)),
+    ] {
+        for at in [30.4, 40.0] {
+            let moments = [end.clone(), m(at, win)];
+            let r = run(&Rules::default(), &p, Place::Stage, &moments);
+            let what = format!("{win} at {at}: {:?}", r.trace);
+            assert_eq!(r.trace[0].fate, Fate::Said, "{what}");
+            assert_eq!(line_said(&r.trace[1]), says, "{what}");
+            assert_eq!(told_by_the_first(&r.trace[1]), says.is_none(), "{what}");
+        }
+    }
+}
+
+/// The line `e` was said with, if it was said.
+fn line_said(e: &Entry) -> Option<&str> {
+    let said = matches!(e.fate, Fate::Said | Fate::WaitedThenSaid);
+    e.line.as_deref().filter(|_| said)
+}
+
+/// Whether `e` was dropped as the first entry had told the outcome.
+fn told_by_the_first(e: &Entry) -> bool {
+    matches!(
+        e.steps.last(),
+        Some(Step::Dropped {
+            reason: Reason::OutcomeTold { by: Some(0) },
+            ..
+        })
+    )
+}
+
+/// The same where the settling line is a play outcome kind's own, fallen
+/// back on: out of the stage in a pack without `battle eliminated`, after
+/// the play's end was told with `gameplay failed`. Told with another
+/// line, the settling one is said; in a pack with a line for it, too.
+#[test]
+fn a_settling_line_fallen_back_on_the_play_s_own_is_not_said_after_it() {
+    const FAILED: &str = "gameplay failed";
+    const ELIMINATED: &str = "battle eliminated";
+    let mut without = pack(false);
+    without.lines.push(line(FAILED, 1.8, 1.2));
+    without
+        .fallbacks
+        .insert(ELIMINATED.into(), vec![FAILED.into()]);
+    let mut with = without.clone();
+    with.lines.push(line(ELIMINATED, 1.8, 1.2));
+    for (pack, end, says) in [
+        (&without, "failed", None),
+        (&without, "cleared", Some(FAILED)),
+        (&with, "failed", Some(ELIMINATED)),
+    ] {
+        for at in [30.4, 40.0] {
+            let moments = [m(30.0, end), m(at, "eliminated")];
+            let r = run(&Rules::default(), pack, Place::Stage, &moments);
+            let what = format!("{end}, then out at {at}: {:?}", r.trace);
+            assert!(
+                matches!(r.trace[0].fate, Fate::Said | Fate::SaidThenCut),
+                "{what}"
+            );
+            assert_eq!(line_said(&r.trace[1]), says, "{what}");
+            assert_eq!(told_by_the_first(&r.trace[1]), says.is_none(), "{what}");
         }
     }
 }

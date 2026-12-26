@@ -653,9 +653,7 @@ pub(crate) fn prepare_textures(gfx: &Gfx) {
         return;
     };
     with(|s| s.to_close.extend(copied));
-    for (id, key) in requests {
-        super::textures::load(id, key, limit);
-    }
+    super::textures::load(requests, limit);
 }
 
 /// Images a page copied to the device (`copy_external_image_to_texture`):
@@ -767,6 +765,7 @@ pub(crate) fn debug_into(obj: &js_sys::Object) {
             set(&text, "drawn", (x.drawn as f64).into());
             set(&text, "evictions", (x.evictions as f64).into());
             set(&text, "uploads", (x.uploads as f64).into());
+            set(&text, "blank", super::text::blank_reads().into());
             set(obj, "text", text.into());
             let pass = js_sys::Object::new();
             set(&pass, "instances", (stats.instances as f64).into());

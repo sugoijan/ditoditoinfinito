@@ -7,7 +7,9 @@
 //! song's id written without its share's (`shared:<share>:<n>` as
 //! `shared:<n>`, round LG3: the records say it so through
 //! `ddi_ui::said::Song`, this the last net). stderr shows what a
-//! developer's terminal always showed.
+//! developer's terminal always showed. One thing no writer is given,
+//! stderr neither: the platform account's id in a profile's folder's name
+//! ([`accountless`]).
 
 use std::borrow::Cow;
 use std::sync::{PoisonError, RwLock};
@@ -94,6 +96,57 @@ pub fn record(record: &Record) -> Cow<'_, Record> {
         }
     }
     Cow::Owned(r)
+}
+
+/// The folder that holds the other profiles' folders, and what a platform
+/// account's folder's name in it starts with, its id in decimal after:
+/// here, where the id is left out of what is written ([`accountless`]),
+/// for desktop to name its folders by.
+pub const PROFILES: &str = "profiles";
+pub const ACCOUNT_KEY: &str = "account-";
+
+/// `text` with the id left out of each path in a platform account's
+/// profile's folder: `profiles/account-<digits>` (either separator, or a
+/// doubled one, as a path's `Debug` writes Windows') as
+/// `profiles/account-…`; nothing else changed.
+pub fn accountless(text: &str) -> Cow<'_, str> {
+    if !text.contains(ACCOUNT_KEY) {
+        return Cow::Borrowed(text);
+    }
+    let mut out = String::new();
+    let mut done = 0;
+    for (at, _) in text.match_indices(ACCOUNT_KEY) {
+        let digits = at + ACCOUNT_KEY.len();
+        let id = text[digits..]
+            .bytes()
+            .take_while(u8::is_ascii_digit)
+            .count();
+        let before = &text[..at];
+        let folder = before.trim_end_matches(['/', '\\']);
+        if id > 0 && folder.len() < before.len() && folder.ends_with(PROFILES) {
+            out.push_str(&text[done..digits]);
+            out.push('…');
+            done = digits + id;
+        }
+    }
+    if done == 0 {
+        return Cow::Borrowed(text);
+    }
+    out.push_str(&text[done..]);
+    Cow::Owned(out)
+}
+
+/// `record`'s message and values as [`accountless`] writes them.
+pub(crate) fn forget_accounts(record: &mut Record) {
+    let texts = record.fields.iter_mut().filter_map(|(_, v)| match v {
+        Value::Str(s) => Some(s),
+        _ => None,
+    });
+    for text in std::iter::once(&mut record.message).chain(texts) {
+        if let Cow::Owned(t) = accountless(text) {
+            *text = t;
+        }
+    }
 }
 
 /// [`named`], then [`unshared`].
@@ -223,6 +276,33 @@ mod tests {
             kept("/Users/someone/Library/Caches/ddi/shares/x shared:AbCd1234:0", &p),
             "cache:shares/x shared:0"
         );
+    }
+
+    #[test]
+    fn an_accounts_folder_loses_its_id() {
+        let a = |t: &str| accountless(t).into_owned();
+        assert_eq!(
+            a("data:profiles/account-76001/plays/1.json"),
+            "data:profiles/account-…/plays/1.json"
+        );
+        assert_eq!(
+            a(
+                "moved C:\\d\\profiles\\account-1\\plays to \"D:\\\\profiles\\\\account-18446744073709551615\", x"
+            ),
+            "moved C:\\d\\profiles\\account-…\\plays to \"D:\\\\profiles\\\\account-…\", x"
+        );
+        for kept in [
+            "account-76001",
+            "profiles/guest/plays",
+            "profiles/account-",
+            "profiles/account-x1",
+            "profiles account-1",
+            "other/account-1",
+            "日本語 account- profiles/",
+        ] {
+            assert_eq!(a(kept), kept);
+            assert!(matches!(accountless(kept), Cow::Borrowed(_)), "{kept}");
+        }
     }
 
     #[test]

@@ -153,6 +153,8 @@ pub struct Planner {
     /// The section last visited, by its place.
     last: usize,
     small: bool,
+    /// Whether the home's tiles show pictures on this screen.
+    pictured: bool,
     /// Each source once, the first time it comes.
     seen: HashSet<String>,
     /// The parts made.
@@ -171,7 +173,7 @@ impl Planner {
         screen.pictures = Some(super::super::options_shell::pictures(model.clone()));
         screen.make_home_art();
         let (size, zoom, compact) = super::super::compact_fit(env, viewport.screen);
-        let screen_images = screen.home_images(viewport.screen);
+        let picture = screen.home_picture_size(viewport.screen);
         let last = super::last_section()
             .and_then(|id| screen.data.sections.iter().position(|s| s.id == id))
             .unwrap_or(0);
@@ -185,9 +187,11 @@ impl Planner {
             rows,
             last,
             small,
+            pictured: picture.is_some(),
             seen: HashSet::new(),
             made: 0,
-            images: screen_images,
+            images: picture
+                .map_or_else(Vec::new, |p| super::super::options_home_art::images(env, p)),
         }
     }
 
@@ -217,7 +221,7 @@ impl Planner {
         let choosers = |o: &&OptionDef| screen.data.choosers.contains(&o.id);
         match self.made {
             0 => {
-                let home = screen.home_stills(self.k);
+                let home = screen.home_stills(self.k, self.pictured);
                 self.push(Tier::Home, home, &mut out);
                 if let Some(section) = self.screen.data.sections.get(self.last) {
                     let cards: Vec<Still> = section.options.iter().filter_map(|o| self.screen.card_still(o, self.k)).collect();

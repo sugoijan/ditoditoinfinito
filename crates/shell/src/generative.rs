@@ -137,7 +137,11 @@ pub fn texture_size(frame: [f32; 2], most: u32) -> [u32; 2] {
 pub struct Generated {
     pub want: Want,
     pipeline: Option<GenerativePipeline>,
-    texture: Option<(wgpu::Texture, wgpu::TextureView, [u32; 2])>,
+    /// The size its texture is wanted at ([`Generated::prepare`]).
+    size: [u32; 2],
+    /// Made as a frame shows it first ([`Generated::ensure`]): never for a
+    /// song whose picture or movie shows all along.
+    texture: Option<(wgpu::TextureView, [u32; 2])>,
     id: Option<usize>,
     series: Option<Rc<Series>>,
     /// How many analyses it was given: which one a held frame shows.
@@ -164,6 +168,7 @@ pub struct Debug {
     /// The analysis' frames, once in.
     pub analyzed: Option<usize>,
     pub drawn: u64,
+    /// Its texture's, `[0, 0]` until it is shown.
     pub size: [u32; 2],
 }
 
@@ -178,6 +183,7 @@ impl Generated {
         Generated {
             want,
             pipeline: None,
+            size: [1; 2],
             texture: None,
             id: None,
             series: None,
@@ -198,40 +204,37 @@ impl Generated {
         self.series.is_some()
     }
 
-    /// Its texture for a background frame of `frame` pixels, made (or
-    /// made again at a new size) and registered with the renderer: what
-    /// the backdrop's list gets ([`ddi_session::movies::BackdropTextures::set_generated`]).
-    fn ensure(
-        &mut self,
-        renderer: &mut Renderer,
-        device: &wgpu::Device,
-        frame: [f32; 2],
-    ) -> InBackdrop {
-        let size = texture_size(frame, device.limits().max_texture_dimension_2d);
-        if self.texture.as_ref().is_none_or(|t| t.2 != size) {
+    /// Its id among the renderer's backgrounds, one pixel standing for it
+    /// until it is shown ([`Generated::ensure`]).
+    fn register(&mut self, renderer: &mut Renderer, device: &wgpu::Device) -> usize {
+        *self.id.get_or_insert_with(|| {
+            let texture = renderer.create_generated_texture(device, 1, 1);
+            if self.want.look.as_picture() {
+                renderer.add_generated_picture(device, &texture)
+            } else {
+                renderer.add_generated(device, &texture)
+            }
+        })
+    }
+
+    /// Its texture at the size wanted, made (or made again at a new size)
+    /// in the place of what `id` was drawn from.
+    fn ensure(&mut self, renderer: &mut Renderer, device: &wgpu::Device, id: usize) {
+        let size = self.size;
+        if self.texture.as_ref().is_none_or(|t| t.1 != size) {
             let texture = renderer.create_generated_texture(device, size[0], size[1]);
             debug_assert_eq!(texture.format(), FORMAT);
-            match self.id {
-                Some(id) => renderer.replace_generated(device, id, &texture),
-                None if self.want.look.as_picture() => {
-                    self.id = Some(renderer.add_generated_picture(device, &texture))
-                }
-                None => self.id = Some(renderer.add_generated(device, &texture)),
-            }
-            let view = texture.create_view(&Default::default());
-            self.texture = Some((texture, view, size));
+            renderer.replace_generated(device, id, &texture);
+            self.texture = Some((texture.create_view(&Default::default()), size));
             self.held = None;
-        }
-        InBackdrop {
-            id: self.id.expect("registered"),
-            over: self.want.over,
         }
     }
 
     /// A play's frame before its backdrop is chosen: while the
-    /// backgrounds show (`render`'s brightness), its texture at the
-    /// background frame's size (on a screen of `size` pixels) in
-    /// `textures`' list ([`Generated::ensure`]).
+    /// backgrounds show (`render`'s brightness), its entry in `textures`'
+    /// list ([`ddi_session::movies::BackdropTextures::set_generated`]),
+    /// and the size it is drawn at if the backdrop shows it: the
+    /// background frame's (on a screen of `size` pixels).
     pub fn prepare(
         &mut self,
         renderer: &mut Renderer,
@@ -246,12 +249,16 @@ impl Generated {
         let [w, h] = size.map(|v| v as f32);
         let frame = ddi_render::background::frame_rect(w, h, render.frame_aspect)
             .map_or([w, h], |r| [r[2], r[3]]);
-        let entry = self.ensure(renderer, device, frame);
-        textures.set_generated(Some(entry));
+        self.size = texture_size(frame, device.limits().max_texture_dimension_2d);
+        textures.set_generated(Some(InBackdrop {
+            id: self.register(renderer, device),
+            over: self.want.over,
+        }));
     }
 
     /// A play's frame once its backdrop is chosen (`render`'s): drawn at
-    /// song second `t` and beat `beat` when the backdrop shows it, over
+    /// song second `t` and beat `beat` when the backdrop shows it, its
+    /// texture made in the very frame that first does, over
     /// the song's picture or folding its cover, among `images` (the
     /// shell's list of the song's images up).
     #[allow(clippy::too_many_arguments)]
@@ -265,9 +272,10 @@ impl Generated {
         images: &[(BgImage, usize)],
         (t, beat): (f64, f64),
     ) {
-        if !self.id.is_some_and(|id| shown(&render.backdrop, id)) {
+        let Some(id) = self.id.filter(|id| shown(&render.backdrop, *id)) else {
             return;
-        }
+        };
+        self.ensure(renderer, device, id);
         let pictures = (
             picture_id(images, &BgImage::Song),
             picture_id(images, &BgImage::Cover),
@@ -325,7 +333,7 @@ impl Generated {
     ) {
         let signals = self.signals(t, beat, reduced);
         let holds = self.holds(reduced);
-        let Some((_, view, size)) = self.texture.as_ref() else {
+        let Some((view, size)) = self.texture.as_ref() else {
             return;
         };
         let pipeline = self
@@ -396,7 +404,7 @@ impl Generated {
             over: self.want.over,
             analyzed: self.series.as_ref().map(|s| s.frames()),
             drawn: self.drawn,
-            size: self.texture.as_ref().map_or([0; 2], |t| t.2),
+            size: self.texture.as_ref().map_or([0; 2], |t| t.1),
         }
     }
 }
@@ -791,5 +799,75 @@ mod tests {
         assert_eq!(texture_size([3840.0, 2160.0], 2048), [2048, 1152]);
         assert_eq!(texture_size([1440.0, 3440.0], 2048), [857, 2048]);
         assert_eq!(texture_size([0.0, 0.0], 2048), [1, 1]);
+    }
+
+    /// Round TXB2: a song whose picture shows never has the look's texture
+    /// made; the frame the look first shows on has it, drawn, at the
+    /// frame's own size, as has the first after the frame's size changed.
+    #[test]
+    fn its_texture_is_made_on_the_frame_that_first_shows_it() {
+        use ddi_render::Backdrop;
+        let (device, queue) = crate::test_device::device();
+        let mut renderer = Renderer::new(
+            &device,
+            &queue,
+            wgpu::TextureFormat::Rgba8Unorm,
+            ddi_render::SkinBlending::Scene,
+            &[],
+        );
+        let picture = renderer.create_generated_texture(&device, 8, 8);
+        let picture = renderer.add_generated(&device, &picture);
+        for look in [Look::Sky, Look::Rain] {
+            let mut g = Generated::new(Want {
+                look,
+                palette: Palette::Ink,
+                over: false,
+            });
+            // A frame of a screen of `size`, showing the look or the
+            // song's picture: the look's id, and what became of it.
+            let mut frame = |size: [u32; 2], showing: bool| {
+                let mut textures = BackdropTextures::default();
+                let mut render = RenderOptions {
+                    background: 0.4,
+                    ..RenderOptions::default()
+                };
+                g.prepare(&mut renderer, &device, &mut textures, size, &render);
+                let id = g.id.expect("its id, for the backdrop's list");
+                render.backdrop = Backdrop::image(if showing { id } else { picture });
+                let mut encoder = device.create_command_encoder(&Default::default());
+                g.draw_shown(
+                    &mut renderer,
+                    &device,
+                    &queue,
+                    &mut encoder,
+                    &render,
+                    &[],
+                    (1.0, 2.0),
+                );
+                queue.submit([encoder.finish()]);
+                (id, renderer.background_size(id), g.debug().drawn > 0)
+            };
+            let (id, size, drawn) = frame([640, 360], false);
+            assert_eq!(
+                (size, drawn),
+                (Some([1, 1]), false),
+                "{look:?}: the picture shows"
+            );
+            assert_eq!(
+                frame([640, 360], true),
+                (id, Some([640, 360]), true),
+                "{look:?}: shown"
+            );
+            assert_eq!(
+                frame([360, 640], false).1,
+                Some([640, 360]),
+                "{look:?}: hidden again"
+            );
+            assert_eq!(
+                frame([360, 640], true),
+                (id, Some([360, 640]), true),
+                "{look:?}: a new size"
+            );
+        }
     }
 }

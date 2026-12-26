@@ -365,6 +365,9 @@ pub fn prepare_online_with(
                     pack: first.pack.clone(),
                     banner: first.entry.banner.as_deref().map(|b| first.source(b)),
                     background: first.entry.background.as_deref().map(|b| first.source(b)),
+                    // (Read from the store's files alone: a disk that had
+                    // no room for them failed the load above.)
+                    kept: Ok(()),
                     live: prepared.live,
                 }))
             })();
@@ -959,7 +962,8 @@ fn select(
         // Moving no singleplayer place or style.
         SelectCall::Place(p) => {
             ddi_ui::state::place::apply_room(&p, &mut place.borrow_mut());
-            songs.warm_shown(&p, &Settings::cached());
+            let shocks = r.borrow().stage_may_have_shocks();
+            songs.warm_shown(&p, &Settings::cached(), Some(shocks));
         }
         _ => {}
     });

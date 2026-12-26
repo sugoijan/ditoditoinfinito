@@ -60,6 +60,9 @@ pub struct Request {
     pub auto_pad: bool,
     /// A calibration test instead of a song (`song` is then not read).
     pub calibration: Option<CalMode>,
+    /// The check of a sound output asked for from the start menu, which
+    /// `calibration` then runs ([`CalMode::Rough`]).
+    pub check: Option<ddi_ui::state::sound_check::Check>,
     /// Autoplay presses this many seconds late (negative: early); a
     /// testing aid (`--bias MS`).
     pub bias: f64,
@@ -87,6 +90,9 @@ pub struct Request {
     /// What the announcer's remarks are read against (round E5b; set as
     /// the play begins, beside the outlook).
     pub remarks: Option<ddi_session::announcer::evaluation::Remarks>,
+    /// How much later or earlier the player's presses count (an
+    /// experiment, `Settings::press_correction`; set as the play begins).
+    pub presses: Option<ddi_ui::state::presses::Corrections>,
     /// A quick restart's play (the announcer opens it with `gameplay
     /// restart`; set as it begins again).
     pub restart: bool,
@@ -152,6 +158,7 @@ impl Request {
             backdrop: None,
             auto_pad: false,
             calibration: None,
+            check: None,
             bias: 0.0,
             replay: None,
             view_results: false,
@@ -162,6 +169,7 @@ impl Request {
             countdown: false,
             outlook: None,
             remarks: None,
+            presses: None,
             restart: false,
             scene: None,
             staging: None,
@@ -203,6 +211,14 @@ impl Request {
         }
     }
 
+    /// The sound check `check` the start menu asks for.
+    pub fn sound_check(check: ddi_ui::state::sound_check::Check, auto: bool) -> Request {
+        Request {
+            check: Some(check),
+            ..Request::calibration(CalMode::Rough, auto)
+        }
+    }
+
     /// What the play is for: what it keeps, ghosts and tells.
     pub fn purpose(&self) -> ddi_session::play::Purpose {
         ddi_session::play::Purpose {
@@ -240,6 +256,7 @@ impl Request {
         if let Some(r) = &self.remarks {
             config.remarks = r.clone();
         }
+        config.presses = self.presses;
         config.restart = self.restart;
         config.staging = self.staging.clone();
         config.song_id = Some(self.song.clone());
@@ -769,7 +786,7 @@ impl Play {
         self.play_id = Some(id.clone());
         let saved = self.saved.clone();
         let kept = id.clone();
-        let r = plays.record(id, &record, &facts.log, results, move |r| {
+        let r = plays.record_played(id, &record, &facts.log, results, move |r| {
             match &r {
                 Ok(()) => ddi_shell::play_log::kept(&kept),
                 Err(e) => {

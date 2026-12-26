@@ -591,6 +591,7 @@ fn stage_frame(h: &mut Harness, env: &Env, words: ddi_l10n::UiText) {
 
 fn shown(h: &mut Harness, found: &mut BTreeSet<String>) {
     h.run(0.5);
+    super::screen_name_tests::assert_known(h);
     checked(h.texts(), found);
 }
 
@@ -1635,6 +1636,8 @@ fn room_walk(env: &Env, harness: &dyn Fn() -> Harness, found: &mut BTreeSet<Stri
                             tiers: vec![100, 40, 9, 0, 0, 0, 1],
                             attacks: Some(2),
                             shocks: Some(1),
+                            // The player's own chart, named under them.
+                            chart: (*participant == order.me).then(|| "Challenge".into()),
                             ..Default::default()
                         },
                     )
@@ -1671,10 +1674,9 @@ fn room_walk(env: &Env, harness: &dyn Fn() -> Harness, found: &mut BTreeSet<Stri
                 shown(&mut h, found);
             }
             // The marks as icons (round A1), their names on the focus
-            // walk's coming onto them; as chips on a phone, those that do
-            // not fit counted.
+            // walk's coming onto them; on a phone under a long name, those
+            // that do not fit counted.
             super::results::forget_tab();
-            super::results::picture_marks_as(Some(super::results::MarksLook::Icons));
             let mut data = sample::results();
             data.kind = super::data::ResultsKind::Stage;
             let mut hi = harness();
@@ -1697,7 +1699,6 @@ fn room_walk(env: &Env, harness: &dyn Fn() -> Harness, found: &mut BTreeSet<Stri
             }
             assert_eq!(hi.ui.focused(), Some("Marks"));
             shown(&mut hi, found);
-            super::results::picture_marks_as(None);
             super::results::forget_tab();
             let mut data = sample::results();
             data.kind = super::data::ResultsKind::Stage;
@@ -1708,7 +1709,13 @@ fn room_walk(env: &Env, harness: &dyn Fn() -> Harness, found: &mut BTreeSet<Stri
             );
             hp.run(3.0);
             hp.key("ArrowLeft", "ArrowLeft");
+            // (With no room after the name nor beside the chart under it.)
+            room.borrow_mut()
+                .set_own_name(Some("A name far too long for any room it has".into()));
+            hp.run(0.1);
+            assert!(hp.ui.actor("Marks.More").is_some(), "a count");
             shown(&mut hp, found);
+            room.borrow_mut().set_own_name(None);
             super::results::forget_tab();
             // The same stage's results as someone who watched it has
             // them: the stage's winner where their own play would be.
@@ -1997,6 +2004,31 @@ fn online_walk(env: &Env, harness: &dyn Fn() -> Harness, found: &mut BTreeSet<St
     shown(&mut h, found);
     r.online.borrow_mut().poll(1);
     shown(&mut h, found);
+    // A sign-in's code on its plate, its copy refused by the clipboard,
+    // then copied.
+    let r = rig(
+        Platform::Desktop,
+        Box::new(move |req| match req.path.as_str() {
+            "/auth/attempts" => ok(attempt),
+            "/me" => err(401, "signed_out"),
+            _ => None,
+        }),
+    );
+    r.online.borrow_mut().sign_in(Dest::Home);
+    r.online.borrow_mut().poll(0);
+    let mut h = harness();
+    h.push(super::online_home::SignInDialog::new(
+        env.clone(),
+        r.online.clone(),
+        Dest::Home,
+        Rc::new(std::cell::Cell::new(true)),
+    ));
+    shown(&mut h, found);
+    for copied in [false, true] {
+        h.tap(PointerKind::Mouse, super::online_home::CODE);
+        h.answer_copy(copied);
+        shown(&mut h, found);
+    }
     // Signed in: the account, Sign out, the invite field and its refusal.
     let r = rig(
         Platform::Desktop,
@@ -2357,6 +2389,7 @@ fn online_walk(env: &Env, harness: &dyn Fn() -> Harness, found: &mut BTreeSet<St
     checked(
         [
             crate::state::online::link::LinkNotice::InviteCopied,
+            crate::state::online::link::LinkNotice::LinkNotCopied,
             crate::state::online::link::LinkNotice::InviteReplaced,
             crate::state::online::link::LinkNotice::InviteNotReplaced,
             crate::state::online::link::LinkNotice::JoinedToWatch,
@@ -2809,19 +2842,6 @@ fn audience_walk(env: &Env, harness: &dyn Fn() -> Harness, found: &mut BTreeSet<
 /// details, each note.
 fn find_walk(env: &Env, harness: &dyn Fn() -> Harness, found: &mut BTreeSet<String>) {
     use super::find_songs::*;
-    struct Fixed(FindView);
-    impl FindModel for Fixed {
-        fn version(&self) -> u64 {
-            0
-        }
-        fn view(&self) -> FindView {
-            self.0.clone()
-        }
-        fn press(&mut self, _: FindPress, _: &mut crate::screen::Cx) {}
-        fn typed(&mut self, _: String) {}
-        fn tick(&mut self, _: &mut crate::screen::Cx) {}
-        fn leave(&mut self, _: &mut crate::screen::Cx) {}
-    }
     let this = SourceView {
         id: "this-computer".into(),
         name: SourceName::ThisComputer,
@@ -3114,7 +3134,11 @@ fn find_walk(env: &Env, harness: &dyn Fn() -> Harness, found: &mut BTreeSet<Stri
         Some(Step::Downloading),
         Some(Step::Reading),
         Some(Step::Converting),
+        Some(Step::ConvertingMusic),
+        Some(Step::WorkingOutTiming),
+        Some(Step::MakingPictures),
         Some(Step::Checking),
+        Some(Step::ComparingCharts),
         Some(Step::Saving),
     ] {
         views.push(FindView {
@@ -3127,6 +3151,16 @@ fn find_walk(env: &Env, harness: &dyn Fn() -> Harness, found: &mut BTreeSet<Stri
             ..full.clone()
         });
     }
+    // Many things, in percent.
+    views.push(FindView {
+        busy: Some(Busy::Fetching {
+            title: "Generated Song 1".into(),
+            step: Some(Step::Downloading),
+            done: Some(30),
+            total: Some(100),
+        }),
+        ..full.clone()
+    });
     for p in problems {
         views.push(FindView {
             problem: Some(p),
@@ -3139,10 +3173,7 @@ fn find_walk(env: &Env, harness: &dyn Fn() -> Harness, found: &mut BTreeSet<Stri
         block_texts(&doc(&view).blocks, &mut texts);
         checked(texts, found);
         let mut h = harness();
-        h.push(screen(
-            env.clone(),
-            Rc::new(std::cell::RefCell::new(Fixed(view))),
-        ));
+        h.push(screen(env.clone(), super::test_kit::fixed_find(view)));
         shown(&mut h, found);
     }
 }
@@ -3360,6 +3391,9 @@ fn walk() -> BTreeSet<String> {
             h.push(sample::prompt_screen(&env, step));
             shown(&mut h, &mut found);
         }
+        for texts in super::sound_check::tests::walk(&env, &harness) {
+            checked(texts, &mut found);
+        }
         let mut h = harness();
         h.push(sample::results_screen(&env));
         shown(&mut h, &mut found);
@@ -3559,7 +3593,7 @@ fn walk() -> BTreeSet<String> {
                 h.push(dialog(env.clone(), details));
                 shown(&mut h, &mut found);
                 h.tap(crate::PointerKind::Mouse, "Copy");
-                h.ui.broadcast(crate::Message::new(crate::request::TEXT_COPIED));
+                h.answer_copy(true);
                 shown(&mut h, &mut found);
             }
         }
@@ -3567,8 +3601,8 @@ fn walk() -> BTreeSet<String> {
         // and nothing, its Copy pressed too.
         {
             use super::options_diagnostics::{Report, dialog};
-            use ddi_platform::diagnostics::{AudioFacts, Facts, Graphics, Shell};
-            let full = |shell| Facts {
+            use ddi_platform::diagnostics::{AudioFacts, Delay, Facts, Graphics, Shell};
+            let full = |shell, delay| Facts {
                 shell,
                 version: "0.1.0".into(),
                 profile: Some("desktop".into()),
@@ -3580,10 +3614,32 @@ fn walk() -> BTreeSet<String> {
                     rate_hz: Some(48_000),
                     channels: Some(2),
                     output_latency_ms: Some(10.7),
+                    delay: Some(delay),
                 },
                 refresh_hz: Some(120.0),
             };
-            for facts in [full(Shell::Desktop), full(Shell::Web), Facts::default()] {
+            let core_audio = Delay::CoreAudio {
+                buffer_ms: 5.8,
+                safety_ms: 1.6,
+                device_ms: 2.0,
+                taken_off_ms: 9.4,
+            };
+            let whole = Delay::Whole {
+                output_ms: 10.7,
+                taken_off_ms: 10.7,
+            };
+            let web = Delay::Web {
+                base_ms: 5.3,
+                output_ms: 16.0,
+                taken_off_ms: 17.0,
+            };
+            for facts in [
+                full(Shell::Desktop, core_audio),
+                full(Shell::Desktop, whole),
+                full(Shell::Desktop, Delay::Unmeasured),
+                full(Shell::Web, web),
+                Facts::default(),
+            ] {
                 let report = Report {
                     facts,
                     audio_offset_ms: 12.0,
@@ -3596,10 +3652,10 @@ fn walk() -> BTreeSet<String> {
                 shown(&mut h, &mut found);
                 // Copied, then pressed again and refused.
                 h.tap(crate::PointerKind::Mouse, "Copy");
-                h.ui.broadcast(crate::Message::new(crate::request::TEXT_COPIED));
+                h.answer_copy(true);
                 shown(&mut h, &mut found);
                 h.tap(crate::PointerKind::Mouse, "Copy");
-                h.ui.broadcast(crate::Message::new(crate::request::COPY_REFUSED));
+                h.answer_copy(false);
                 shown(&mut h, &mut found);
             }
         }
@@ -3721,7 +3777,7 @@ fn plugins_walk(env: &Env, model: &OptionsModel, found: &mut BTreeSet<String>) {
         h.push(p::dialog(env.clone(), plugin));
         shown(&mut h, found);
         h.tap(crate::PointerKind::Mouse, "Copy");
-        h.ui.broadcast(crate::Message::new(crate::request::TEXT_COPIED));
+        h.answer_copy(true);
         shown(&mut h, found);
     }
 }
@@ -3822,6 +3878,7 @@ fn every_options_row_is_a_message_or_data() {
                 facts,
                 offset: 0.01,
                 calibrated: true,
+                asked: None,
                 last_seen: 0.0,
             };
             let audio = |name: Option<&str>, link| {
@@ -4141,7 +4198,7 @@ fn moved_screens_show_no_text_written_in_code() {
     // default, changed, given by the page's address both ways, after
     // Forget this screen.
     {
-        use super::experimental::{Press, confirm_texts, doc};
+        use super::experimental::{Notice, Press, confirm_texts, doc};
         let changed = Settings {
             multiplayer_watch_link: true,
             ..Settings::default()
@@ -4170,8 +4227,10 @@ fn moved_screens_show_no_text_written_in_code() {
         ] {
             docs.push(("experimental", doc(&changed, Platform::Desktop, None, Some(&view))));
         }
-        let notice: String = ddi_l10n::msg::pages::experimental_forgotten().into();
-        docs.push(("experimental", doc(&changed, Platform::Web, Some(&notice), None)));
+        let copy = crate::state::experimental::action("log.copy").unwrap();
+        for notice in [Notice::Forgotten, Notice::CopyRefused(copy)] {
+            docs.push(("experimental", doc(&changed, Platform::Web, Some(notice), None)));
+        }
         crate::state::settings::give_hidden(Some(true), Some(false));
         docs.push(("experimental", doc(&changed, Platform::Web, None, None)));
         crate::state::settings::forget_all_given();
@@ -4234,6 +4293,7 @@ fn moved_screens_show_no_text_written_in_code() {
                 data.notes = vec![
                     ddi_l10n::msg::results::note_practice("1:35").into(),
                     ddi_l10n::msg::results::note_rejudged("ITG", "DDI").into(),
+                    ddi_l10n::msg::results::note_presses_corrected("keyboard", "+9.0").into(),
                 ];
             }
             if replay {

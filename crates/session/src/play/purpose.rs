@@ -51,6 +51,13 @@ impl Purpose {
         self.keeps()
     }
 
+    /// Given the corrections of the player's presses where the settings ask
+    /// (`Settings::press_correction`, an experiment), the play autoplayed
+    /// where `auto`: a play that is kept, someone's own.
+    pub fn corrects_presses(self, auto: bool) -> bool {
+        self.keeps() && !auto
+    }
+
     /// Its results reveal their grade, their line said as it lands
     /// (round AN, `SessionConfig::results_line_waits`): a play finished,
     /// a room's stage's too (round SR: the stage's battle line after it),
@@ -107,6 +114,8 @@ mod tests {
             assert_eq!(purpose.keeps(), keeps, "{name} kept");
             assert_eq!(purpose.has_ghost(), ghost, "{name} ghost");
             assert_eq!(purpose.has_outlook(), prior, "{name} prior");
+            assert_eq!(purpose.corrects_presses(false), keeps, "{name} presses");
+            assert!(!purpose.corrects_presses(true), "{name}, autoplayed");
             assert_eq!(purpose.shows_timing_hint(false), hint, "{name} timing hint");
             // Autoplayed, none says anything of the player's timing.
             assert!(!purpose.shows_timing_hint(true), "{name} autoplayed");

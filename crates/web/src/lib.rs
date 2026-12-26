@@ -112,6 +112,8 @@ mod share;
 #[cfg(target_arch = "wasm32")]
 mod songs;
 #[cfg(target_arch = "wasm32")]
+mod sound_check;
+#[cfg(target_arch = "wasm32")]
 mod sound_preview;
 #[cfg(target_arch = "wasm32")]
 mod stage;

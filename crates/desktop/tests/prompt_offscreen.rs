@@ -16,6 +16,8 @@ use ddi_desktop::play::Request;
 use ddi_desktop::play::host::{Device, Host};
 use ddi_desktop::play::view::Formats;
 use ddi_platform::DeviceFingerprint;
+use ddi_ui::screens::prompt::chart_line_rated;
+use ddi_ui::state::ratings;
 use ddi_ui::state::settings::Settings;
 use common::ui::key_step as key;
 
@@ -72,7 +74,21 @@ fn the_prompt_names_the_song_over_its_picture() {
         let s = env.state.borrow();
         assert_eq!(s.screen, "prompt");
         assert_eq!(s.song, "Some Things Must (OutFox Edit)");
-        assert_eq!(s.chart.as_deref(), Some("Hard 13 · Single"));
+        // Its number as song select shows it, by the settings' default the
+        // game's own rating and not the chart's meter.
+        let song = ddi_desktop::play::load::read_chart("some-things-must").unwrap();
+        let chart = &song.charts[5];
+        let rating = ratings::shown_number(&song, 5).expect("rated");
+        assert_eq!(chart.difficulty.name(), "Hard");
+        assert_eq!(
+            s.chart,
+            Some(chart_line_rated(
+                chart.difficulty,
+                chart.meter,
+                Some(rating),
+                "Single"
+            ))
+        );
         assert_eq!(s.status, "ready");
         assert!(
             s.backdrop

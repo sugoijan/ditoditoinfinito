@@ -78,9 +78,7 @@ pub fn upload_noteskin<C: StageContent>(
     let share = play
         .content_key(&uploaded)
         .map(|content| renderer.share_key(content));
-    if let Some(key) = &share
-        && renderer.adopt_noteskin(device, key, play)
-    {
+    if renderer.adopt_noteskin(device, share.as_ref(), play) {
         return;
     }
     for (i, (key, image)) in keys.iter().zip(images).enumerate() {
@@ -191,9 +189,7 @@ impl<C: StageContent> StagedSkin<C> {
                 share = play
                     .content_key(&uploaded)
                     .map(|content| renderer.share_key(content));
-                adopted = share
-                    .as_ref()
-                    .is_some_and(|key| renderer.adopt_noteskin(device, key, play));
+                adopted = renderer.adopt_noteskin(device, share.as_ref(), play);
             });
             self.share = share;
             if adopted {

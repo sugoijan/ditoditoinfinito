@@ -5,7 +5,7 @@
 use super::live_tests::room_with;
 use super::tests::room::{client, person, song, tick};
 use crate::screens::data::SongEntry;
-use crate::state::room::{EntryState, Listing, PreloadJob, PreloadProblem, RoomClient};
+use crate::state::room::{EntryState, Listing, PreloadJob, PreloadProblem, RoomClient, SharedFound};
 use crate::state::settings::RoomAhead;
 use ddi_room::fake::SharedFake;
 use ddi_room::{Command, ContentStatus, LinkState, ManualClock, RoomPolicy, RoomSongId};
@@ -61,6 +61,20 @@ fn listing(share: &str, bytes: u64) -> Listing {
         pack: "Pack".into(),
         banner: Some(format!("files:room/x/{share}/bn.png")),
         bytes,
+    }
+}
+
+/// A stage's song as the shell read it from the share.
+fn found(share: &str, kept: Result<(), PreloadProblem>) -> SharedFound {
+    let read = listing(share, 0);
+    SharedFound {
+        entry: read.entry,
+        index: 0,
+        pack: read.pack,
+        banner: None,
+        background: None,
+        kept,
+        live: None,
     }
 }
 
@@ -181,6 +195,164 @@ fn listed_songs_are_downloaded_ahead_and_who_has_them_is_counted() {
     assert!(bob.preload_debug().iter().all(|(id, _, _)| *id != ids[2]));
 }
 
+/// Where the device keeps no files, a song is asked for once: the plan
+/// tries it no second time, however long the room goes on, nor when the
+/// link is back after a drop.
+#[test]
+fn a_device_that_keeps_no_files_is_not_asked_again() {
+    let clock = ManualClock::new(1_000);
+    let server = room_with(&clock, &["bob"], RoomPolicy::default().with_live());
+    let mut alice = client(&server, person(&server, "alice"), "alice", 1_000);
+    let mut bob = client(&server, person(&server, "bob"), "bob", 1_000);
+    bob.set_ahead(Some(RoomAhead::Everything));
+    for _ in 0..20 {
+        tick(&clock, &mut [&mut alice, &mut bob], 100);
+    }
+    let all = [packed("a", "A", 7), packed("b", "B", 8)];
+    alice.set_library(&all);
+    for s in &all {
+        alice.add_song(s).unwrap();
+        tick(&clock, &mut [&mut alice, &mut bob], 200);
+    }
+    uploaded(&server, &alice);
+    tick(&clock, &mut [&mut alice, &mut bob], 400);
+    let (mut listed, mut asked) = (0, 0);
+    for i in 0..40 {
+        if i == 20 {
+            assert_eq!((listed, asked), (2, 2));
+            server.borrow_mut().drop_socket(bob.me());
+            tick(&clock, &mut [&mut alice, &mut bob], 0);
+            assert_eq!(bob.link_state(), LinkState::Reconnecting { attempt: 1 });
+        }
+        for j in bob.take_preload_jobs() {
+            match j {
+                // One read (its banner not kept), one not even that.
+                PreloadJob::Listing { song, share, .. } => {
+                    listed += 1;
+                    let read = Listing {
+                        banner: None,
+                        ..listing(&share, 4_000_000)
+                    };
+                    let refused = Err(PreloadProblem::Refused);
+                    bob.preload_listed(song, if listed == 1 { Ok(read) } else { refused });
+                }
+                PreloadJob::Song { song, .. } => {
+                    asked += 1;
+                    bob.preload_done(song, Err(PreloadProblem::Refused));
+                }
+                PreloadJob::Forget { .. } => {}
+            }
+        }
+        tick(&clock, &mut [&mut alice, &mut bob], 400);
+    }
+    assert_eq!(bob.link_state(), LinkState::Connected);
+    assert_eq!((listed, asked), (2, 2));
+    assert!(!bob.ahead_quota() && bob.link_notice().is_none());
+}
+
+/// A stage's song this device read but did not keep (it refuses files, or
+/// has no room) plays, and is not told the room as had: the row says it is
+/// not here, the room counts it as missing, and the plan does not download
+/// it after all. One kept is here. Where the device had no room for it the
+/// plan falls back to Likely next and says so at once, as where a download
+/// ahead found it full; a device that refuses files says nothing.
+#[test]
+fn a_stage_s_song_that_was_not_kept_is_not_said_to_be_here() {
+    // What the plan had come to before the stage (none: not asked yet).
+    let (refused, full) = (Err(PreloadProblem::Refused), Err(PreloadProblem::Quota));
+    for (before, kept, word) in [
+        (Some(PreloadProblem::Refused), refused, "refused"),
+        (None, refused, "failed"),
+        (None, full, "failed"),
+        (Some(PreloadProblem::Refused), Ok(()), "done"),
+        (None, Ok(()), "done"),
+    ] {
+        let clock = ManualClock::new(1_000);
+        let server = room_with(&clock, &["bob"], RoomPolicy::default().with_live());
+        let mut alice = client(&server, person(&server, "alice"), "alice", 1_000);
+        let mut bob = client(&server, person(&server, "bob"), "bob", 1_000);
+        bob.set_ahead(Some(match before {
+            Some(_) => RoomAhead::Everything,
+            None => RoomAhead::Off,
+        }));
+        for _ in 0..20 {
+            tick(&clock, &mut [&mut alice, &mut bob], 100);
+        }
+        let a = packed("a", "A", 7);
+        alice.set_library(std::slice::from_ref(&a));
+        alice.add_song(&a).unwrap();
+        tick(&clock, &mut [&mut alice, &mut bob], 200);
+        uploaded(&server, &alice);
+        for _ in 0..3 {
+            tick(&clock, &mut [&mut alice, &mut bob], 400);
+            for j in bob.take_preload_jobs() {
+                match j {
+                    PreloadJob::Listing { song, share, .. } => {
+                        bob.preload_listed(song, Ok(listing(&share, 4_000_000)))
+                    }
+                    PreloadJob::Song { song, .. } => bob.preload_done(song, Err(before.unwrap())),
+                    PreloadJob::Forget { .. } => {}
+                }
+            }
+        }
+        let e = alice.room_songs()[0].clone();
+        alice.pick_listed(e.id, &e.charts[0].chart).unwrap();
+        tick(&clock, &mut [&mut alice, &mut bob], 200);
+        let jobs = bob.take_load_jobs();
+        assert_eq!(jobs.len(), 1);
+        bob.finish_shared_found(&jobs[0], Ok(found("sh1", kept)));
+        bob.set_ahead(Some(RoomAhead::Everything));
+        let case = format!("{before:?}, kept: {kept:?}");
+        let (rule, notice) = if kept == full {
+            (
+                RoomAhead::LikelyNext,
+                Some(crate::state::online::link::LinkNotice::AheadQuota),
+            )
+        } else {
+            (RoomAhead::Everything, None)
+        };
+        assert_eq!(
+            (bob.ahead_rule(), bob.link_notice()),
+            (rule, notice),
+            "{case}"
+        );
+        // Still said once the stage's prompt is open.
+        for _ in 0..3 {
+            tick(&clock, &mut [&mut alice, &mut bob], 100);
+        }
+        assert_eq!(bob.link_notice(), notice, "{case}: at the stage's prompt");
+        let mut asked = Vec::new();
+        for _ in 0..20 {
+            tick(&clock, &mut [&mut alice, &mut bob], 400);
+            for j in bob.take_preload_jobs() {
+                match j {
+                    PreloadJob::Listing { song, share, .. } => {
+                        bob.preload_listed(song, Ok(listing(&share, 4_000_000)))
+                    }
+                    j => asked.push(j),
+                }
+            }
+        }
+        assert!(bob.picked(&content(&bob)).is_some(), "{case}: read for the stage");
+        assert_eq!(asked, vec![], "{case}");
+        assert_eq!(bob.preload_debug()[0].2, word, "{case}");
+        let (state, have) = if kept.is_ok() {
+            (EntryState::Ready, 2)
+        } else {
+            (EntryState::NotLoaded, 1)
+        };
+        assert_eq!(bob.entry_state(&e), state, "{case}");
+        for r in [&alice, &bob] {
+            assert_eq!(r.have_count(&e), Some((have, 2)), "{case}: {}", r.me());
+        }
+    }
+}
+
+/// The content of the first stage.
+fn content(room: &RoomClient) -> ddi_room::ContentId {
+    room.stages()[0].content.as_ref().unwrap().id.clone()
+}
+
 /// A stage's countdown stops the downloads under way (no download
 /// competes with a play); they are taken up again once it is over. Out of
 /// storage, the plan falls back to Likely next and says so once.
@@ -236,7 +408,7 @@ fn a_stage_stops_the_downloads_and_running_out_of_room_falls_back() {
     // (Bob's stage load reads the picked song: nothing ahead for it.)
     for job in bob.take_load_jobs() {
         assert_eq!(job.store.as_deref(), Some("Room000001"));
-        bob.finish_shared_load(&job, Ok(super::tests::room::shared_pick(&all[0])));
+        bob.finish_shared_found(&job, Ok(found(job.share.as_deref().unwrap(), Ok(()))));
     }
     for job in alice.take_load_jobs() {
         alice.finish_load(&job, Ok(()));

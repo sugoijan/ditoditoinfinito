@@ -333,6 +333,9 @@ pub struct Director<'a> {
     /// The line that said how the stage ended for the player
     /// ([`Tag::Settles`]).
     settled: Option<usize>,
+    /// The line that told the play's own outcome in a stage
+    /// ([`Tag::PlayOutcome`]): its entry and the line.
+    play_told: Option<(usize, String)>,
     /// Round S2d's spacing ([`crate::Spacing`]): when the remarks may
     /// begin, those about failing second ([`Tag::Opens`]).
     opens: [Option<f64>; 2],
@@ -412,6 +415,7 @@ impl<'a> Director<'a> {
             landing: (f64::NAN, 0),
             dues: Vec::new(),
             settled: None,
+            play_told: None,
             opens: [None; 2],
             last_end: None,
             last_remark: None,
@@ -823,10 +827,7 @@ impl<'a> Director<'a> {
             // the play's own is not said after it, as where it is placed
             // after (review 9: one raised before the line that settles
             // the stage started said the knockout of two a second time).
-            if self.place == Place::Stage
-                && p.kind.has(Tag::PlayOutcome)
-                && let Some(by) = self.settled
-            {
+            if let Some(by) = self.outcome_told(&p.kind, &p.line) {
                 self.drop_entry(w.entry, t, Reason::OutcomeTold { by: Some(by) });
                 continue;
             }
@@ -862,6 +863,28 @@ impl<'a> Director<'a> {
                 return;
             }
         }
+    }
+
+    /// The entry after which a moment of `kind`, come to `line`, is not
+    /// said in a stage: the play's own outcome after the line that settled
+    /// the stage; and the line that settles it where the play's own
+    /// outcome was told with that very line (a play ended on the
+    /// knockout's mark before the room decided the stage, then won by that
+    /// knockout: "Knockout!" once).
+    fn outcome_told(&self, kind: &Kind, line: &str) -> Option<usize> {
+        if self.place != Place::Stage {
+            return None;
+        }
+        let settled = self
+            .settled
+            .filter(|_| self.rules.tells_play_outcome(kind, line));
+        // Asked of the play's own line too: a settling moment may have
+        // fallen back on it.
+        let told = self
+            .play_told
+            .as_ref()
+            .filter(|(_, told)| kind.has(Tag::Settles) && told == line);
+        settled.or(told.map(|&(by, _)| by))
     }
 
     fn cooling_kind(&self, kind: &Kind, t: f64) -> Option<f64> {
@@ -1402,11 +1425,8 @@ impl<'a> Director<'a> {
             ..
         } = p;
         // The stage's outcome for the player already said: the play's own
-        // is not said after it.
-        if self.place == Place::Stage
-            && kind.has(Tag::PlayOutcome)
-            && let Some(by) = self.settled
-        {
+        // is not said after it, whichever moment came to its line.
+        if let Some(by) = self.outcome_told(&kind, &line) {
             self.drop_entry(id, t, Reason::OutcomeTold { by: Some(by) });
             return;
         }
@@ -1988,8 +2008,13 @@ impl<'a> Director<'a> {
         {
             self.cooldowns.insert(f.clone(), t + secs);
         }
-        if self.place == Place::Stage && p.kind.has(Tag::Settles) {
-            self.settled = Some(id);
+        if self.place == Place::Stage {
+            if p.kind.has(Tag::Settles) {
+                self.settled = Some(id);
+            }
+            if p.kind.has(Tag::PlayOutcome) {
+                self.play_told = Some((id, p.line.clone()));
+            }
         }
         if self.last_end.is_none_or(|(end, _)| voiced_end >= end) {
             self.last_end = Some((voiced_end, id));

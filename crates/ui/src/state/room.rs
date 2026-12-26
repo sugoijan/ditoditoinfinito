@@ -46,6 +46,7 @@ use std::rc::Rc;
 
 use std::collections::BTreeSet;
 
+use crate::state::achievements::{OwnStage, award_stage};
 use crate::state::settings::TickSettings;
 use ddi_library::announcer::BattleMark;
 use ddi_library::share::ShareError;
@@ -556,6 +557,10 @@ pub struct SharedFound {
     /// song has one (the play's backdrop's picture: an audience seat's
     /// page shows the last played stage's behind its card).
     pub background: Option<String>,
+    /// Its files kept in the job's store ([`LoadJob::store`], where it
+    /// names one), or why not (the device refused to keep them, or had no
+    /// room), the song then here for the stage alone.
+    pub kept: Result<(), PreloadProblem>,
     pub live: Option<LivePrep>,
 }
 
@@ -1622,6 +1627,10 @@ pub struct RoomClient {
     /// play's end read them ([`RoomClient::set_stage_marks`], round A1):
     /// this device's alone, never reported.
     marks: BTreeMap<StageId, Vec<BattleMark>>,
+    /// The local player's own play of each stage played here, until the
+    /// Battle goals are asked of it: `None` from then on
+    /// ([`RoomClient::set_own_stage`]).
+    own_stages: BTreeMap<StageId, Option<OwnStage>>,
     /// The question before leaving is open on a screen of this room
     /// ([`RoomClient::asking_leave`]).
     asking: Rc<std::cell::Cell<bool>>,
@@ -2433,6 +2442,7 @@ impl RoomClient {
             details: BTreeMap::new(),
             summaries: BTreeMap::new(),
             marks: BTreeMap::new(),
+            own_stages: BTreeMap::new(),
             asking: Rc::default(),
             elsewhere_told: std::cell::Cell::new(None),
             asking_end: std::cell::Cell::new(false),
@@ -3679,6 +3689,11 @@ impl RoomClient {
         self.online_link().and_then(OnlineLink::notice)
     }
 
+    /// The link's notices raised so far ([`OnlineLink::notices`]).
+    pub fn link_notices(&self) -> u64 {
+        self.online_link().map_or(0, OnlineLink::notices)
+    }
+
     pub fn set_link_notice(&mut self, notice: Option<LinkNotice>) {
         if let Some(l) = self.online_link_mut() {
             l.set_notice(notice);
@@ -4033,13 +4048,15 @@ impl RoomClient {
         // A stage's prompt opens with no notice from before it (nor a
         // refusal of something done before it), and the room comes back
         // from a stage with none from it; joined to watch is said its
-        // time from the connection, whatever opens meanwhile.
+        // time from the connection, whatever opens meanwhile, and so is
+        // no more room for the songs, said once: the stage's own song can
+        // be what found it so, just before its prompt.
         let staged = self.prompt_stage();
         if staged != self.notice_stage {
             self.notice_stage = staged;
             if self
                 .link_notice()
-                .is_some_and(|n| n != LinkNotice::JoinedToWatch)
+                .is_some_and(|n| !matches!(n, LinkNotice::JoinedToWatch | LinkNotice::AheadQuota))
             {
                 self.set_link_notice(None);
             }
@@ -4766,7 +4783,11 @@ impl RoomClient {
         }
         if self.library_song(song).is_some()
             || self.ahead_here(song)
-            || self.picks.keys().any(|c| c.song == song.key)
+            // (One of this device's own: a stage's song read from the
+            // room's share is here where it was kept, `ahead_here`.)
+            || self.picks.iter().any(|(c, p)| {
+                c.song == song.key && !ddi_library::share::is_shared_id(&p.song.id)
+            })
         {
             return EntryState::Ready;
         }
@@ -5334,6 +5355,13 @@ impl RoomClient {
         }
     }
 
+    /// Whether the stage a song picked now is played as may be given a
+    /// battle's shocks: what its order will say
+    /// ([`StageOrder::may_have_shocks`]), for its skin readied ahead.
+    pub fn stage_may_have_shocks(&self) -> bool {
+        self.attacks_on() || development().mines_at_beat.is_some()
+    }
+
     /// The rules of the stage the running match is on (gathering,
     /// counting down, playing, or next after an intermission), which a
     /// change during the match may have made other than the match's.
@@ -5671,21 +5699,19 @@ impl RoomClient {
     /// it from the share ([`SharedFound`]).
     pub fn finish_shared_found(&mut self, job: &LoadJob, result: Result<SharedFound, LoadProblem>) {
         // A listed song read for a stage is here for the room's list too
-        // (stage 2): its files are in the room's store.
+        // (stage 2), where its files are in the room's store.
         if let (Ok(found), Some(share)) = (&result, &job.share)
             && job.stage != SPOTLIGHT
             && job.store.is_some()
             && self.readiness_rev(job.stage) == job.readiness_rev
         {
-            self.ahead_read(
-                share,
-                Listing {
-                    entry: found.entry.clone(),
-                    pack: found.pack.clone(),
-                    banner: found.banner.clone(),
-                    bytes: 0,
-                },
-            );
+            let listing = found.kept.map(|()| Listing {
+                entry: found.entry.clone(),
+                pack: found.pack.clone(),
+                banner: found.banner.clone(),
+                bytes: 0,
+            });
+            self.ahead_read(share, listing);
         }
         self.finish_shared_load_live(job, result.and_then(SharedFound::picked));
     }
@@ -6207,6 +6233,32 @@ impl RoomClient {
         }
     }
 
+    /// The local player's own play of `stage`, as it ended here: the Battle
+    /// goals are asked of it (`state::achievements`) as soon as the room
+    /// has confirmed the stage's result, once however often it is told.
+    /// This device's alone: nothing is sent to the room.
+    pub fn set_own_stage(&mut self, stage: StageId, own: OwnStage) {
+        self.own_stages.entry(stage).or_insert(Some(own));
+        self.ask_goals();
+    }
+
+    /// The Battle goals asked of each stage played here whose result is
+    /// confirmed by now and that was not asked yet.
+    fn ask_goals(&mut self) {
+        let mut asked = Vec::new();
+        for (&stage, own) in &self.own_stages {
+            if let Some(own) = own
+                && let Some(result) = self.confirmed_result(stage)
+            {
+                award_stage(own, self.me, result);
+                asked.push(stage);
+            }
+        }
+        for stage in asked {
+            self.own_stages.insert(stage, None);
+        }
+    }
+
     /// Whether the local player earned battle marks in `stage` (its
     /// table's `marks`, without building the table).
     pub fn stage_marks(&self, stage: StageId) -> bool {
@@ -6245,12 +6297,20 @@ impl RoomClient {
     /// Whether the room confirmed stage `stage`'s result (its table's
     /// `confirmed`, without building the table).
     pub fn stage_confirmed(&self, stage: StageId) -> bool {
-        self.match_of(stage).is_some_and(|(m, index, _)| {
-            m.stages[index]
-                .play
-                .as_ref()
-                .is_some_and(|p| p.result.is_some())
-        })
+        self.confirmed_result(stage).is_some()
+    }
+
+    /// Stage `stage`'s result, once the room confirmed it.
+    fn confirmed_result(&self, stage: StageId) -> Option<&ddi_room::StageResult> {
+        let (m, index, _) = self.match_of(stage)?;
+        m.stages[index].play.as_ref()?.result.as_ref()
+    }
+
+    /// Whether stage `stage`'s match has one stage and no more (its table's
+    /// `of` and `open_ended`, without building the table).
+    pub fn is_only_stage(&self, stage: StageId) -> bool {
+        self.match_of(stage)
+            .is_some_and(|(m, ..)| !m.rules.open_ended && m.stages.len() <= 1)
     }
 
     /// Stage `stage`'s standings as its results show them
@@ -6998,6 +7058,7 @@ impl RoomClient {
                 l.authority.live_mut().set_me(id);
             }
         }
+        self.ask_goals();
         answer
     }
 
@@ -7531,6 +7592,24 @@ mod tests {
         assert!(order.cpus.iter().all(|c| c.level == 4));
     }
 
+    /// The skin song select readies ahead is told of the shocks as the
+    /// stage's order then says, with attacks and without.
+    #[test]
+    fn the_stage_picked_now_has_shocks_as_its_order_says() {
+        for attacks in [true, false] {
+            let mut room = RoomClient::new(0, 1);
+            let mut rules = room.rules().clone();
+            rules.set_attacks(attacks);
+            room.save_rules(rules).unwrap();
+            assert_eq!(room.stage_may_have_shocks(), attacks);
+            let s = song("a");
+            room.pick(&s, &s.charts[0]).unwrap();
+            assert_eq!(room.stage_may_have_shocks(), attacks);
+            let order = room.take_stage_order().unwrap();
+            assert_eq!(order.may_have_shocks(), attacks);
+        }
+    }
+
     #[test]
     fn a_failed_preparation_is_reported_and_withdrawing_lets_the_host_pick_again() {
         let mut room = RoomClient::new(0, 1);
@@ -7689,6 +7768,35 @@ mod tests {
         assert_eq!(room.next_pick_number(), 1, "the next match's first");
         play(&mut room, true, true);
         assert_eq!(room.state().history.len(), 1);
+    }
+
+    /// A stage is its match's only one as its table says it: of a match of
+    /// one stage, of three, and of an open-ended one's first.
+    #[test]
+    fn a_stage_is_its_match_s_only_one_as_its_table_says() {
+        for (stages, open_ended, only) in [(1, false, true), (3, false, false), (1, true, false)] {
+            let mut room = RoomClient::new(0, 1);
+            let rules = MatchRules {
+                stages,
+                open_ended,
+                ..room.rules().clone()
+            };
+            room.save_rules(rules).unwrap();
+            let s = song("a");
+            room.pick(&s, &s.charts[0]).unwrap();
+            let order = room.take_stage_order().unwrap();
+            prepare(&mut room);
+            room.set_ready(true).unwrap();
+            room.tick(3_000);
+            let table = room.stage_table(order.stage).expect("its table");
+            let said = !table.open_ended && table.of <= 1;
+            assert_eq!(said, only, "{stages} {open_ended}");
+            assert_eq!(
+                room.is_only_stage(order.stage),
+                only,
+                "{stages} {open_ended}"
+            );
+        }
     }
 
     /// Each stage's table of a three-stage match with ties: its totals and

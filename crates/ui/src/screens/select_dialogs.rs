@@ -12,8 +12,9 @@ use ddi_l10n::UiText;
 use ddi_l10n::msg::common;
 use ddi_l10n::msg::select as msg;
 
+use super::code_plate::{self, Copied};
 use super::data::{ImportView, Notice, PackEntry, Platform, PlayRow, ShareState, ShareView};
-use super::dialog::{button, button_rows, dialog_body, dialog_root, shell, wrap_lines};
+use super::dialog::{button, button_rows, dialog_body, fitted_dialog, shell, wrap_lines};
 use super::select::NOTICE_LINK;
 use super::select::{IMPORT_CHANGED, SHARE_CHANGED, SelectCall, ShellFn};
 use super::{Env, left};
@@ -64,7 +65,6 @@ pub struct ManageDialog {
     what: Manage,
     step: Step,
     shell: Option<ShellFn>,
-    screen: [f32; 2],
     /// An import runs: nothing is removed or read again until it ends
     /// (removing clears up shared files the import may be writing).
     busy: bool,
@@ -81,7 +81,6 @@ impl ManageDialog {
             what,
             step,
             shell,
-            screen: super::DESIGN,
             busy,
         }
     }
@@ -213,10 +212,9 @@ impl Screen for ManageDialog {
     }
 
     fn build(&mut self, cx: &mut Cx) -> Actor {
-        let vp = cx.viewport().screen;
-        self.screen = [vp.width, vp.height];
+        let (screen, scale, _) = super::compact_fit(&self.env, cx.viewport().screen);
         let env = self.env.clone();
-        let w = 560.0_f32.min(self.screen[0] - 32.0);
+        let w = 560.0_f32.min(screen[0] - 32.0);
         let (title, body) = self.texts();
         let body = wrap_lines(&body, w - 48.0, 14.0);
         // The buttons in one row, or in rows of two when they do not fit.
@@ -231,10 +229,10 @@ impl Screen for ManageDialog {
         let per_row = if needed <= room { n.max(1) } else { 2 };
         let rows = n.div_ceil(per_row);
         let h = 110.0 + body.len() as f32 * 18.0 + rows as f32 * 50.0;
-        let (mut children, [x, y]) = shell(&env, self.screen, [w, h], &title);
+        let (mut children, [x, y]) = shell(&env, screen, [w, h], &title);
         dialog_body(&env, &mut children, &body, [x, y], w, |_| "Muted");
         children.extend(button_rows(&env, &buttons, per_row, [x, y, w, h], 200.0));
-        dialog_root(children)
+        fitted_dialog(children, screen, h, scale)
     }
 
     fn focusables(&self) -> Vec<Focusable> {
@@ -337,7 +335,7 @@ fn offered_expiries() -> &'static [&'static str] {
 
 /// Share… (plan `shared-songs`): how long the link lives,
 /// then the upload as the shell reports it ([`SHARE_CHANGED`]), then
-/// the link to copy or open.
+/// the link to copy (said only where the clipboard refused it) or open.
 pub struct ShareDialog {
     env: Env,
     pack: String,
@@ -349,6 +347,8 @@ pub struct ShareDialog {
     shell: Option<ShellFn>,
     /// The expiry was chosen: the upload's state shows from now on.
     started: bool,
+    /// What became of the last press of Copy.
+    copied: Copied,
 }
 
 impl ShareDialog {
@@ -368,6 +368,7 @@ impl ShareDialog {
             view,
             shell,
             started: false,
+            copied: Copied::default(),
         }
     }
 
@@ -470,13 +471,12 @@ impl Screen for ShareDialog {
     }
 
     fn build(&mut self, cx: &mut Cx) -> Actor {
-        let vp = cx.viewport().screen;
-        let screen = [vp.width, vp.height];
+        let (screen, scale, _) = super::compact_fit(&self.env, cx.viewport().screen);
         let env = self.env.clone();
         let w = 560.0_f32.min(screen[0] - 32.0);
         let (title, lines) = self.texts();
         let link = matches!(self.state(), ShareState::Done);
-        let body: Vec<String> = lines
+        let mut body: Vec<String> = lines
             .iter()
             .enumerate()
             .flat_map(|(i, l)| {
@@ -488,6 +488,10 @@ impl Screen for ShareDialog {
                 }
             })
             .collect();
+        let refusal = body.len();
+        if self.copied.refused() {
+            body.extend(wrap_lines(&code_plate::refusal(), w - 48.0, 14.0));
+        }
         let buttons = self.buttons();
         let n = buttons.len();
         let per_row = if n > 3 { 3 } else { n.max(1) };
@@ -495,12 +499,18 @@ impl Screen for ShareDialog {
         let h = 110.0 + body.len() as f32 * 18.0 + rows as f32 * 50.0;
         let (mut children, [x, y]) = shell(&env, screen, [w, h], &title);
         dialog_body(&env, &mut children, &body, [x, y], w, |i| {
-            if link && i == 1 { "Text" } else { "Muted" }
+            if i >= refusal {
+                "Accent"
+            } else if link && i == 1 {
+                "Text"
+            } else {
+                "Muted"
+            }
         });
         children.extend(button_rows(&env, &buttons, per_row, [x, y, w, h], 200.0));
         // The buttons by name, for the debug state's rects.
         env.state.borrow_mut().page_items = buttons.iter().map(|(n, _, _)| n.to_string()).collect();
-        dialog_root(children)
+        fitted_dialog(children, screen, h, scale)
     }
 
     fn focusables(&self) -> Vec<Focusable> {
@@ -520,6 +530,9 @@ impl Screen for ShareDialog {
                 *root = self.build(cx);
                 root.finish_tweening();
             }
+        } else if self.copied.heard(m, cx.time()) {
+            *root = self.build(cx);
+            root.finish_tweening();
         }
     }
 
@@ -528,7 +541,11 @@ impl Screen for ShareDialog {
             Input::Activate { name } => {
                 match name.as_str() {
                     "Cancel" => cx.close(true),
-                    "Copy" => cx.request(UiRequest::CopyText(self.view.borrow().link.clone())),
+                    "Copy" => {
+                        let link = self.view.borrow().link.clone();
+                        cx.request(self.copied.press(link));
+                        self.rebuild(root, cx);
+                    }
                     "Open" => cx.request(UiRequest::OpenUrl(self.view.borrow().link.clone())),
                     name if name.starts_with("Expiry.") && !self.started => {
                         let word = name.trim_start_matches("Expiry.");
@@ -597,6 +614,8 @@ pub struct ImportDialog {
     lines: Vec<(bool, String)>,
     list: List,
     screen: [f32; 2],
+    /// The layout's zoom ([`super::compact_fit`]).
+    zoom: f32,
     rect: [f32; 4],
     /// What the status line says in place of the import's (a picker
     /// asked for outside a gesture).
@@ -627,6 +646,7 @@ impl ImportDialog {
             lines: Vec::new(),
             list: List::new(ListConfig::new("Report", [0.0, 0.0, 1.0, 1.0]), &Lines(&[])),
             screen: super::DESIGN,
+            zoom: 1.0,
             rect: [0.0; 4],
             error: None,
             new_song: false,
@@ -806,8 +826,7 @@ impl Screen for ImportDialog {
 
     fn build(&mut self, cx: &mut Cx) -> Actor {
         self.env.state.borrow_mut().import_open = true;
-        let vp = cx.viewport().screen;
-        self.screen = [vp.width, vp.height];
+        (self.screen, self.zoom, _) = super::compact_fit(&self.env, cx.viewport().screen);
         let w = 760.0_f32.min(self.screen[0] - 32.0);
         let h = (self.screen[1] - if self.screen[1] < 480.0 { 16.0 } else { 80.0 }).min(620.0);
         let (mut children, [x, y]) = shell(&self.env, self.screen, [w, h], &msg::import_title());
@@ -842,7 +861,7 @@ impl Screen for ImportDialog {
             140.0,
             "Button",
         ));
-        dialog_root(children)
+        fitted_dialog(children, self.screen, h, self.zoom)
     }
 
     fn focusables(&self) -> Vec<Focusable> {
@@ -904,6 +923,7 @@ impl Screen for ImportDialog {
     }
 
     fn input(&mut self, input: &Input, root: &mut Actor, cx: &mut Cx) -> Handled {
+        let input = &*super::in_layout(input, self.zoom);
         let busy = self.view.borrow().running.is_some();
         match input {
             Input::Activate { name } => {
@@ -993,16 +1013,11 @@ impl Drop for ImportDialog {
 pub struct NoticesDialog {
     env: Env,
     notices: Vec<Notice>,
-    screen: [f32; 2],
 }
 
 impl NoticesDialog {
     pub fn new(env: Env, notices: Vec<Notice>) -> NoticesDialog {
-        NoticesDialog {
-            env,
-            notices,
-            screen: super::DESIGN,
-        }
+        NoticesDialog { env, notices }
     }
 
     fn links(&self) -> Vec<(usize, String)> {
@@ -1024,10 +1039,9 @@ impl Screen for NoticesDialog {
     }
 
     fn build(&mut self, cx: &mut Cx) -> Actor {
-        let vp = cx.viewport().screen;
-        self.screen = [vp.width, vp.height];
+        let (screen, scale, _) = super::compact_fit(&self.env, cx.viewport().screen);
         let env = self.env.clone();
-        let w = 640.0_f32.min(self.screen[0] - 32.0);
+        let w = 640.0_f32.min(screen[0] - 32.0);
         let mut lines: Vec<(String, bool)> = Vec::new();
         for n in &self.notices {
             for l in wrap_lines(&n.text, w - 48.0, 14.0) {
@@ -1037,8 +1051,8 @@ impl Screen for NoticesDialog {
         }
         let links = self.links();
         let h = (100.0 + lines.len() as f32 * 18.0 + links.len() as f32 * 48.0 + 40.0)
-            .min(self.screen[1] - 16.0);
-        let (mut children, [x, y]) = shell(&env, self.screen, [w, h], &msg::notices_title());
+            .min(screen[1] - 16.0);
+        let (mut children, [x, y]) = shell(&env, screen, [w, h], &msg::notices_title());
         for (i, (line, error)) in lines.iter().enumerate() {
             let mut t = env.text(
                 &format!("Line{i}"),
@@ -1063,7 +1077,7 @@ impl Screen for NoticesDialog {
             by += 48.0;
         }
         children.push(super::dialog::foot_button(&env, "Close", &common::close(), [x, y, w, h]));
-        dialog_root(children)
+        fitted_dialog(children, screen, h, scale)
     }
 
     fn focusables(&self) -> Vec<Focusable> {
@@ -1300,17 +1314,21 @@ pub(crate) fn button_lines(
     (lines, widths)
 }
 
-/// [`button_lines`]' buttons, the last line `bottom` high, from `x`.
+/// [`button_lines`]' buttons, the last line `bottom` high, from `x`; one
+/// alone on a line under others ends at `right`.
 pub(crate) fn place_button_lines(
     env: &Env,
     buttons: &[(&'static str, String, &'static str)],
     (lines, widths): &(Vec<Vec<usize>>, Vec<f32>),
-    [x, bottom]: [f32; 2],
+    [x, right, bottom]: [f32; 3],
 ) -> Vec<Actor> {
     let mut out = Vec::new();
     for (l, line) in lines.iter().enumerate() {
         let by = bottom - (lines.len() - 1 - l) as f32 * 50.0;
-        let mut bx = x;
+        let mut bx = match line[..] {
+            [i] if l > 0 => right - widths[i],
+            _ => x,
+        };
         for &i in line {
             let (name, label, kind) = &buttons[i];
             out.push(button(
@@ -1450,7 +1468,9 @@ impl PlaysDialog {
             UiText::data(&r.mods).into()
         };
         let mut b = env.text("", &mods, 12.0, 400, "Muted");
-        look::ellipsized(&mut b, w - 190.0);
+        // Upright, where the row is narrow, only the lamp's own room is left.
+        let upright = self.screen[1] > self.screen[0];
+        look::ellipsized(&mut b, w - if upright { 90.0 } else { 190.0 });
         // The ruleset's readouts.
         let score = if r.pending {
             format!("{} {} …", r.grade, r.score)
@@ -1485,8 +1505,8 @@ impl Screen for PlaysDialog {
     }
 
     fn build(&mut self, cx: &mut Cx) -> Actor {
-        let vp = cx.viewport().screen;
-        self.screen = [vp.width, vp.height];
+        let scale;
+        (self.screen, scale, _) = super::compact_fit(&self.env, cx.viewport().screen);
         let n = self.per_page();
         self.paged.settle(self.rows.len(), n);
         let env = self.env.clone();
@@ -1532,7 +1552,7 @@ impl Screen for PlaysDialog {
             &env,
             &buttons,
             &lines,
-            [x + 24.0, y + h - 30.0],
+            [x + 24.0, x + w - 24.0, y + h - 30.0],
         ));
         self.publish();
         // At first Start watches the chosen play.
@@ -1543,7 +1563,7 @@ impl Screen for PlaysDialog {
                 "Watch"
             });
         }
-        dialog_root(children)
+        fitted_dialog(children, self.screen, h, scale)
     }
 
     fn focusables(&self) -> Vec<Focusable> {
@@ -1630,7 +1650,6 @@ pub struct VolumeDialog {
     env: Env,
     shell: Option<ShellFn>,
     volume: Volume,
-    screen: [f32; 2],
 }
 
 /// The dialog's control.
@@ -1643,7 +1662,6 @@ impl VolumeDialog {
             env,
             shell,
             volume: Volume::new(VOLUME_DIALOG_CONTROL, gain).slider_shown(),
-            screen: super::DESIGN,
         }
     }
 
@@ -1674,12 +1692,11 @@ impl Screen for VolumeDialog {
     }
 
     fn build(&mut self, cx: &mut Cx) -> Actor {
-        let vp = cx.viewport().screen;
-        self.screen = [vp.width, vp.height];
+        let (screen, scale, _) = super::compact_fit(&self.env, cx.viewport().screen);
         let env = self.env.clone();
-        let w = 280.0_f32.min(self.screen[0] - 32.0);
-        let h = 360.0_f32.min(self.screen[1] - 16.0);
-        let (mut children, [x, y]) = shell(&env, self.screen, [w, h], &msg::more_volume());
+        let w = 280.0_f32.min(screen[0] - 32.0);
+        let h = 360.0_f32.min(screen[1] - 16.0);
+        let (mut children, [x, y]) = shell(&env, screen, [w, h], &msg::more_volume());
         let muted: String = ddi_l10n::msg::prompt::sound_muted().into();
         let mut t = env.text("SoundMuted", &muted, 13.0, 400, "Muted");
         look::ellipsized(&mut t, w - 48.0);
@@ -1687,7 +1704,7 @@ impl Screen for VolumeDialog {
         children.push(left(t, x + 24.0, y + 58.0));
         children.push(self.volume.build_at([x + w / 2.0, y + 96.0], &*env.look, cx));
         children.push(super::dialog::foot_button(&env, "Close", &common::close(), [x, y, w, h]));
-        dialog_root(children)
+        fitted_dialog(children, screen, h, scale)
     }
 
     fn focusables(&self) -> Vec<Focusable> {

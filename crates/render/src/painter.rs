@@ -517,7 +517,7 @@ impl Gpu {
             format: self.format,
             blend: Some(crate::textured::blend_state(key.0)),
             write_mask: wgpu::ColorWrites::ALL,
-            depth_stencil: key.1.map(stencil::state),
+            depth_stencil: key.1.map(|kind| stencil::state(device, kind)),
         }
         .make(device);
         self.pipelines.insert(key, p);

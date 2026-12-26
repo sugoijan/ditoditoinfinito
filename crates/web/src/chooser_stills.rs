@@ -233,8 +233,8 @@ pub(crate) fn follow_ahead(gfx: &Gfx, ui: &mut ddi_ui::Ui, env: &ddi_ui::screens
             let scale = ui.viewport().scale;
             crate::web::screen::with_painter(gfx, |p| {
                 for (source, side) in &images {
-                    let side = ddi_ui::textures::drawn_side(*side) * scale;
-                    p.load_texture(ddi_render::texture_cache::TextureKey::drawn(source.as_str(), side));
+                    let image = ddi_ui::textures::TextureSource::drawn(source.as_str(), *side);
+                    p.load_texture(ddi_shell::image_key(&image, scale));
                 }
             });
         }

@@ -124,12 +124,10 @@ pub(crate) async fn bundled() -> Result<Vec<StoredSkin>, String> {
         return Ok(with_session_stops(skins));
     }
     // Revalidated each session: the files' hashes in it name them.
-    let index = match crate::songs::fetch_text_fresh("noteskins/index.json").await {
-        Ok(text) => serde_json::from_str::<ddi_noteskin::bundled::Index>(&text)
-            .map_err(|e| format!("noteskins/index.json: {e}")),
-        Err(e) => Err(e),
-    };
-    let index = index?;
+    let path = "noteskins/index.json";
+    let text = crate::songs::fetch_text_fresh(path).await?;
+    let index: ddi_noteskin::bundled::Index =
+        serde_json::from_str(&text).map_err(|e| format!("{path}: {e}"))?;
     BUNDLED_HASHES.with_borrow_mut(|h| {
         for b in &index.skins {
             for (f, hash) in b.folder.files.iter().zip(&b.hashes) {
@@ -798,12 +796,13 @@ async fn decode(
     // load of it may have kept (`noteskin_cache`).
     let owner = stored.first().map(StoredSkin::key).unwrap_or_default();
     crate::noteskin_cache::take_reused();
-    // Component files: their components read, every part drawn as an SVG
-    // of its own with the others below (`ddi_noteskin::component`).
+    // Component files: their components read, every part of those the
+    // skin asked for drawn as an SVG of its own with the others below
+    // (`ddi_noteskin::component`).
     // Each with its text's hash, known for a component file's parts once
     // they are read (`noteskin_cache::part_documents`).
     let mut generated: Vec<(usize, String, Rc<str>, Option<String>)> = Vec::new();
-    for (i, path) in sizes.take_asked_components() {
+    for ((i, path), ids) in sizes.take_asked_components() {
         turns.turn().await;
         let Some(skin) = stored.get(i) else {
             continue;
@@ -817,7 +816,8 @@ async fn decode(
             generated.extend(
                 read.documents
                     .iter()
-                    .map(|(p, doc, hash)| (i, p.clone(), doc.clone(), Some(hash.clone()))),
+                    .filter(|p| ids.contains(&p.component))
+                    .map(|p| (i, p.path.clone(), p.document.clone(), Some(p.hash.clone()))),
             );
             Ok(read.components.clone())
         });
@@ -1033,7 +1033,7 @@ async fn decode(
                     );
                 }
                 by_browser += 1;
-                crate::web::image::rasterise_svg(&text, at)
+                crate::web::image::rasterize_svg(&text, at)
                     .await
                     .map(|b| (b, Outcome::ByBrowser))
             }
@@ -1123,7 +1123,7 @@ fn drawing(owner: &str, hash: &str, text: &str, at: (u32, u32)) -> Option<Drawin
         });
     }
     Some(Drawing {
-        promise: crate::web::svg::rasterise(text.to_string(), at),
+        promise: crate::web::svg::rasterize(text.to_string(), at),
         keep: Some(key),
     })
 }
@@ -1190,11 +1190,9 @@ async fn svg_text(blob: &Blob) -> Result<(Rc<str>, String, ddi_noteskin::svg::Ch
     if blob.size() > ddi_noteskin::svg::MAX_SVG as f64 {
         return Err("the SVG is too large".into());
     }
-    let text = wasm_bindgen_futures::JsFuture::from(blob.text())
+    let text = crate::web::files::blob_text(blob)
         .await
-        .map_err(|_| "the SVG could not be read")?
-        .as_string()
-        .ok_or("the SVG could not be read")?;
+        .map_err(|_| "the SVG could not be read")?;
     // Checked once a session by its text (round VF: every variant of a
     // skin Settings readies reads the same files).
     let hash = ddi_noteskin::report::hash(text.as_bytes());

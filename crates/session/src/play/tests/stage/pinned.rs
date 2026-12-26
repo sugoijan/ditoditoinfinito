@@ -176,13 +176,15 @@ fn outcome_line(o: &crate::battle::StageOutcome) -> String {
 /// A stage's outcome as its trace keeps it: as it was pinned, without the
 /// player's marks (round A1: the field came after the pins, kept for the
 /// stage's results and pinned by `marks.rs`'s tests), so that a pin
-/// moving says the stage itself moved.
+/// moving says the stage itself moved; and without their own play as the
+/// Battle goals read it, which `goals.rs` tests.
 pub(super) fn outcome_traced(o: &crate::battle::StageOutcome) -> String {
     let o = crate::battle::StageOutcome {
         marks: Vec::new(),
+        own: None,
         ..o.clone()
     };
-    format!("{o:?}").replacen(", marks: []", "", 1)
+    format!("{o:?}").replacen(", marks: [], own: None", "", 1)
 }
 
 /// A stage's pin as its file keeps it: its name, its trace's digest and

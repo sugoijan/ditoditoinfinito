@@ -27,7 +27,7 @@ use js_sys::{Array, ArrayBuffer, Float32Array, Object, Promise, Reflect, Uint8Ar
 use wasm_bindgen::JsCast;
 use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::JsFuture;
-use web_sys::{AudioBuffer, BaseAudioContext, Event, MessageEvent, Worker};
+use web_sys::{AudioBuffer, BaseAudioContext, Worker};
 
 use super::js_err;
 
@@ -94,21 +94,6 @@ enum State {
     Done(Result<JsValue, String>),
 }
 
-/// The worker, ended when dropped.
-struct Running {
-    worker: Worker,
-    _on_message: Closure<dyn FnMut(MessageEvent)>,
-    _on_error: Closure<dyn FnMut(Event)>,
-}
-
-impl Drop for Running {
-    fn drop(&mut self) {
-        self.worker.set_onmessage(None);
-        self.worker.set_onerror(None);
-        self.worker.terminate();
-    }
-}
-
 /// The module, fetched and compiled the first time.
 async fn module(url: &str) -> Result<WebAssembly::Module, String> {
     if let Some(m) = MODULE.with(|m| m.borrow().clone()) {
@@ -142,11 +127,9 @@ async fn in_worker(
         return Err("the decode is no longer wanted".into());
     }
     let state = Rc::new(RefCell::new(State::Starting));
-    let worker = Worker::new(&boot()?).map_err(|e| js_err("starting the Opus decoder", e))?;
-    let on_message = {
+    let on_data = {
         let state = Rc::clone(&state);
-        Closure::<dyn FnMut(MessageEvent)>::new(move |event: MessageEvent| {
-            let data = event.data();
+        move |data: JsValue| {
             let get = |k: &str| Reflect::get(&data, &JsValue::from_str(k)).ok();
             let next = if get("ready").is_some_and(|v| v.is_truthy()) {
                 State::Ready
@@ -156,25 +139,24 @@ async fn in_worker(
                 State::Done(Ok(data))
             };
             *state.borrow_mut() = next;
-        })
+        }
     };
     let on_error = {
         let state = Rc::clone(&state);
-        Closure::<dyn FnMut(Event)>::new(move |event: Event| {
-            event.prevent_default();
-            let detail = super::wasm_worker::error_detail(&event);
+        move |event: &web_sys::Event| {
+            let detail = super::wasm_worker::error_detail(event);
             *state.borrow_mut() = State::Done(Err(format!("the Opus decoder failed: {detail}")));
-        })
+        }
     };
-    worker.set_onmessage(Some(on_message.as_ref().unchecked_ref()));
-    worker.set_onerror(Some(on_error.as_ref().unchecked_ref()));
-    let running = Running {
-        worker,
-        _on_message: on_message,
-        _on_error: on_error,
-    };
-    super::wasm_worker::post_start(&running.worker, &glue, &wasm, &module)
-        .map_err(|e| js_err("starting the Opus decoder", e))?;
+    let running = super::wasm_worker::spawn(
+        &boot()?,
+        &glue,
+        &wasm,
+        &module,
+        "the Opus decoder",
+        on_data,
+        on_error,
+    )?;
     let began = js_sys::Date::now();
     let mut sent = false;
     let data = loop {

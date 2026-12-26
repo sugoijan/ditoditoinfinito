@@ -12,6 +12,10 @@ errors-unreadable = データを読み取れませんでした（{ $detail }）
 
 errors-unsupported = この環境では対応していません（{ $detail }）
 
+errors-files-refused = ブラウザーがファイルの保存を許可しませんでした（プライベートウィンドウで起こることがあります）
+
+errors-updated = ほかのタブでゲームが更新されました。このページを再読み込みしてください
+
 errors-load-no-song = この曲はライブラリーにありません
 
 errors-load-file = 「{ $file }」を読み取れません：{ $error }

@@ -133,8 +133,8 @@ pub struct Goal {
     pub min_timing: Option<Difficulty>,
     /// What the goal asks of DDI's Boos setting.
     pub boos: Boos,
-    /// Only a play at the song's own music rate or faster counts (1.0 or
-    /// more): the skill goals.
+    /// Only a play at the song's own music rate or faster counts (a finite
+    /// 1.0 or more): the skill goals.
     pub full_rate: bool,
     /// Archived: no longer granted, kept for whoever earned it.
     pub archived: bool,

@@ -59,6 +59,7 @@ use ddi_room::attacks::{AttackEvent, RosterSeat, SETTLEMENT, Settling, StageRost
 pub use ddi_room::attacks::{BlockReason, Targeting};
 use ddi_room::battle::decided;
 use ddi_room::{Entrant, Finisher, ParticipantId, Run, RunDetail, StageId};
+use ddi_ui::state::achievements::OwnStage;
 pub use ddi_ui::state::room::StageRules;
 pub use ddi_ui::state::room::AttackSummary;
 pub use ddi_ui::state::room::StageSetup;
@@ -215,12 +216,44 @@ pub struct StageOutcome {
     /// stage, where it could not (`PlaySession::take_stage_outcome` sets
     /// it; one quiet line on the stage's results).
     pub chat: Option<ddi_chat::live::Trouble>,
-    /// Round A1: the local player's battle marks, highest first, as their
-    /// play's end read them (`marks`; `PlaySession::take_stage_outcome`
-    /// sets them): kept by their own client for the stage's results,
-    /// never reported to the room. None for a play left, failed or
-    /// watched.
+    /// Round A1: the local player's battle marks, highest first: those
+    /// their play's end moment read ([`Battle::read_marks`]) that the play
+    /// still has. Kept by their own client for the stage's results, never
+    /// reported to the room. None for a play left, failed or watched.
     pub marks: Vec<ddi_library::announcer::BattleMark>,
+    /// The local player's own play as the Battle goals read it, beside
+    /// what the room confirms (`PlaySession::take_stage_outcome` sets it;
+    /// never reported to the room). None where they played none: a stage
+    /// watched, or left at its prompt.
+    pub own: Option<OwnStage>,
+}
+
+/// A moment of the battle for the local player, as its queue holds it
+/// ([`Battle::take_events`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BattleMoment {
+    /// An event, said by its own line.
+    Event(Event),
+    /// The last one standing of a stage of exactly two competitors at its
+    /// start (the local player and one other, a person or a CPU), decided
+    /// during the play with the local player its winner alone, where the
+    /// other's going out was a knockout of theirs (an attack they sent
+    /// active on them as they went out: [`marks::knockout`], never
+    /// guessed; read once this device knows it, [`KNOCKOUT_WAIT`]):
+    /// the knockout mark's line is said in the event's place (proposed
+    /// after review 8; the maintainer, 2026-12-20: "Knockout!" on a one
+    /// against one).
+    KnockoutStanding,
+}
+
+impl BattleMoment {
+    /// The event it is, whatever line says it.
+    pub fn event(self) -> Event {
+        match self {
+            BattleMoment::Event(e) => e,
+            BattleMoment::KnockoutStanding => Event::LastOneStanding,
+        }
+    }
 }
 
 /// An attack against the local player, as its warning shows it
@@ -427,6 +460,25 @@ const PLAY_OUT_STEPS: usize = 10_000;
 /// the checkpoint, whose run waits for the slowest.
 const PLAY_OUT_PAST: f64 = 0.001;
 
+/// How long the win's line of a stage of two waits at most to know
+/// whether it was a knockout (song seconds from the decision; PROPOSED):
+/// practice for a frame or two only ([`Battle::knockout_known`]), an
+/// online stage for the news of the other's going out. The room's
+/// decision overtakes the frame that tells it, by up to a tick of the
+/// room's, and the checkpoints up to it by up to their reports' deadline
+/// (`LiveRules::report_deadline_ms`, 750 ms).
+const KNOCKOUT_WAIT: f64 = 1.0;
+
+/// The local player's win of a stage of two, its line not said yet
+/// ([`Battle::say_win`]).
+#[derive(Clone, Copy)]
+struct HeldWin {
+    /// The other competitor.
+    other: ParticipantId,
+    /// When the stage was decided (judged song seconds).
+    since: f64,
+}
+
 /// The opponents of a stage being played.
 pub struct Battle {
     setup: StageSetup,
@@ -472,9 +524,14 @@ pub struct Battle {
     /// and when the stage was decided, as this device ran it.
     last_standing_at: Option<f64>,
     settled_at: Option<f64>,
-    /// The stage, of two competitors at its start, was won during the
-    /// play by the local player's knockout ([`Battle::won_by_knockout`]).
-    knockout_won: bool,
+    /// The local player's marks as their play's end moment read them
+    /// ([`Battle::read_marks`]); none before it.
+    marks_read: Option<Vec<ddi_library::announcer::BattleMark>>,
+    /// The win of a stage of two whose line is still to be said, and
+    /// whether it was a knockout, read once for the line and the mark
+    /// ([`Battle::say_win`]).
+    held_win: Option<HeldWin>,
+    knockout: Option<bool>,
     /// The commitments since they were last taken, worded for a log.
     log: Vec<String>,
     /// The local player's attack moments since they were last taken
@@ -492,7 +549,7 @@ pub struct Battle {
     /// them: the competitors still in at the last frame, the local
     /// player's life in danger then, and whether its critical moment and
     /// its going out were told (each once a stage).
-    events: Vec<Event>,
+    events: Vec<BattleMoment>,
     live: usize,
     danger: Option<bool>,
     critical: bool,
@@ -1008,7 +1065,9 @@ impl Battle {
             settling: None,
             last_standing_at: None,
             settled_at: None,
-            knockout_won: false,
+            marks_read: None,
+            held_win: None,
+            knockout: None,
             log: Vec::new(),
             attack_moments: Vec::new(),
             seen: Vec::new(),
@@ -1376,6 +1435,7 @@ impl Battle {
     /// player is told, as practice's own decision tells it.
     fn settle_live(&mut self, human: Option<&Player>) -> Option<bool> {
         if self.decided.is_some() {
+            self.say_win(false);
             return None;
         }
         let human = human.filter(|_| self.competes());
@@ -1408,17 +1468,23 @@ impl Battle {
                 .is_some_and(|g| g.len() > 1 && g.iter().any(|f| f.participant == me));
         // Won alone during the play: the last one standing (plan
         // `announcer-revamp`, section 2.21, in place of stage won since
-        // step 2, its chain falling back on it). In a stage of two won by
-        // the player's knockout, by the knockout mark's own rule as this
-        // device knows it now, the knockout's line is said in its place
-        // ([`Battle::won_by_knockout`]).
+        // step 2, its chain falling back on it); in a stage of two the
+        // knockout's line where it was one ([`Battle::say_win`]).
         if won {
-            let two = ranking.iter().map(Vec::len).sum::<usize>() == 2;
-            self.knockout_won = two && marks::knockout(&self.sent());
-            self.events.push(Event::LastOneStanding);
+            let mut others = ranking.iter().flatten().filter(|f| f.participant != me);
+            if let (Some(other), None) = (others.next(), others.next()) {
+                self.held_win = Some(HeldWin {
+                    other: other.participant,
+                    since: self.now,
+                });
+                self.say_win(false);
+            } else {
+                self.events
+                    .push(BattleMoment::Event(Event::LastOneStanding));
+            }
         } else if shared {
-            self.events.retain(|e| *e != Event::Eliminated);
-            self.events.push(Event::StageDrawn);
+            self.events.retain(|m| m.event() != Event::Eliminated);
+            self.events.push(BattleMoment::Event(Event::StageDrawn));
         }
         match ranking.first().map(Vec::as_slice) {
             Some([one]) => {
@@ -1435,6 +1501,56 @@ impl Battle {
             None => Some(self.now),
         };
         won
+    }
+
+    /// The line of the local player's win of a stage of two, where it is
+    /// still to be said: the knockout's in the last one standing's place
+    /// where it was one, by the knockout mark's own rule, read once for
+    /// both ([`Battle::marks_now`]). It waits until this device knows
+    /// ([`Battle::knockout_known`]: practice within the judge's lag of
+    /// the decision, as a rule in its frame), [`KNOCKOUT_WAIT`] at most,
+    /// or is said now with what is known (`last`); once the marks are read
+    /// ([`Battle::read_marks`]) it goes by them and waits for nothing.
+    fn say_win(&mut self, last: bool) {
+        let Some(win) = self.held_win else {
+            return;
+        };
+        let known = last || self.knockout.is_some() || self.knockout_known(win.other);
+        if !known && self.now - win.since < KNOCKOUT_WAIT {
+            return;
+        }
+        self.held_win = None;
+        let knockout = self
+            .knockout
+            .unwrap_or_else(|| marks::knockout(&self.sent()));
+        self.knockout = Some(knockout);
+        self.events.push(if knockout {
+            BattleMoment::KnockoutStanding
+        } else {
+            BattleMoment::Event(Event::LastOneStanding)
+        });
+    }
+
+    /// Whether this device knows all that says if `other`, out of the
+    /// stage as it was decided, was knocked out: when they went out
+    /// ([`Battle::out_us_of`]: under Play on known while they play on) and
+    /// every attack committed up to then, or that they ended without going
+    /// out. In practice, judged here, only a checkpoint up to then may
+    /// still have to run ([`Battle::checkpoint_due_by`]). Always where the
+    /// stage has no attacks.
+    fn knockout_known(&self, other: ParticipantId) -> bool {
+        let out = self.out_us_of(other);
+        let Some(l) = self.live_attacks() else {
+            return out.is_none_or(|out| !self.checkpoint_due_by(out as f64 / 1e6));
+        };
+        match (out, cpu_in(&self.seats, other)) {
+            (Some(out), _) => l.knows_attacks_to(out),
+            (None, Some(s)) => s.drive.as_ref().is_some_and(|d| d.end().is_some()),
+            (None, None) => l
+                .seats
+                .iter()
+                .any(|r| r.participant == other && r.end.is_some()),
+        }
     }
 
     /// The stage decided with `ranking` (`drawn`: by a final attack's
@@ -1584,16 +1700,20 @@ impl Battle {
         if self.remote_live.is_some() {
             return self.advance_live(t, Some(human), judged);
         }
+        // The decided winner finishing the song stays in, their gauge
+        // emptied or not, as a CPU that won does ([`Seat::out_at`]): a
+        // checkpoint still due from before the decision runs.
+        let won = self.won();
         if let Some(a) = self.attacks.as_mut() {
             a.judged(self.setup.me, judged);
-            if let Some(at) = human.gauge_failed_at() {
+            if let Some(at) = human.gauge_failed_at().filter(|_| !won) {
                 a.out_at(self.setup.me, at);
             }
         }
         self.step_cpus(t);
         // Out of the stage (by life, or left): nothing more is put into
         // their play.
-        if self.me_in(human) {
+        if won || self.me_in(human) {
             self.run_attacks(Some(human));
         } else {
             self.run_attacks(None);
@@ -1849,8 +1969,9 @@ impl Battle {
     /// The attack checkpoints every competitor still in has been judged
     /// past (the slowest judge decides, whatever the frames; one whose
     /// play is over has been judged to its end), and their commitments
-    /// delivered: into `human`'s play where it is given (not after the
-    /// play: it is out then), into a CPU's and onto its field.
+    /// delivered: into `human`'s play where it is given (while they are
+    /// in: not once out, nor after the play), into a CPU's and onto its
+    /// field.
     fn run_attacks(&mut self, mut human: Option<&mut Player>) {
         let Some(a) = self.attacks.as_mut() else {
             return;
@@ -1865,7 +1986,6 @@ impl Battle {
         };
         let until = human
             .as_deref()
-            .filter(|h| h.gauge_failed_at().is_none())
             .map(judged_to)
             .into_iter()
             .chain(
@@ -1988,6 +2108,7 @@ impl Battle {
     /// play (none: a watcher's stage, the CPUs alone).
     fn settle(&mut self, human: Option<&Player>) -> Option<bool> {
         if self.decided.is_some() {
+            self.say_win(false);
             return None;
         }
         let human = human.filter(|_| self.competes());
@@ -2274,20 +2395,20 @@ impl Battle {
         };
         if out && !self.out {
             self.out = true;
-            self.events.push(Event::Eliminated);
+            self.events.push(BattleMoment::Event(Event::Eliminated));
         } else if in_stage {
             // Entering danger, not in it from the start (a gauge of one
             // life is in danger throughout: nothing crosses).
             if danger && self.danger == Some(false) && !self.critical && !decided {
                 self.critical = true;
-                self.events.push(Event::LifeCritical);
+                self.events.push(BattleMoment::Event(Event::LifeCritical));
             }
             if let Some(n) = milestone(live, self.live) {
-                self.events.push(Event::Survivors(n));
+                self.events.push(BattleMoment::Event(Event::Survivors(n)));
             }
         } else if let Some(n) = milestone(live, self.live) {
             // Watching (never in, or out of it since an earlier frame).
-            self.events.push(Event::Survivors(n));
+            self.events.push(BattleMoment::Event(Event::Survivors(n)));
         }
         // Who went out, for someone watching.
         if !in_stage {
@@ -2322,7 +2443,7 @@ impl Battle {
     }
 
     /// The battle's events since the last call, in the order they came.
-    pub fn take_events(&mut self) -> Vec<Event> {
+    pub fn take_events(&mut self) -> Vec<BattleMoment> {
         std::mem::take(&mut self.events)
     }
 
@@ -2338,18 +2459,6 @@ impl Battle {
             r.first()
                 .is_some_and(|g| g.len() == 1 && g[0].participant == self.setup.me)
         })
-    }
-
-    /// The stage, of exactly two competitors at its start (the local
-    /// player and one other, a person or a CPU), was decided during the
-    /// play with the local player its winner alone, and the other's going
-    /// out was a knockout of theirs (an attack they sent active on them as
-    /// they went out: [`marks::knockout`], read from what this device knew
-    /// as the stage was decided, never guessed). Its last one standing
-    /// says the knockout mark's line in its place (proposed after review
-    /// 8; the maintainer, 2026-12-20: "Knockout!" on a one against one).
-    pub fn won_by_knockout(&self) -> bool {
-        self.knockout_won
     }
 
     /// The attack ledger, where the battle has attacks.
@@ -2606,6 +2715,11 @@ impl Battle {
             .map(|(targeting, reason)| Waiting { targeting, reason })
     }
 
+    /// The stage is played with attacks.
+    pub fn has_attacks(&self) -> bool {
+        self.setup.battle.attacks()
+    }
+
     /// The local player's attack policy as they have it now, where the
     /// battle has attacks: what the label by the power bar says (none
     /// once out or after a confirmed win, as the bar).
@@ -2820,6 +2934,9 @@ impl Battle {
     /// stage was decided).
     pub fn outcome(&mut self, human: &Player, quit: bool) -> StageOutcome {
         let watched = !self.competes();
+        // The marks go by `quit` as given (the play left or interrupted),
+        // before a forfeit widens it.
+        let marked = !quit && !watched;
         let quit = quit || self.forfeit.is_some();
         // A live stage's stream ends before the run reported with it.
         if let Some(l) = self.remote_live.as_mut()
@@ -2883,6 +3000,11 @@ impl Battle {
         } else {
             self.attack_summary(human)
         };
+        let marks = if marked {
+            self.marks_kept(human)
+        } else {
+            Vec::new()
+        };
         if self.decided.is_some() {
             // Under Play on (revision 15) the failed placed by their
             // final scores ([`Battle::final_ranking`]).
@@ -2898,7 +3020,8 @@ impl Battle {
                 summary,
                 watched,
                 chat: None,
-                marks: Vec::new(),
+                marks,
+                own: None,
             };
         }
         let (ranking, drawn) = self.rank_now(&self.entrants_as((!watched).then_some(mine)));
@@ -2916,7 +3039,8 @@ impl Battle {
             }),
             watched,
             chat: None,
-            marks: Vec::new(),
+            marks,
+            own: None,
         }
     }
 
@@ -2966,6 +3090,57 @@ impl Battle {
         Some(summary)
     }
 
+    /// The local player's battle marks now ([`marks`], the highest first),
+    /// from their own play `human`: none where they do not compete (a
+    /// watched stage), where the play failed (as its end tells it: its
+    /// fail, DDI's Failed lamp), or outside DDI (no lamp to tell). The one
+    /// way to ask who has which: [`marks::earned`] reads the feats alone.
+    pub fn marks_now(&self, human: &Player) -> Vec<ddi_library::announcer::BattleMark> {
+        use ddi_engine::rules::ddi::Lamp;
+        let has_any = self.competes()
+            && !human.failed()
+            && human
+                .results_brief()
+                .ddi
+                .is_some_and(|d| d.lamp != Lamp::Failed);
+        if has_any {
+            marks::earned(&self.mark_facts(human))
+        } else {
+            Vec::new()
+        }
+    }
+
+    /// Reads the local player's marks ([`Battle::marks_now`]) at their
+    /// play's end moment, once: what the announcer's end is told with
+    /// ([`Battle::marks_read`]) and, of them, what the stage's outcome
+    /// keeps. A win's line still waiting is said now; where the stage is
+    /// not decided yet, its line will go by the knockout read here.
+    pub fn read_marks(&mut self, human: &Player) {
+        use ddi_library::announcer::BattleMark;
+        self.say_win(true);
+        let marks = self.marks_now(human);
+        self.knockout
+            .get_or_insert(marks.contains(&BattleMark::Knockout));
+        self.marks_read = Some(marks);
+    }
+
+    /// The marks as the play's end moment read them ([`Battle::read_marks`];
+    /// none before it).
+    pub fn marks_read(&self) -> Option<&[ddi_library::announcer::BattleMark]> {
+        self.marks_read.as_deref()
+    }
+
+    /// Of the marks read at the play's end moment (none where it never
+    /// came), those the play still has as its outcome is made: one that
+    /// failed or stepped down after they were read, inside its last
+    /// second, keeps none it lost there, and none won there is added.
+    fn marks_kept(&self, human: &Player) -> Vec<ddi_library::announcer::BattleMark> {
+        let still = self.marks_now(human);
+        let mut marks = self.marks_read.clone().unwrap_or_default();
+        marks.retain(|m| still.contains(m));
+        marks
+    }
+
     /// What the local player's marks are read from at their play's end
     /// ([`marks`], plan `announcer-revamp`, section 2.23): their own play
     /// `human` (its steps, its battle shocks, its life), the attacks they
@@ -2982,25 +3157,16 @@ impl Battle {
                 .map(|s| (s.up, self.rung_height(s.rung)))
                 .collect(),
         });
-        // Read at the stage's end moment, up to a second before the play
-        // finishes: a shock due before its own end may still land.
-        let end = (!human.finished()).then(|| human.end_time());
         let shocks = human
             .hazards()
             .filter(|h| !h.mines().is_empty())
             .map(|h| {
                 let (hit, avoided) = h.counts();
-                let due = h
-                    .mines()
-                    .iter()
-                    .filter(|m| m.state == ddi_engine::battle::HazardState::Pending)
-                    .filter(|m| end.is_some_and(|end| m.seconds < end))
-                    .count();
                 marks::Shocks {
                     hit,
                     avoided,
                     pending: (h.mines().len() as u32).saturating_sub(hit + avoided),
-                    due: due as u32,
+                    due: marks::may_land(human),
                 }
             });
         // The life's record, from the play's start; a step down or an
@@ -3019,6 +3185,7 @@ impl Battle {
         };
         marks::Facts {
             sent,
+            knockout: self.knockout,
             climb,
             shocks,
             lowest_life,
@@ -3027,7 +3194,7 @@ impl Battle {
 
     /// The attacks the local player sent as this device has them now,
     /// each with when its recipient went out where it knows that: what
-    /// the knockout reads ([`Battle::mark_facts`], [`Battle::won_by_knockout`]).
+    /// the knockout reads ([`Battle::mark_facts`], [`Battle::say_win`]).
     fn sent(&self) -> Vec<marks::Sent> {
         let me = self.setup.me;
         self.attack_read().map_or_else(Vec::new, |read| {
@@ -3050,9 +3217,8 @@ impl Battle {
     /// clock the attacks are timed on (song µs: the ledger's, the room's
     /// online), where this device knows it: a CPU judged here, exactly; a
     /// person by their live stream's end (`StreamEnd::Out`, on the
-    /// room's clock) or, under Play on, its failed moment (on their own
-    /// clock, put back on the room's by their stream's shift), none while
-    /// their stream has not said either. A forfeit or a dropped
+    /// room's clock) or, under Play on, its failed moment (on the same),
+    /// none while their stream has not said either. A forfeit or a dropped
     /// connection is not going out.
     fn out_us_of(&self, p: ParticipantId) -> Option<i64> {
         use attacks::micros;
@@ -3067,7 +3233,7 @@ impl Battle {
             .find(|r| r.participant == p)?;
         match r.end {
             Some(ddi_room::live::StreamEnd::Out { at_us }) => Some(at_us),
-            _ => r.feed.failed_at().map(|t| micros(t) + r.shift_us),
+            _ => r.failed_us,
         }
     }
 
@@ -3154,6 +3320,9 @@ fn report_quietly(room: &mut RoomClient, outcome: StageOutcome) -> Reported {
     room.set_stage_summary(outcome.stage, outcome.summary);
     room.set_chat_trouble(outcome.stage, outcome.chat);
     room.set_stage_marks(outcome.stage, outcome.marks);
+    if let Some(own) = outcome.own {
+        room.set_own_stage(outcome.stage, own);
+    }
     let taken = room.saying_refusal(|room| {
         room.report_played(
             outcome.stage,
@@ -3265,6 +3434,7 @@ pub fn forfeit(
         watched: me.is_none(),
         chat: None,
         marks: Vec::new(),
+        own: None,
     })
 }
 

@@ -12,12 +12,24 @@ use crate::look::{self, Spec, call, quad_at};
 use crate::nav::{Focusable, vertical_chain};
 use crate::screen::{Cx, Handled, Input, Screen};
 
-/// The dimmed screen around a dialog, its panel and its title.
+/// The dimmed screen around a dialog, its panel and its title, cut to the
+/// panel (a song's or a pack's name in it may be longer).
 pub(crate) fn shell(
     env: &Env,
     screen: [f32; 2],
     size: [f32; 2],
     title: &str,
+) -> (Vec<Actor>, [f32; 2]) {
+    shell_titled(env, screen, size, title, true)
+}
+
+/// [`shell`], its title cut to the panel only where `cut` says so.
+pub(crate) fn shell_titled(
+    env: &Env,
+    screen: [f32; 2],
+    size: [f32; 2],
+    title: &str,
+    cut: bool,
 ) -> (Vec<Actor>, [f32; 2]) {
     let [w, h] = size;
     let x = (screen[0] - w) / 2.0;
@@ -30,6 +42,9 @@ pub(crate) fn shell(
     );
     let panel = env.component("Dialog", "Panel", &Spec::new(size, ""), "Panel", [x, y]);
     let mut t = env.text("Title", title, 18.0, 700, "Text");
+    if cut {
+        look::ellipsized(&mut t, w - 48.0);
+    }
     t = left(t, x + 24.0, y + 30.0);
     (vec![dim, panel, t], [x, y])
 }
@@ -267,8 +282,7 @@ impl Screen for ConfirmDialog {
     }
 
     fn build(&mut self, cx: &mut Cx) -> Actor {
-        let vp = cx.viewport().screen;
-        let screen = [vp.width, vp.height];
+        let (screen, scale) = super::dialog_fit(&self.env, cx.viewport().screen);
         let env = self.env.clone();
         let w = 520.0_f32.min(screen[0] - 32.0);
         let body = wrap_lines(&self.body, w - 48.0, 14.0);
@@ -286,7 +300,7 @@ impl Screen for ConfirmDialog {
         buttons.push(("Confirm", self.yes.clone(), "DangerButton"));
         let per_row = buttons.len();
         c.extend(button_rows(&env, &buttons, per_row, [x, y, w, h], 180.0));
-        dialog_root(c)
+        fitted_dialog(c, screen, h, scale)
     }
 
     fn focusables(&self) -> Vec<Focusable> {
@@ -552,20 +566,6 @@ pub struct Details {
     pub copy_text: String,
 }
 
-/// Where a [`DetailsDialog`]'s Copy is: what the shell said of it decides
-/// what the dialog says.
-#[derive(Copy, Clone, Debug, PartialEq, Eq)]
-enum Copying {
-    /// Not pressed yet.
-    Idle,
-    /// Pressed: the shell has not said yet.
-    Asked,
-    /// The text is on the clipboard (`request::TEXT_COPIED`).
-    Copied,
-    /// The clipboard refused it (`request::COPY_REFUSED`).
-    Refused,
-}
-
 /// The Details of something over Settings (round DW: a controller's,
 /// `options_pad_details`, and a source plugin's, `options_plugins`; and
 /// Troubleshooting's Diagnostics, `options_diagnostics`): its name, its
@@ -577,7 +577,11 @@ pub struct DetailsDialog {
     env: Env,
     layer: &'static str,
     details: Box<dyn Fn() -> Details>,
-    copying: Copying,
+    /// The copy whose answer is waited for.
+    copying: crate::request::Copying,
+    /// What the shell said of the last copy asked: whether the text is on
+    /// the clipboard. None before a press and until it is answered.
+    copied: Option<bool>,
 }
 
 impl DetailsDialog {
@@ -588,7 +592,8 @@ impl DetailsDialog {
             env,
             layer,
             details: Box::new(details),
-            copying: Copying::Idle,
+            copying: Default::default(),
+            copied: None,
         }
     }
 
@@ -596,7 +601,7 @@ impl DetailsDialog {
     /// the copy, a sentence saying so after them.
     fn said(&self) -> Details {
         let mut d = (self.details)();
-        if self.copying == Copying::Refused {
+        if self.copied == Some(false) {
             d.paragraphs
                 .push(Paragraph::new(common::copy_refused(), "Accent"));
         }
@@ -608,7 +613,7 @@ impl DetailsDialog {
         if let Some((label, _)) = &d.page {
             b.push(("Page", label.clone(), "Button"));
         }
-        let copied = self.copying == Copying::Copied;
+        let copied = self.copied == Some(true);
         b.push(("Copy", d.copy[usize::from(copied)].clone(), "Button"));
         b
     }
@@ -683,21 +688,14 @@ impl Screen for DetailsDialog {
                         }
                     }
                     "Copy" => {
-                        cx.request(crate::UiRequest::CopyText((self.details)().copy_text));
-                        self.copying = Copying::Asked;
+                        cx.request(self.copying.ask((self.details)().copy_text));
+                        self.copied = None;
                         *root = self.build(cx);
                         root.finish_tweening();
                         cx.focus("Copy");
                     }
                     _ => return Handled::No,
                 }
-                Handled::Yes
-            }
-            // The copy never reached the shell (the web: a controller's
-            // press gives the clipboard no gesture), so no answer will
-            // come: refused, said at once (review 9).
-            Input::NeedsGesture(crate::UiRequest::CopyText(_)) => {
-                self.answered(Copying::Refused, root, cx);
                 Handled::Yes
             }
             Input::Outside => {
@@ -709,25 +707,21 @@ impl Screen for DetailsDialog {
     }
 
     /// The shell's word on the copy asked: the button says Copied, or a
-    /// sentence says the clipboard refused it.
+    /// sentence says the clipboard refused it. An answer to another
+    /// request (an earlier press, another dialog's) is passed over: the
+    /// one waited for is still to come.
     fn message(&mut self, m: &crate::Message, root: &mut Actor, cx: &mut Cx) {
-        if self.copying != Copying::Asked {
-            return;
+        if let Some(copied) = self.copying.answered(m) {
+            self.answered(copied, root, cx);
         }
-        let said = match m.name.as_str() {
-            crate::request::TEXT_COPIED => Copying::Copied,
-            crate::request::COPY_REFUSED => Copying::Refused,
-            _ => return,
-        };
-        self.answered(said, root, cx);
     }
 }
 
 impl DetailsDialog {
-    /// The copy asked ended as `said`: built again saying so, the focus
-    /// where it was.
-    fn answered(&mut self, said: Copying, root: &mut Actor, cx: &mut Cx) {
-        self.copying = said;
+    /// The copy asked ended, the text `copied` or refused: built again
+    /// saying so, the focus where it was.
+    fn answered(&mut self, copied: bool, root: &mut Actor, cx: &mut Cx) {
+        self.copied = Some(copied);
         let focused = cx.focused().map(str::to_string);
         *root = self.build(cx);
         root.finish_tweening();

@@ -7,26 +7,58 @@
 //! thread. One song at a time, only while an option wants ratings
 //! ([`kick`], at boot and on every route), none started while a play runs
 //! (`crate::history::set_playing`); the worker is started with the first
-//! song and ended once nothing has waited for [`IDLE_MS`].
+//! song and ended once nothing has waited for [`IDLE_MS`]. A song that is
+//! not read in time waits behind the others and is given up after a few
+//! tries ([`unread`]); one the worker never answers is given up at once,
+//! the next given to another worker ([`unanswered`]); where the worker's
+//! files never come, no more is rated this session ([`lost`]).
 //!
 //! `__DDI_DEBUG.ratings` says where it stands ([`debug_into`]).
 
 use std::cell::RefCell;
+use std::future::poll_fn;
+use std::pin::pin;
+use std::task::Poll;
 
 use ddi_ui::state::ratings::{self, Job, Rated};
+use gloo::timers::callback::Timeout;
+use gloo::timers::future::TimeoutFuture;
 use js_sys::{Array, Object, Reflect, WebAssembly};
 use wasm_bindgen::prelude::*;
 
-use crate::web::wasm_worker::Running;
+use crate::web::wasm_worker::{ANSWER_MS, Running, answer_awaited, files_awaited};
 
 /// How often a song is looked for while none is being rated, ms.
 const TICK_MS: u32 = 400;
 
-/// How long the worker stays once nothing waits, ms.
-const IDLE_MS: f64 = 10_000.0;
+/// How long the worker stays once nothing waits, ms (this one and the
+/// expectations', `crate::expected`).
+pub(crate) const IDLE_MS: u32 = 10_000;
 
-/// How long the worker may take to say it is ready, ms.
-const READY_MS: u32 = 25_000;
+/// How long a song may take to be read for its rating, or for the
+/// player's level (`crate::expected`), ms (PROPOSED): as long as the
+/// worker may take to answer it. A read may wait for ever: the database's
+/// opening on another tab, a kept folder's file, a share's download.
+const READ_MS: u32 = ANSWER_MS;
+
+/// What `read` comes to; none where it has not in [`READ_MS`], and it is
+/// then given up (dropped: its answer, if it comes, is for nothing).
+pub(crate) async fn in_time<T>(read: impl Future<Output = T>) -> Option<T> {
+    let mut read = pin!(read);
+    let mut late = pin!(TimeoutFuture::new(READ_MS));
+    poll_fn(|cx| match read.as_mut().poll(cx) {
+        Poll::Ready(came) => Poll::Ready(Some(came)),
+        Poll::Pending => late.as_mut().poll(cx).map(|()| None),
+    })
+    .await
+}
+
+/// How long the worker may take to say it is ready, ms (either one).
+pub(crate) const READY_MS: u32 = 25_000;
+
+/// Each chart written for the worker (`ratings::rating_simfile`): its place
+/// in the song and its digest.
+type Written = Vec<(usize, ddi_chart::ChartDigest)>;
 
 #[derive(Default)]
 struct State {
@@ -38,10 +70,15 @@ struct State {
     /// The song being read or rated, and its message once read (sent when
     /// the worker is ready).
     busy: Option<(u32, String)>,
+    /// Its timer: while the worker's files are fetched for it theirs
+    /// ([`files_awaited`]), from when it was sent its answer's
+    /// ([`answer_awaited`]); none while it is read ([`in_time`]) or waits
+    /// for the worker to be ready ([`READY_MS`]), which have times of
+    /// their own.
+    late: Option<Timeout>,
     /// Where the song being rated is no simfile (a Dancing☆Onigiri work,
-    /// an FFR level): its charts as written for the worker, each one's
-    /// place in the song and digest (`ratings::rating_simfile`).
-    written: Option<Vec<(usize, ddi_chart::ChartDigest)>>,
+    /// an FFR level): its charts as written for the worker.
+    written: Option<Written>,
     queued: Option<Object>,
     next: u32,
     /// A tick is scheduled.
@@ -84,7 +121,7 @@ pub(crate) fn kick() {
 }
 
 fn schedule(ms: u32) {
-    gloo::timers::callback::Timeout::new(ms, tick).forget();
+    Timeout::new(ms, tick).forget();
 }
 
 /// Takes the next song where none is being rated, and ends the worker
@@ -104,7 +141,7 @@ fn tick() {
         rate(job);
     }
     STATE.with_borrow_mut(|s| {
-        if s.busy.is_none() && s.worker.is_some() && now() - s.last_busy > IDLE_MS {
+        if s.busy.is_none() && s.worker.is_some() && now() - s.last_busy > f64::from(IDLE_MS) {
             s.worker = None;
         }
     });
@@ -119,52 +156,48 @@ fn rate(job: Job) {
     }
     let id = STATE.with_borrow_mut(|s| {
         s.next = s.next.wrapping_add(1);
-        s.busy = Some((s.next, job.song.clone()));
+        let id = s.next;
+        s.busy = Some((id, job.song.clone()));
+        s.late = None;
         s.written = None;
         s.last_busy = now();
-        s.next
+        id
     });
     wasm_bindgen_futures::spawn_local(async move {
-        let text = match crate::songs::chart_text(&job.song).await {
-            Ok(t) => Ok(t),
-            // A Dancing☆Onigiri work or an FFR level (round Y3): read as a
-            // play reads it, its four-lane charts (generated versions
-            // among them) written as a simfile the worker reads, their
-            // numbers put back by their own digests.
-            // Its charts to estimate (originals alone) written with them.
-            Err(_) => match crate::songs::load_chart(&job.song).await {
-                Ok(song) => {
-                    let mut all = job.charts.clone();
-                    all.extend(job.estimates.iter().filter(|i| !job.charts.contains(i)));
-                    let (text, written) = ratings::rating_simfile(&song, &all);
-                    STATE.with_borrow_mut(|s| s.written = Some(written));
-                    Ok((text, "ssc".to_string()))
-                }
-                Err(e) => Err(e),
-            },
+        let Some(read) = in_time(read_song(&job)).await else {
+            unread(id, job);
+            return;
         };
-        let (text, ext) = match text {
-            Ok(t) => t,
-            Err(_) => {
-                finish(id, Vec::new());
-                return;
-            }
+        let Some((text, ext, written)) = read else {
+            finish(id, Vec::new());
+            return;
         };
         // Written anew: each asked by its place in what was written.
-        let (charts_asked, estimates_asked): (Vec<usize>, Vec<usize>) =
-            match STATE.with_borrow(|s| s.written.clone()) {
-                Some(w) => {
-                    let at = |want: &[usize]| -> Vec<usize> {
-                        w.iter()
-                            .enumerate()
-                            .filter(|(_, (index, _))| want.contains(index))
-                            .map(|(k, _)| k)
-                            .collect()
-                    };
-                    (at(&job.charts), at(&job.estimates))
-                }
-                None => (job.charts.clone(), job.estimates.clone()),
-            };
+        let (charts_asked, estimates_asked): (Vec<usize>, Vec<usize>) = match &written {
+            Some(w) => {
+                let at = |want: &[usize]| -> Vec<usize> {
+                    w.iter()
+                        .enumerate()
+                        .filter(|(_, (index, _))| want.contains(index))
+                        .map(|(k, _)| k)
+                        .collect()
+                };
+                (at(&job.charts), at(&job.estimates))
+            }
+            None => (job.charts.clone(), job.estimates.clone()),
+        };
+        // The worker lost since, and the song with it: another may be on
+        // by now.
+        let given_up = STATE.with_borrow_mut(|s| {
+            if s.busy.as_ref().is_none_or(|(busy, _)| *busy != id) {
+                return true;
+            }
+            s.written = written;
+            false
+        });
+        if given_up {
+            return;
+        }
         let msg = Object::new();
         let set = |k: &str, v: &JsValue| {
             let _ = Reflect::set(&msg, &JsValue::from_str(k), v);
@@ -182,12 +215,15 @@ fn rate(job: Job) {
         set("charts", &places(&charts_asked));
         set("estimates", &places(&estimates_asked));
         if let Err(e) = ensure_worker().await {
-            STATE.with_borrow_mut(|s| s.broken = Some(e));
-            finish(id, Vec::new());
+            lost("the rating worker could not start", Some(&e));
             return;
         }
         let posted = STATE.with_borrow_mut(|s| match &s.worker {
-            Some(w) if w.ready => Some(w.worker.post_message(&msg).is_ok()),
+            Some(w) if w.ready => {
+                let sent = w.worker.post_message(&msg).is_ok();
+                s.late = Some(answer_awaited(unanswered));
+                Some(sent)
+            }
             Some(_) => {
                 s.queued = Some(msg.clone());
                 None
@@ -200,20 +236,40 @@ fn rate(job: Job) {
     });
 }
 
+/// `job`'s song as a simfile's text and its extension, with its charts
+/// where they had to be written as one; none where it could not be read.
+async fn read_song(job: &Job) -> Option<(String, String, Option<Written>)> {
+    if let Ok((text, ext)) = crate::songs::chart_text(&job.song).await {
+        return Some((text, ext, None));
+    }
+    // A Dancing☆Onigiri work or an FFR level (round Y3): read as a play
+    // reads it, its four-lane charts (generated versions among them)
+    // written as a simfile the worker reads, their numbers put back by
+    // their own digests. Its charts to estimate (originals alone) written
+    // with them.
+    let song = crate::songs::load_chart(&job.song).await.ok()?;
+    let mut all = job.charts.clone();
+    all.extend(job.estimates.iter().filter(|i| !job.charts.contains(i)));
+    let (text, written) = ratings::rating_simfile(&song, &all);
+    Some((text, "ssc".to_string(), Some(written)))
+}
+
+/// The song of `id` is not on any more: its id in the library and its
+/// charts as written; none where it was not on.
+fn take_busy(id: u32) -> Option<(String, Option<Written>)> {
+    STATE.with_borrow_mut(|s| {
+        let (_, song) = s.busy.take_if(|(busy, _)| *busy == id)?;
+        s.queued = None;
+        s.late = None;
+        s.last_busy = now();
+        Some((song, s.written.take()))
+    })
+}
+
 /// The song of `id` done (its charts' numbers, none where it could not be
 /// rated).
 fn finish(id: u32, rated: Vec<Rated>) {
-    let song = STATE.with_borrow_mut(|s| match &s.busy {
-        Some((b, song)) if *b == id => {
-            let song = song.clone();
-            s.busy = None;
-            s.queued = None;
-            s.last_busy = now();
-            Some((song, s.written.take()))
-        }
-        _ => None,
-    });
-    if let Some((song, written)) = song {
+    if let Some((song, written)) = take_busy(id) {
         let rated = match written {
             Some(w) => ratings::placed(rated, &w),
             None => rated,
@@ -252,10 +308,20 @@ async fn ensure_worker() -> Result<(), String> {
     if STATE.with_borrow(|s| s.worker.is_some()) {
         return Ok(());
     }
-    let (module, glue, wasm, boot) = worker_parts().await?;
-    if STATE.with_borrow(|s| s.worker.is_some()) {
-        return Ok(());
+    STATE.with_borrow_mut(|s| {
+        s.late = Some(files_awaited(|| {
+            lost("the rating worker was not fetched in time", None);
+        }));
+    });
+    let parts = worker_parts().await;
+    // Given up since: files that come later start nothing.
+    if let Some(why) = STATE.with_borrow_mut(|s| {
+        s.late = None;
+        s.broken.clone()
+    }) {
+        return Err(why);
     }
+    let (module, glue, wasm, boot) = parts?;
     let running = crate::web::wasm_worker::spawn(
         &boot,
         &glue,
@@ -265,23 +331,70 @@ async fn ensure_worker() -> Result<(), String> {
         heard,
         |event| {
             let detail = crate::web::wasm_worker::error_detail(event);
-            lost(&format!("the rating worker failed: {detail}"));
+            let words = format!("the rating worker failed: {detail}");
+            lost("the rating worker failed", Some(&words));
         },
     )?
     // This worker's alone: one ended idle and another started since
     // keeps its own time.
     .ready_within(READY_MS, || {
-        lost("the rating worker did not start in time");
+        lost("the rating worker did not start in time", None);
     });
     STATE.with_borrow_mut(|s| s.worker = Some(running));
     Ok(())
 }
 
-/// The worker is gone: what it had keeps its numbers, and no more is
-/// rated this session.
-fn lost(why: &str) {
+/// The worker is gone, or never came: what it had keeps its numbers, and
+/// no more is rated this session (each song would wait for it again).
+/// `why`: its kind, fixed English words, which one warning says; `words`,
+/// where the browser or the worker said more, for the debug state alone
+/// (they may hold an address).
+fn lost(why: &'static str, words: Option<&str>) {
+    let first = STATE.with_borrow_mut(|s| {
+        let first = s.broken.is_none();
+        s.broken.get_or_insert_with(|| words.unwrap_or(why).into());
+        first
+    });
+    if first {
+        ddi_log::warn!(
+            target: "ddi::ratings",
+            reason = why,
+            "chart ratings stopped for the session: songs keep their own numbers"
+        );
+    }
+    end_worker();
+}
+
+/// The song of `id`, `job`'s, was not read in time: the next song's turn
+/// comes ([`tick`]), and it is read again after the others, or keeps its
+/// own numbers this session (`ratings::put_off`). The worker, which waited
+/// idle, stays.
+fn unread(id: u32, job: Job) {
+    if take_busy(id).is_none() {
+        return;
+    }
+    let again = ratings::put_off(job);
+    ddi_log::warn!(
+        target: "ddi::ratings",
+        again,
+        "a song was not read in time for its rating"
+    );
+}
+
+/// The song sent had no answer in time: its worker is ended, stuck on it,
+/// and it alone keeps its own numbers this session; the next song starts
+/// a worker anew ([`tick`]).
+fn unanswered() {
+    ddi_log::warn!(
+        target: "ddi::ratings",
+        "the rating worker did not answer in time: a song keeps its own numbers"
+    );
+    end_worker();
+}
+
+/// Ends the worker, the song it had done with none rated.
+fn end_worker() {
     let id = STATE.with_borrow_mut(|s| {
-        s.broken = Some(why.to_string());
         s.worker = None;
         s.busy.as_ref().map(|(id, _)| *id)
     });
@@ -296,17 +409,20 @@ fn heard(data: JsValue) {
     if get("ready").is_some_and(|v| v.is_truthy()) {
         let lost_message = STATE.with_borrow_mut(|s| {
             let queued = s.queued.take();
+            if queued.is_some() {
+                s.late = Some(answer_awaited(unanswered));
+            }
             s.worker
                 .as_mut()
                 .is_some_and(|w| !w.now_ready(queued.as_slice()))
         });
         if lost_message {
-            lost("the rating worker took no song");
+            lost("the rating worker took no song", None);
         }
         return;
     }
     if let Some(why) = get("failed").and_then(|f| f.as_string()) {
-        lost(&why);
+        lost("the rating worker could not start", Some(&why));
         return;
     }
     let Some(id) = get("id").and_then(|v| v.as_f64()).map(|v| v as u32) else {

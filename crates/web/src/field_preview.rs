@@ -200,10 +200,11 @@ impl FieldPreviewHost {
         self.preview.seek(seconds);
     }
 
-    /// Whether the skin wanted is in, readied for the layout wanted, and
-    /// a frame was drawn.
+    /// Whether the skin wanted is in, readied for the layout wanted (or
+    /// one that draws the same diagram, [`SkinSlot::drawable`]), and a
+    /// frame was drawn.
     pub(crate) fn ready(&self) -> bool {
-        self.skin.ready() && self.preview.texture().is_some()
+        self.skin.drawable() && self.preview.texture().is_some()
     }
 
     /// What is wanted against what is shown, for the verify skill
@@ -288,7 +289,7 @@ impl FieldPreviewHost {
         // Nothing until the skin wanted is in, readied for the layout
         // wanted: the panel's placeholder, or the last frame, never the
         // built-in arrows on the way.
-        if self.skin.ready() {
+        if self.skin.drawable() {
             self.preview.draw_with_underlay(
                 &gfx.device,
                 &gfx.queue,
@@ -374,6 +375,11 @@ impl FieldPreviewHost {
                 crate::game_loop::upload_noteskin(renderer, &gfx.device, &gfx.queue, play, &images);
             },
         );
+        // Shared at once, though no frame has drawn it: the next preview,
+        // still or play of the skin finds it.
+        let mut encoder = gfx.device.create_command_encoder(&Default::default());
+        self.preview.share_noteskin(&gfx.device, &mut encoder);
+        gfx.queue.submit(Some(encoder.finish()));
         // On the device once the frame is submitted (WebGL2 copies then):
         // closed after it, not before.
         crate::web::screen::close_after_submit(images.into_iter().flatten());

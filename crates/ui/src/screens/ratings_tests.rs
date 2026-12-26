@@ -97,6 +97,37 @@ fn from_the_song_nothing_is_rated_read_or_written() {
     assert!(storage::get(Area::Local, ratings::KEY).is_none());
 }
 
+/// Chart ratings changed away and back while Settings covers song select:
+/// the queue that emptied is filled again as the screen shows again, once.
+#[test]
+fn chart_ratings_changed_and_back_offer_the_songs_again_once() {
+    use crate::state::ratings::Source;
+    let _store = fresh();
+    ratings::set_mode(Source::Estimate);
+    let (mut h, e) = select_at(songs(), [1280.0, 720.0]);
+    let waiting = || ratings::status().pending;
+    assert_eq!(waiting(), 4);
+    for away in [Source::Song, Source::Msd] {
+        h.push(sample::options_screen(&e, None));
+        h.run(0.6);
+        for source in [away, Source::Estimate] {
+            ratings::set_mode(source);
+            h.run(0.3);
+        }
+        assert_eq!(waiting(), 0);
+        h.key("Escape", "Escape");
+        h.run(1.0);
+        assert_eq!(e.state.borrow().screen, "select");
+        assert_eq!(waiting(), 4, "{away:?} and back");
+        // Taken by a shell, none read: nothing more is offered.
+        while let Some(job) = ratings::next() {
+            ratings::done(&job.song, Vec::new());
+        }
+        h.run(1.0);
+        assert_eq!(waiting(), 0);
+    }
+}
+
 #[test]
 fn msd_takes_the_numbers_place_and_the_rest_wait_for_rating() {
     let _store = fresh();

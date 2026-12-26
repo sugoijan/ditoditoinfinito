@@ -62,6 +62,7 @@ use ddi_ui::screens::prompt::{
     SharedPrompt,
 };
 use ddi_ui::screens::prompt_options::{PlayOptions, PlayOverrides};
+use ddi_ui::screens::sound_check as check_card;
 use ddi_ui::state::history::Refusal;
 
 /// How long after the results' Retry a start is not taken (ms).
@@ -110,6 +111,8 @@ pub(crate) struct Loaded {
     pub(crate) entry: Option<ddi_library::manifest::ManifestEntry>,
     /// Its banner as a texture source (`crate::web::textures`).
     pub(crate) banner: Option<String>,
+    /// Its picture behind the menus, the same way.
+    pub(crate) backdrop: Option<String>,
     /// The pictures the load decodes for it ([`Msg::BackgroundLoaded`]
     /// each, decoded or not), and whether its scripts' answer comes
     /// ([`Msg::ScriptsLoaded`]): a play started early waits for them.
@@ -424,6 +427,9 @@ pub(crate) struct GameCanvas {
     /// The running context song select handed over, until the music
     /// decodes on it ([`GameCanvas::predecode`]).
     early_audio: Option<WebAudio>,
+    /// The check of a sound output this page is for
+    /// (`crate::sound_check`).
+    check: Option<ddi_ui::state::sound_check::Check>,
     /// The music decodes before Start.
     predecoding: bool,
     /// Start came before the song or the GPU was there: the context made
@@ -449,9 +455,8 @@ pub(crate) struct GameCanvas {
     /// While a screen of the page's shows on the canvas (the prompt, the
     /// results): its host, which takes the keys and the pads.
     results_host: Rc<RefCell<Option<Weak<RefCell<crate::ui_host::Host>>>>>,
-    /// The ruleset played by and the music's length, for the results.
+    /// The ruleset played by, for the results.
     rules: Option<ddi_engine::Ruleset>,
-    song_length: f64,
     /// The display's refresh rate as the play started (for the history).
     start_refresh: f64,
     /// Keeping the play: not asked, under way (the results wait a moment
@@ -639,6 +644,14 @@ impl PromptShell {
             }
             PromptChoice::Retry => send(Msg::Retry),
             PromptChoice::Calibrate => send(Msg::Calibrate),
+            // The sound check's Try again: its run at once, as Start.
+            PromptChoice::Action(id)
+                if id == check_card::AGAIN && self.state.borrow().sound_check =>
+            {
+                send(Msg::Retry);
+                self.state.borrow_mut().set_step(PromptStep::Ready);
+                self.choose(PromptChoice::Start, cx);
+            }
             PromptChoice::Action(id) => send(Msg::CardAction(id)),
             // This play's options, at once; the page readies what they
             // change.
@@ -761,6 +774,7 @@ impl Component for GameCanvas {
                     first_beat: 0.0,
                     entry: None,
                     banner: None,
+                    backdrop: None,
                     pictures: 0,
                     scripts: false,
                 };
@@ -851,6 +865,11 @@ impl Component for GameCanvas {
         ) {
             prompt_state.borrow_mut().set_without_volume(true);
         }
+        let check = match &ctx.props().source {
+            SongSource::Calibration(mode) => crate::sound_check::pending(mode.id()),
+            _ => None,
+        };
+        prompt_state.borrow_mut().sound_check = check.is_some();
         // Song select's context, for this play (not a replay's).
         let early_audio = match &ctx.props().source {
             SongSource::Song { id, chart } if ctx.props().replay.is_none() => {
@@ -966,6 +985,7 @@ impl Component for GameCanvas {
             noteskin: None,
             skin_loading: false,
             early_audio,
+            check,
             predecoding: false,
             options,
             applied: PlayOverrides::default(),
@@ -999,7 +1019,6 @@ impl Component for GameCanvas {
             results: None,
             results_host,
             rules: None,
-            song_length: 0.0,
             start_refresh: 0.0,
             save: Save::NotAsked,
             _save_wait: None,
@@ -1223,6 +1242,11 @@ impl GameCanvas {
                     self.show_kept_results(ctx);
                 }
                 self.read_ghost(ctx);
+                // How the player's presses were timed, for this play's
+                // correction where they are corrected.
+                if self.purpose(ctx).corrects_presses(ctx.props().auto) {
+                    crate::history::plays().read_presses(&self.settings);
+                }
                 // Its skin, when the loader could not look (the folder
                 // waited for access).
                 if let (Some(r), Status::Ready(song), SongSource::Song { chart, .. }) = (
@@ -1485,7 +1509,9 @@ impl GameCanvas {
                 if let Some(game) = self.game.borrow_mut().as_mut() {
                     game.clear_session();
                 }
-                back_route(ctx.props()).return_to();
+                if !self.leave_check() {
+                    back_route(ctx.props()).return_to();
+                }
                 false
             }
             Msg::Begin(audio, from_pad) => {
@@ -1704,7 +1730,9 @@ impl GameCanvas {
                     if let Some(game) = self.game.borrow_mut().as_mut() {
                         game.clear_session();
                     }
-                    back_route(ctx.props()).return_to();
+                    if !self.leave_check() {
+                        back_route(ctx.props()).return_to();
+                    }
                     true
                 }
             }
@@ -1774,6 +1802,16 @@ impl GameCanvas {
                 false
             }
             Msg::CardAction(id) => match id.as_str() {
+                check_card::ON => {
+                    self.leave_check();
+                    false
+                }
+                check_card::CALIBRATE => {
+                    if let Some(check) = &self.check {
+                        crate::sound_check::leave(check, Some(Route::Calibrate));
+                    }
+                    false
+                }
                 "again" => self.handle(ctx, Msg::Retry),
                 "songs" => {
                     match &ctx.props().source {
@@ -2637,6 +2675,12 @@ impl GameCanvas {
         let shift = self.shift(ctx);
         // The best play's ghost beside it, lined up by the song offsets.
         let purpose = self.purpose(ctx);
+        if purpose.corrects_presses(ctx.props().auto) {
+            let plays = crate::history::plays();
+            plays.read_presses(&self.settings);
+            let visual_offset = config.session.options.clock.visual_offset;
+            config.session.presses = plays.press_corrections(&self.settings, visual_offset);
+        }
         if self.settings.ghost && purpose.has_ghost() {
             config.session.ghost = self.ghost.clone().map(|g| {
                 g.for_play(shift)
@@ -2746,7 +2790,6 @@ impl GameCanvas {
                 // The ruleset is chosen per chart when the session starts.
                 self.names = Some(session.rules.names.clone());
                 self.rules = Some(session.rules.fresh());
-                self.song_length = session.length;
                 // The lyrics drawn over the play by the 2D pass
                 // (`GameLoop`), a work's back and mask layers with the
                 // backgrounds.
@@ -2943,7 +2986,7 @@ impl GameCanvas {
             st.set_waiting(waiting);
             let before = st.version;
             st.set_info(info);
-            st.set_bindings(layout.as_ref(), &self.settings);
+            st.set_bindings(layout.as_ref(), &self.settings, stage_shocks(ctx.props()));
             st.set_step(step);
             st.set_notes(notes);
             st.set_touch(self.touch);
@@ -3003,6 +3046,10 @@ impl GameCanvas {
             }
             (_, Stage::Decoding | Stage::Waiting { .. }) => PromptStep::Loading,
             (_, Stage::Interrupted) => PromptStep::Interrupted,
+            // Its result, as it was put there (`Self::show_check`).
+            (_, Stage::Finished { .. }) if self.check.is_some() => {
+                self.prompt_state.borrow().step.clone()
+            }
             (_, Stage::Error(e)) => PromptStep::Error(e.sentence().into()),
             (
                 _,
@@ -3049,6 +3096,9 @@ impl GameCanvas {
     /// mods it will play with.
     fn prompt_info(&self, ctx: &Context<Self>) -> PromptInfo {
         let props = ctx.props();
+        if let Some(check) = &self.check {
+            return check_card::info(check, Badge::new(false, props.auto));
+        }
         let mut info = match (&self.song, &props.source) {
             (Status::Ready(song), SongSource::Song { chart, .. }) => PromptInfo {
                 timing: self.timing_hint(ctx),
@@ -3394,10 +3444,13 @@ impl GameCanvas {
             self.record_play(ctx, id, *chart, &results, facts);
         }
         self.check_replay(&results);
+        self.show_check(device_changed);
         // A calibration run: its correction applied where it means
         // something, a line for the menu, then the guided flow's next
         // test or the menu (no card: `quiet-calibration.md`).
-        if let (SongSource::Calibration(mode), Some(o)) = (&ctx.props().source, &calibration) {
+        if self.check.is_none()
+            && let (SongSource::Calibration(mode), Some(o)) = (&ctx.props().source, &calibration)
+        {
             let mut settings = Settings::load();
             let settled = ddi_session::calibration::settle(
                 o,
@@ -3406,7 +3459,7 @@ impl GameCanvas {
                 self.devices.as_ref(),
                 device_changed,
             );
-            if settled.applied {
+            if settled.changed {
                 settings.save();
                 self.settings = settings;
             }
@@ -3451,6 +3504,48 @@ impl GameCanvas {
                 self.show_results(ctx);
             }
         }
+        true
+    }
+
+    /// The sound check's run is over: what it measured settled and kept,
+    /// and its card.
+    fn show_check(&mut self, device_changed: bool) {
+        let measured = self.game.borrow().as_ref().and_then(|g| g.rough());
+        let (Some(check), Some(measured)) = (self.check.as_mut(), measured) else {
+            return;
+        };
+        // The run's own context, open still.
+        let (counted, ended) = (self.game.borrow().as_ref())
+            .map(|g| (g.counted_on(), g.output()))
+            .unwrap_or_default();
+        let ran = ddi_ui::state::sound_check::Ran {
+            began: self.devices.as_ref().map(|d| &d.audio),
+            counted: counted.as_ref(),
+            ended: ended.as_ref(),
+        };
+        self.settings = calibration::settle_check(
+            check,
+            &measured,
+            ran,
+            device_changed,
+            &mut self.prompt_state.borrow_mut(),
+        );
+    }
+
+    /// This page's sound check left for where the player was going, from
+    /// its card or its run: skipped, unless a run said something already.
+    /// (One that could not start was not the player's to skip.) Whether
+    /// there is one.
+    fn leave_check(&self) -> bool {
+        let Some(check) = &self.check else {
+            return false;
+        };
+        if !matches!(self.stage, Stage::Error(_)) {
+            let mut settings = Settings::load();
+            check.skip(&mut settings);
+            settings.save();
+        }
+        crate::sound_check::leave(check, None);
         true
     }
 
@@ -3577,31 +3672,13 @@ impl GameCanvas {
             return;
         };
         let settings = Settings::load();
-        let played = song.song.charts.get(chart);
-        let style = ddi_ui::screens::data::style_name(&layout.id, &layout.name);
-        // A stage whose charts step: the chart the player started on, and
-        // where they finished (round LO), not the stage's.
-        let charts_played = self.game.borrow().as_ref().and_then(|g| g.charts_played());
-        let chart_line = match (charts_played, played) {
-            (Some(charts), _) => {
-                ddi_ui::screens::prompt::chart_line_played(&song.song, charts, &style)
-            }
-            (None, Some(c)) => ddi_ui::screens::prompt::chart_line_rated(
-                c.difficulty,
-                c.meter,
-                ddi_ui::state::ratings::shown_number(&song.song, chart),
-                &style,
-            ),
-            (None, None) => layout.name.clone(),
-        };
         let song_entry = SongEntry {
             title: song.title.clone(),
             artist: song.subtitle.clone(),
-            length: self.song_length as f32,
             banner: song.banner.clone(),
-            // The background the play read, kept; else the banner.
-            background: play_background(),
-            charts: Vec::new(),
+            // The background the play read, kept; a kept play's results are
+            // up before theirs is read, so song select's.
+            background: play_background().or_else(|| song.backdrop.clone()),
             ..Default::default()
         };
         let save_error = match &self.save {
@@ -3619,7 +3696,12 @@ impl GameCanvas {
             ruleset: rules,
             layout,
             song: song_entry,
-            chart: chart_line,
+            read: &song.song,
+            // A stage whose charts step: the chart the player started on,
+            // and where they finished (round LO), not the stage's.
+            charts: game
+                .and_then(|g| g.charts_played())
+                .unwrap_or((chart, chart)),
             song_id: id.clone(),
             song_offset: (self.played_offset, settings.song_offset(&id)),
             device_changed: *device_changed,
@@ -3630,6 +3712,7 @@ impl GameCanvas {
             video_off: *video_stopped,
             video_trouble: video_trouble.as_ref(),
             save_error,
+            presses: game.map(|g| g.kept_presses()).unwrap_or_default(),
             hand_gone: game.is_some_and(|g| g.hand_gone()),
             replay: kept.as_ref().map(|r| ReplayShown {
                 replay: r,
@@ -3862,7 +3945,6 @@ impl GameCanvas {
         self.names = Some(ruleset.names.clone());
         self.layout = song.song.layout_of(c);
         self.rules = Some(ruleset);
-        self.song_length = song.entry.as_ref().map_or(0.0, |e| e.length);
         self.played_offset = r.record.song_offset;
         crate::replay::publish(&r.id, "results", None, None);
         self.stage = Stage::Finished {
@@ -4644,6 +4726,7 @@ fn load(ctx: &Context<GameCanvas>, id: String, chart: usize, settings: Settings)
                     .banner
                     .as_ref()
                     .map(|b| crate::songs::picture_source(&loaded.entry.id, b.as_str())),
+                backdrop: crate::songs::backdrop_source(&loaded.entry, loaded.record.as_deref()),
                 entry: Some(loaded.entry.clone()),
                 song: loaded.song,
                 music_bytes: Some(loaded.music_bytes),

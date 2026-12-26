@@ -9,7 +9,7 @@ use std::cell::{Cell, RefCell};
 use js_sys::{Function, Reflect};
 use wasm_bindgen::{JsCast, JsValue};
 
-use crate::opening::{FrameIn, Opening, Out, PreloadIn};
+use crate::opening::{FrameIn, Opening, Out, PreloadIn, Shell};
 
 thread_local! {
     /// What the opening decides (`crate::opening`: the bar's reports
@@ -18,11 +18,18 @@ thread_local! {
     /// The shell's fade began, the bar's fill done: the screens held
     /// under the shell come in now ([`revealed`], `Ui::reveal`).
     static REVEALED: Cell<bool> = const { Cell::new(false) };
+    /// A host has drawn since then ([`drawn`]).
+    static DRAWN: Cell<bool> = const { Cell::new(false) };
     /// The first screens' entrance is over ([`entrance_over`]), and the
     /// `resolve` functions of those waiting for it.
     static ENTRANCE_OVER: Cell<bool> = const { Cell::new(false) };
     static ENTRANCE_WAITING: RefCell<Vec<Function>> = const { RefCell::new(Vec::new()) };
 }
+
+/// How often the shell is looked at while it fades, ms: longer than its
+/// fade and its art's last frame take (`site/styles.css`, `ready` in
+/// `site/boot.js`).
+const FADED_MS: u32 = 500;
 
 /// The longest [`entrance_over`] waits, ms: the boot's own cap.
 const ENTRANCE_CAP_MS: u32 = 12_000;
@@ -201,6 +208,38 @@ pub(crate) fn fail() {
 /// come in now (`Ui::reveal`).
 pub(crate) fn revealed() -> bool {
     REVEALED.with(Cell::get)
+}
+
+/// A UI host's frame is drawn and given to the browser: after the first
+/// since the fade began, the shell's art, as large as the window, is let
+/// go once none of it shows.
+pub(crate) fn drawn() {
+    if revealed() && !DRAWN.with(|d| d.replace(true)) {
+        let_art_go();
+    }
+}
+
+/// Lets the shell's art go once the shell has faded out, looked at every
+/// [`FADED_MS`] until then: a page too busy to draw fades later than its
+/// timers say. A page without the shell, or one it blocks, is looked at
+/// no more ([`Shell`]).
+fn let_art_go() {
+    gloo::timers::callback::Timeout::new(FADED_MS, || {
+        let look = web_sys::window().and_then(|w| {
+            let shell = w.document()?.get_element_by_id("boot-shell")?;
+            let style = w.get_computed_style(&shell).ok()??;
+            let opacity = style.get_property_value("opacity").ok()?;
+            Some((shell.class_list().contains("is-blocked"), opacity))
+        });
+        match Shell::seen(look.as_ref().map(|(blocked, o)| (*blocked, o.as_str()))) {
+            Shell::Faded => {
+                call("letGo", &[]);
+            }
+            Shell::Fading => let_art_go(),
+            Shell::Gone => {}
+        }
+    })
+    .forget();
 }
 
 /// Once the shell has faded and the screen under it has come in (a

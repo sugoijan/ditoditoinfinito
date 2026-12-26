@@ -23,6 +23,7 @@
 //! size the skin sees; `data-raster-scale` on the symbol (else the file's
 //! root) caps its drawing as on a file.
 
+use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 
 use crate::svg::{self, Element};
@@ -400,10 +401,31 @@ fn open_tag(e: &Element, id: Option<&str>, closes: bool) -> String {
     out
 }
 
+/// An id as an image's path holds it: its `/` and `#`, which part the
+/// path's fields, written `%2F` and `%23` (and `%` itself `%25`), so that
+/// no two images have one path.
+fn escaped(id: &str) -> Cow<'_, str> {
+    if !id.contains(['%', '/', '#']) {
+        return id.into();
+    }
+    let id = id.replace('%', "%25").replace('/', "%2F");
+    id.replace('#', "%23").into()
+}
+
+/// The id [`escaped`] wrote.
+fn unescaped(id: &str) -> Cow<'_, str> {
+    if !id.contains('%') {
+        return id.into();
+    }
+    let id = id.replace("%23", "#").replace("%2F", "/");
+    id.replace("%25", "%").into()
+}
+
 /// Where a part's (or a frame's) image is found, as the shells read it: a
 /// path of the skin's folder, `file#component/part` or
-/// `file#component/part/frame`.
+/// `file#component/part/frame`, the component's id [`escaped`].
 pub fn part_path(file: &str, component: &str, part: usize, frame: Option<usize>) -> String {
+    let component = escaped(component);
     match frame {
         Some(f) => format!("{file}#{component}/{part}/{f}"),
         None => format!("{file}#{component}/{part}"),
@@ -412,13 +434,13 @@ pub fn part_path(file: &str, component: &str, part: usize, frame: Option<usize>)
 
 /// A [`part_path`] taken apart: the file, the component, the part and the
 /// frame; `None` for a plain file's path.
-pub fn split_part_path(path: &str) -> Option<(&str, &str, usize, Option<usize>)> {
+pub fn split_part_path(path: &str) -> Option<(&str, Cow<'_, str>, usize, Option<usize>)> {
     let (file, rest) = path.rsplit_once('#')?;
     if !rest.contains('/') {
         return None;
     }
     let mut fields = rest.split('/');
-    let component = fields.next()?;
+    let component = unescaped(fields.next()?);
     let part = fields.next()?.parse().ok()?;
     let frame = match fields.next() {
         Some(f) => Some(f.parse().ok()?),
@@ -430,16 +452,30 @@ pub fn split_part_path(path: &str) -> Option<(&str, &str, usize, Option<usize>)>
         .then_some((file, component, part, frame))
 }
 
-/// A gradient's image path, as a material's image (`file#id`): the
-/// gradient drawn across 256 pixels, a ramp of its colors.
-pub fn ramp_path(file: &str, id: &str) -> String {
-    format!("{file}#{id}")
+/// A material's image as its skin names it, taken apart: the file, and
+/// the gradient's id after a `#` (which may hold one itself: the first
+/// after an `.svg` parts them, else the last).
+pub fn split_image_name(name: &str) -> (&str, Option<&str>) {
+    let svg = name.to_ascii_lowercase().find(".svg#").map(|at| at + 4);
+    match svg.or_else(|| name.rfind('#')) {
+        Some(at) => (&name[..at], Some(&name[at + 1..])),
+        None => (name, None),
+    }
 }
 
-/// A [`ramp_path`] taken apart: the file and the gradient's id.
-pub fn split_ramp_path(path: &str) -> Option<(&str, &str)> {
+/// A gradient's image path, as a material's image (`file#id`, the id
+/// [`escaped`]): the gradient drawn across 256 pixels, a ramp of its
+/// colors.
+pub fn ramp_path(file: &str, id: &str) -> String {
+    format!("{file}#{}", escaped(id))
+}
+
+/// A [`ramp_path`] taken apart: the file and the gradient's id; `None`
+/// for a plain file's path, whose name may hold a `#` too.
+pub fn split_ramp_path(path: &str) -> Option<(&str, Cow<'_, str>)> {
     let (file, id) = path.rsplit_once('#')?;
-    (!id.is_empty() && !id.contains('/')).then_some((file, id))
+    let ramp = file.to_ascii_lowercase().ends_with(".svg") && !id.is_empty() && !id.contains('/');
+    ramp.then(|| (file, unescaped(id)))
 }
 
 /// The pixels of a ramp's image.
@@ -475,9 +511,9 @@ pub fn ramp_svg(text: &str, id: &str) -> Result<String, String> {
 /// for a plain file's path.
 pub fn derived_svg(path: &str, text: &str) -> Option<Result<String, String>> {
     if let Some((_, component, part, frame)) = split_part_path(path) {
-        return Some(part_svg(text, component, part, frame));
+        return Some(part_svg(text, &component, part, frame));
     }
-    split_ramp_path(path).map(|(_, id)| ramp_svg(text, id))
+    split_ramp_path(path).map(|(_, id)| ramp_svg(text, &id))
 }
 
 /// An SVG file's components (checked as [`components`] does), and every
@@ -507,7 +543,11 @@ pub fn part_documents(file: &str, text: &str) -> Result<PartDocuments, String> {
                         MAX_PART_DOCUMENTS >> 20
                     ));
                 }
-                out.documents.push((part_path(file, &c.id, n, f), document));
+                out.documents.push(PartDocument {
+                    component: c.id.clone(),
+                    path: part_path(file, &c.id, n, f),
+                    document,
+                });
             }
         }
         out.components.push(c);
@@ -520,12 +560,22 @@ pub fn part_documents(file: &str, text: &str) -> Result<PartDocuments, String> {
 /// part reaches, unless many parts reach one large definition.
 pub const MAX_PART_DOCUMENTS: usize = 8 * svg::MAX_SVG;
 
-/// An SVG file's components and every part's and frame's image path with
-/// its document ([`part_documents`]).
+/// An SVG file's components and every part's and frame's document
+/// ([`part_documents`]).
 #[derive(Clone, Debug, Default)]
 pub struct PartDocuments {
     pub components: Vec<SvgComponent>,
-    pub documents: Vec<(String, String)>,
+    pub documents: Vec<PartDocument>,
+}
+
+/// A part's (or a frame's) document.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PartDocument {
+    /// The id of the component it is of.
+    pub component: String,
+    /// Its image's path ([`part_path`]).
+    pub path: String,
+    pub document: String,
 }
 
 /// A clock a binding reads (plan `noteskin-scene`).
@@ -1148,7 +1198,7 @@ mod tests {
         assert_eq!(c[0].parts[1].role.as_deref(), Some("mask"));
         assert_eq!(c[0].parts[3].frames, 2);
         let docs = part_documents("arrow.svg", ARROW).unwrap().documents;
-        let paths: Vec<_> = docs.iter().map(|(p, _)| p.as_str()).collect();
+        let paths: Vec<_> = docs.iter().map(|d| d.path.as_str()).collect();
         assert_eq!(
             paths,
             [
@@ -1161,9 +1211,32 @@ mod tests {
         );
         assert_eq!(
             split_part_path("a b.svg#arrow/3/1"),
-            Some(("a b.svg", "arrow", 3, Some(1)))
+            Some(("a b.svg", "arrow".into(), 3, Some(1)))
         );
+        // An id of what parts a path's fields: no two images one path.
+        for (id, path) in [
+            ("set/1", "a.svg#set%2F1/0"),
+            ("set#2", "a.svg#set%232/0"),
+            ("%2F", "a.svg#%252F/0"),
+        ] {
+            assert_eq!(part_path("a.svg", id, 0, None), path);
+            assert_eq!(split_part_path(path), Some(("a.svg", id.into(), 0, None)));
+            let ramp = ramp_path("a.svg", id);
+            assert_eq!(split_part_path(&ramp), None);
+            assert_eq!(split_ramp_path(&ramp), Some(("a.svg", id.into())));
+        }
+        for (name, apart) in [
+            ("a.svg#fade/1", ("a.svg", Some("fade/1"))),
+            ("b/a#1.SVG#fade#2", ("b/a#1.SVG", Some("fade#2"))),
+            ("a#fade", ("a", Some("fade"))),
+            ("a.png", ("a.png", None)),
+        ] {
+            assert_eq!(split_image_name(name), apart);
+        }
         assert_eq!(split_part_path("arrow.svg"), None);
+        for plain in ["arrow.svg", "Down Tap Note #2.png", "a #2.svg"] {
+            assert_eq!(split_ramp_path(plain), None);
+        }
         // A frame: the others hidden, the group kept.
         let second = part_svg(ARROW, "arrow", 3, Some(1)).unwrap();
         svg::check_svg(&second).unwrap();
@@ -1444,7 +1517,12 @@ mod tests {
         assert!(ramp.contains("id=\"base\"") && !ramp.contains("shape"));
         // Read once for a file: the same documents.
         let docs = part_documents("r.svg", REACH).unwrap().documents;
-        assert_eq!(docs[0], ("r.svg#a/0".to_string(), body));
+        let first = PartDocument {
+            component: "a".to_string(),
+            path: "r.svg#a/0".to_string(),
+            document: body,
+        };
+        assert_eq!(docs[0], first);
     }
 
     #[test]

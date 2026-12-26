@@ -21,6 +21,7 @@ use super::page::{Block, PAGE_CHANGED, PageDoc, PageFeed, PageTitle};
 use crate::message::Message;
 use crate::screen::Cx;
 use crate::state::settings::Settings;
+use crate::state::sound_check;
 
 /// The tests, as the run's route names them.
 pub const MODES: [&str; 3] = ["visual", "audio", "combined"];
@@ -166,7 +167,7 @@ pub fn doc(settings: &Settings, max_ms: f64, last: &[String], in_use: &InUse) ->
         } else {
             b.push(Block::Muted(pm::calibration_per_device().into()));
             let yes_no = |calibrated: bool| if calibrated { "yes" } else { "no" };
-            for p in &s.audio_profiles {
+            for (_, p) in sound_check::devices(&s.audio_profiles) {
                 b.push(Block::Text(
                     pm::calibration_audio_device(device_name(p), ms(p.offset), yes_no(p.calibrated))
                         .into(),
@@ -282,8 +283,10 @@ pub fn reset_texts() -> (String, String, String) {
 }
 
 /// Every offset back to 0: the defaults and each device's (kept, as not
-/// calibrated). Saved.
+/// calibrated, and not asked about by the sound check, which may ask again;
+/// but for an output's unreported twin, a device by its mark alone). Saved.
 pub fn reset(settings: &mut Settings) {
+    sound_check::drop_twins(&mut settings.audio_profiles);
     settings.audio_offset = 0.0;
     settings.visual_offset = 0.0;
     for p in settings
@@ -293,6 +296,7 @@ pub fn reset(settings: &mut Settings) {
     {
         p.offset = 0.0;
         p.calibrated = false;
+        p.asked = None;
     }
     settings.save();
 }
@@ -360,6 +364,43 @@ mod tests {
         assert_eq!(s.audio_offset, 0.0);
         assert_eq!(s.audio_profiles[0].offset, 0.0);
         assert!(!s.audio_profiles[0].calibrated);
+    }
+
+    /// An output the sound check asked about is one to ask about again once
+    /// its offset is reset; of a player who never had that check the reset
+    /// leaves what it always did.
+    #[test]
+    fn a_reset_forgets_that_an_output_was_asked_about() {
+        use crate::state::sound_check::{Asked, why};
+        use ddi_platform::DeviceFacts;
+        let headset = DeviceFingerprint::new(
+            ddi_platform::devices::desktop_audio_id("CoreAudio", "Headset", 44_100, 205),
+            DeviceFacts::Audio {
+                name: Some("Headset".into()),
+                rate: 44_100,
+                latency_ms: 205,
+                link: None,
+            },
+        );
+        for asked in [Asked::Set, Asked::Fine, Asked::Skipped, Asked::Failed] {
+            let mut s = Settings {
+                sound_check: true,
+                ..Settings::default()
+            };
+            Settings::set_profile_offset(&mut s.audio_profiles, &headset, 0.15);
+            s.audio_profiles[0].asked = Some(asked);
+            assert!(why(&s, &headset).is_none());
+            reset(&mut s);
+            assert!(why(&s, &headset).is_some(), "{asked:?}");
+        }
+        // As stored, field for field.
+        let mut s = Settings::default();
+        Settings::set_profile_offset(&mut s.audio_profiles, &headset, 0.15);
+        let mut want = serde_json::to_value(&s).unwrap();
+        want["audio_profiles"][0]["offset"] = 0.0.into();
+        want["audio_profiles"][0]["calibrated"] = false.into();
+        reset(&mut s);
+        assert_eq!(serde_json::to_value(&s).unwrap(), want);
     }
 
     /// Round SF (round RL's suspicion): the Basic sentence says the

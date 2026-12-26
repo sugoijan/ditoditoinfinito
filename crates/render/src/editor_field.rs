@@ -108,7 +108,9 @@ impl EditorField {
         play: Option<NoteskinPlay>,
         upload: impl FnOnce(&mut Renderer, &mut NoteskinPlay),
     ) {
-        self.noteskin = self.renderer.install_noteskin(device, queue, play, upload);
+        self.noteskin = self
+            .renderer
+            .install_noteskin(device, queue, play, false, upload);
         self.settled = false;
     }
 

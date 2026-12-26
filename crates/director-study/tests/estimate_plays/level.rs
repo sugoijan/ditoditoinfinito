@@ -11,10 +11,17 @@
 //! that study does (`placement`: a play under level 1's expectation is
 //! placed at 1, one over level 10's at 10, and both are counted), and goes
 //! through them in the order played, by each play's own time. It prints
-//! aggregates only, none over fewer than three plays: no song, no path, no
-//! date, no play's own number. `DDI_ESTIMATE_LEVEL_OUT=<file>` writes them
-//! as TSV (section, group, measure, value). Without `DDI_ESTIMATE_PLAYS` it
-//! does nothing.
+//! aggregates only, none of fewer than six plays ([`AT_LEAST_PLAYS`] says
+//! why six; a smaller group has a dash and its count, and so has the
+//! smallest other one where the whole less the others would give its
+//! numbers back, [`printed`]): no song, no path, no date, and nothing said
+//! to be one play's own number.
+//! `DDI_ESTIMATE_LEVEL_OUT=<file>` writes them as TSV (section, group,
+//! measure, value). Without `DDI_ESTIMATE_PLAYS` it does nothing.
+//!
+//! Its own tests, over made-up CPU plays, are ignored like the tool (they
+//! assert a study's outcome, nothing the game reads): `cargo test
+//! -p ddi-director-study --test estimate_plays -- --ignored level::`.
 //!
 //! What it reports:
 //!
@@ -44,7 +51,6 @@
 //! its tests' made-up plays are kept as there.
 
 use super::*;
-use std::ffi::OsString;
 
 /// The fewest earlier placements a running level is made from (PROPOSED).
 const FROM: usize = 5;
@@ -152,7 +158,7 @@ fn running(run: Run, all: &[f64], firsts: &[f64]) -> Option<f64> {
     match run {
         Run::Last { n, firsts: only } => {
             let v = if only { firsts } else { all };
-            (v.len() >= FROM).then(|| median(&v[v.len().saturating_sub(n)..]))
+            ddi_rating::level_of_last(v, n, FROM)
         }
         Run::Weighted { half_life } => (all.len() >= FROM).then(|| {
             let last = all.len() - 1;
@@ -278,7 +284,10 @@ struct Moves {
     /// Plays it was made before; the first of them (1-based).
     plays: usize,
     from_play: usize,
-    /// Its first value, and its value after the whole history.
+    /// The placements its value after the whole history has behind it.
+    made_of: usize,
+    /// Its first value of [`AT_LEAST_PLAYS`] placements (its range and its
+    /// jumps are from there on too), and its value after the whole history.
     start: f64,
     end: f64,
     low: f64,
@@ -289,17 +298,23 @@ struct Moves {
     settled_after: usize,
 }
 
-fn moves(values: &[Option<f64>], end: Option<f64>) -> Moves {
+/// `values`: before each play, the level and the placements behind it.
+fn moves(values: &[Option<(f64, usize)>], end: Option<(f64, usize)>) -> Moves {
     let defined: Vec<(usize, f64)> = values
         .iter()
         .enumerate()
-        .filter_map(|(i, v)| v.map(|v| (i, v)))
+        .filter_map(|(i, v)| v.map(|(v, _)| (i, v)))
         .collect();
-    let (Some(end), Some(&(first, start))) = (end, defined.first()) else {
+    let (Some((end, made_of)), Some(&(first, _))) = (end, defined.first()) else {
         return Moves::default();
     };
-    let mut path: Vec<f64> = defined.iter().map(|d| d.1).collect();
-    path.push(end);
+    let path: Vec<f64> = values
+        .iter()
+        .flatten()
+        .filter(|(_, of)| enough(*of))
+        .map(|(v, _)| *v)
+        .chain([end])
+        .collect();
     let off = defined
         .iter()
         .rev()
@@ -308,7 +323,8 @@ fn moves(values: &[Option<f64>], end: Option<f64>) -> Moves {
     Moves {
         plays: defined.len(),
         from_play: first + 1,
-        start,
+        made_of,
+        start: path[0],
         end,
         low: path.iter().copied().fold(f64::INFINITY, f64::min),
         high: path.iter().copied().fold(f64::NEG_INFINITY, f64::max),
@@ -455,9 +471,15 @@ fn level_study(plays: &Path, songs: &[PathBuf]) -> Level {
     }
 
     // How the running levels move.
-    for (r, e) in end.iter().enumerate() {
-        let values: Vec<Option<f64>> = played.iter().map(|p| p.before[r]).collect();
-        s.moves.push(moves(&values, *e));
+    for (r, (_, run)) in RUNS.iter().enumerate() {
+        let firsts_alone = matches!(run, Run::Last { firsts: true, .. });
+        let mut of = 0;
+        let mut values = Vec::new();
+        for p in &played {
+            values.push(p.before[r].map(|v| (v, of)));
+            of += usize::from(!firsts_alone || p.earlier == 0);
+        }
+        s.moves.push(moves(&values, end[r].map(|v| (v, of))));
     }
 
     // Does it predict a first play?
@@ -518,43 +540,24 @@ fn level_report(s: &Level) -> (String, String) {
     let mut row = |sec: &str, g: &str, m: &str, v: String| {
         let _ = writeln!(tsv, "{sec}\t{g}\t{m}\t{v}");
     };
-    let enough = |n: usize| n >= AT_LEAST_PLAYS;
-    let few = format!("fewer than {AT_LEAST_PLAYS} plays");
     let _ = writeln!(
         out,
         "== a player's level on the DDI estimate's scale ({}, {}) from kept plays, judged under DDI Normal, in the order played",
         ddi_rating::ESTIMATOR,
         ddi_rating::SCALE
     );
-    let left: Vec<String> = REASONS
-        .iter()
-        .map(|w| format!("{w} {}", s.left_out.get(w).copied().unwrap_or(0)))
-        .collect();
-    let _ = writeln!(
-        out,
-        "plays: {} kept, {} taken, of {} charts; left out: {}",
-        s.files,
-        s.taken,
-        s.charts,
-        left.join(", ")
-    );
-    row("counts", "all", "kept", s.files.to_string());
-    row("counts", "all", "taken", s.taken.to_string());
-    row("counts", "all", "charts", s.charts.to_string());
-    for w in REASONS {
-        let n = s.left_out.get(w).copied().unwrap_or(0);
-        row("left out", w, "plays", n.to_string());
-    }
+    let taking = (s.files, s.taken, Some(s.charts));
+    report_head(&mut out, &mut row, taking, &by_reason(&s.left_out));
 
     // Placements.
     let _ = writeln!(
         out,
         "placement (the CPU level whose expected accuracy on the chart's curve is the play's; a play under level 1's expectation placed at 1, over level 10's at 10, counted):"
     );
-    let mut spread_line = |sec: &str, g: &str, x: &Spread| -> String {
+    let mut spread_line = |sec: &str, g: &str, x: &Spread, printed: bool| -> String {
         row(sec, g, "plays", x.n.to_string());
-        if !enough(x.n) {
-            return few.clone();
+        if !printed {
+            return withheld(x.n, "plays");
         }
         row(sec, g, "below level 1", x.below.to_string());
         row(sec, g, "above level 10", x.above.to_string());
@@ -572,7 +575,8 @@ fn level_report(s: &Level) -> (String, String) {
             x.n, x.below, x.above, x.median, x.q1, x.q3, x.p10, x.p90
         )
     };
-    let _ = writeln!(out, "  all: {}", spread_line("placement", "all", &s.all));
+    let all = spread_line("placement", "all", &s.all, enough(s.all.n));
+    let _ = writeln!(out, "  all: {all}");
     let groups = [
         (
             "by the whole level song select shows (the estimate's where it qualifies, else the chart's meter)",
@@ -597,8 +601,9 @@ fn level_report(s: &Level) -> (String, String) {
     ];
     for (title, sec, list) in &groups {
         let _ = writeln!(out, "  {title}:");
-        for (g, x) in list {
-            let _ = writeln!(out, "    {g}: {}", spread_line(sec, g, x));
+        let counts: Vec<usize> = list.iter().map(|(_, x)| x.n).collect();
+        for ((g, x), printed) in list.iter().zip(printed(&counts)) {
+            let _ = writeln!(out, "    {g}: {}", spread_line(sec, g, x, printed));
         }
     }
     let rises: Vec<String> = s
@@ -607,7 +612,7 @@ fn level_report(s: &Level) -> (String, String) {
         .map(|(label, r)| {
             row("rise", label, "charts", r.n.to_string());
             if !enough(r.n) {
-                return format!("to its {label}: fewer than {AT_LEAST_PLAYS} charts");
+                return format!("to its {label} {}", withheld(r.n, "charts"));
             }
             row("rise", label, "mean", format!("{:.3}", r.mean));
             row("rise", label, "median", format!("{:.3}", r.median));
@@ -626,12 +631,13 @@ fn level_report(s: &Level) -> (String, String) {
     // Running levels.
     let _ = writeln!(
         out,
-        "running levels (each from the placements before a play alone, from {FROM} of them; settled: within {SETTLED} of its value after the whole history):"
+        "running levels (each from the placements before a play alone, from {FROM} of them; its values from {AT_LEAST_PLAYS} on; settled: within {SETTLED} of its value after the whole history):"
     );
     for ((name, _), m) in RUNS.iter().zip(&s.moves) {
         row("running level", name, "plays", m.plays.to_string());
-        if !enough(m.plays) {
-            let _ = writeln!(out, "  {name}: {few}");
+        let least = m.plays.min(m.made_of);
+        if !enough(least) {
+            let _ = writeln!(out, "  {name}: {}", withheld(least, "plays"));
             continue;
         }
         for (k, v) in [
@@ -654,10 +660,10 @@ fn level_report(s: &Level) -> (String, String) {
 
     // Predictions.
     let names = predictors();
-    let mut fit_line = |sec: &str, g: &str, x: &Fit| -> String {
+    let mut fit_line = |sec: &str, g: &str, x: &Fit, printed: bool| -> String {
         row(sec, g, "n", x.n.to_string());
-        if !enough(x.n) {
-            return few.clone();
+        if !printed {
+            return withheld(x.n, "plays");
         }
         for (m, v) in [
             ("mean error", x.bias),
@@ -678,14 +684,23 @@ fn level_report(s: &Level) -> (String, String) {
         "first plays of a chart with every running level made (accuracy played minus expected, points):"
     );
     for (name, x) in names.iter().zip(&s.firsts) {
-        let _ = writeln!(out, "  {name}: {}", fit_line("first plays", name, x));
+        let line = fit_line("first plays", name, x, enough(x.n));
+        let _ = writeln!(out, "  {name}: {line}");
     }
     let _ = writeln!(out, "  by the whole level song select shows:");
-    for (b, fits) in &s.firsts_by_shown {
+    // Of each predictor, the levels shown whose numbers are printed.
+    let by_shown: Vec<Vec<bool>> = (0..names.len())
+        .map(|j| {
+            let fits = s.firsts_by_shown.iter().map(|(_, fits)| fits[j].n);
+            printed(&fits.collect::<Vec<_>>())
+        })
+        .collect();
+    for (i, (b, fits)) in s.firsts_by_shown.iter().enumerate() {
         let _ = writeln!(out, "    {b}:");
-        for (name, x) in names.iter().zip(fits) {
+        for ((name, x), printed) in names.iter().zip(fits).zip(&by_shown) {
             let g = format!("{b}: {name}");
-            let _ = writeln!(out, "      {name}: {}", fit_line("first plays", &g, x));
+            let line = fit_line("first plays", &g, x, printed[i]);
+            let _ = writeln!(out, "      {name}: {line}");
         }
     }
     let _ = writeln!(
@@ -693,7 +708,8 @@ fn level_report(s: &Level) -> (String, String) {
         "plays with a usual (two or more earlier plays of the chart) and every running level made:"
     );
     for (name, x) in std::iter::once(&USUAL).chain(&names).zip(&s.repeats) {
-        let _ = writeln!(out, "  {name}: {}", fit_line("plays with a usual", name, x));
+        let line = fit_line("plays with a usual", name, x, enough(x.n));
+        let _ = writeln!(out, "  {name}: {line}");
     }
 
     // Remarks.
@@ -705,7 +721,7 @@ fn level_report(s: &Level) -> (String, String) {
     let mut split_text = |g: &str, plays: &str, x: &Split| -> String {
         row("remark", g, &format!("{plays}: plays"), x.n.to_string());
         if !enough(x.n) {
-            return format!("{plays} {few}");
+            return format!("{plays} {}", withheld(x.n, "plays"));
         }
         for (m, v) in [("under", x.under), ("about", x.about), ("over", x.over)] {
             row("remark", g, &format!("{plays}: {m}"), v.to_string());
@@ -722,30 +738,15 @@ fn level_report(s: &Level) -> (String, String) {
     (out, tsv)
 }
 
-/// The tool: nothing without a plays folder.
-fn level_tool(plays: Option<OsString>, songs: Option<OsString>) -> Option<(String, String)> {
-    let plays = plays?;
-    let mut dirs = vec![bundled_songs()];
-    if let Some(d) = songs {
-        dirs.extend(std::env::split_paths(&d));
-    }
-    Some(level_report(&level_study(Path::new(&plays), &dirs)))
+/// The tool's study: its printout and its TSV.
+fn level_tool(plays: &Path, songs: &[PathBuf]) -> (String, String) {
+    level_report(&level_study(plays, songs))
 }
 
 #[test]
 #[ignore = "a study: a player's level on the estimate's scale from a person's kept plays"]
 fn estimate_plays_level() {
-    let Some((out, tsv)) = level_tool(
-        std::env::var_os("DDI_ESTIMATE_PLAYS"),
-        std::env::var_os("DDI_ESTIMATE_SONGS"),
-    ) else {
-        println!("DDI_ESTIMATE_PLAYS names no plays folder: nothing to read");
-        return;
-    };
-    print!("{out}");
-    if let Some(path) = std::env::var_os("DDI_ESTIMATE_LEVEL_OUT") {
-        std::fs::write(path, tsv).unwrap();
-    }
+    run_tool("DDI_ESTIMATE_LEVEL_OUT", level_tool);
 }
 
 /// CPU plays kept in a new folder under the tests' own: on each chart of
@@ -786,6 +787,7 @@ fn keep_sequence(
 /// running level ends there, and the running levels predict the first
 /// plays better than the plain baselines do.
 #[test]
+#[ignore = "a study: asserts where a steady CPU player's level comes out"]
 fn a_steady_cpu_player_is_placed_at_its_level() {
     let charts = bundled_single();
     let n = charts.len();
@@ -834,6 +836,7 @@ fn a_steady_cpu_player_is_placed_at_its_level() {
 /// The running levels start at about 3 and the short ones end at about 8;
 /// the long ones over first plays alone lag behind.
 #[test]
+#[ignore = "a study: asserts how an improving CPU player's level moves"]
 fn an_improving_cpu_player_moves_the_running_level() {
     let charts = bundled_single();
     let n = charts.len();
@@ -889,23 +892,113 @@ fn zebra_song(root: &Path) -> (PathBuf, Song) {
     let songs = root.join("zebra-songs");
     std::fs::create_dir_all(songs.join("zebra-crossing")).unwrap();
     std::fs::write(songs.join("zebra-crossing/zebra.sm"), &text).unwrap();
-    let song = read_song(&songs.join("zebra-crossing/zebra.sm")).unwrap();
+    let song = kept::read_song(&songs.join("zebra-crossing/zebra.sm")).unwrap();
     (songs, song)
+}
+
+/// Of five plays, one short of the floor, each study says how many there
+/// are and no number made from them; of six, it says one.
+#[test]
+#[ignore = "a study: checks what the level tool prints of too few plays"]
+fn too_few_plays_are_counted_and_nothing_more() {
+    let root = PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("estimate-few-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let (songs, song) = zebra_song(&root);
+    let songs = [songs];
+    let plays = root.join("plays");
+    let keep = |k: usize| {
+        keep_cpu_play(
+            &plays,
+            "zebra-crossing",
+            &song,
+            0,
+            k,
+            k as u64 + 1,
+            &target_key(),
+            PlayOptions::default(),
+            Ending::Finished,
+            false,
+            1_700_000_000_000.0 + 60_000.0 * k as f64,
+        );
+    };
+    type Tool = fn(&Path, &[PathBuf]) -> (String, String);
+    let tools: [Tool; 3] = [
+        |p, s| report(&study(p, s)),
+        |p, s| remarks_report(&remarks_study(p, s)),
+        level_tool,
+    ];
+    // A count is written whole; every other number has its decimals.
+    let numbers = |tsv: &str| {
+        tsv.lines()
+            .filter(|l| l.rsplit('\t').next().unwrap().contains('.'))
+            .map(str::to_owned)
+            .collect::<Vec<_>>()
+    };
+    (0..AT_LEAST_PLAYS - 1).for_each(keep);
+    for (i, tool) in tools.iter().enumerate() {
+        let (out, tsv) = tool(&plays, &songs);
+        assert_eq!(numbers(&tsv), Vec::<String>::new(), "study {i}");
+        assert!(out.contains(&withheld(5, "plays")), "study {i}: {out}");
+    }
+    keep(AT_LEAST_PLAYS - 1);
+    for (i, tool) in tools.iter().enumerate() {
+        assert!(!numbers(&tool(&plays, &songs).1).is_empty(), "study {i}");
+    }
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+/// One chart unlike the eleven others: the numbers of the many are
+/// withheld with the one's, which the whole's would give back.
+#[test]
+#[ignore = "a study: checks what the level tool prints beside too few plays"]
+fn a_small_group_is_not_given_back_from_the_whole() {
+    let root = PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("estimate-level-back-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let (songs, charts) = songs_and_an_odd_one(&root, 12);
+    let plays: Vec<(usize, usize)> = (0..12).map(|c| (c, 7)).collect();
+    let dir = keep_sequence("estimate-level-back-plays", &charts, &plays);
+    let s = level_study(&dir, &[songs]);
+    let _ = std::fs::remove_dir_all(&dir);
+    let _ = std::fs::remove_dir_all(&root);
+    let (_, tsv) = level_report(&s);
+    let of = |group: &str| {
+        let placed = values(&tsv, "by level shown", group);
+        let name = RUNS[0].0;
+        let first = values(&tsv, "first plays", &format!("{group}: {name}"));
+        (placed, first)
+    };
+    assert!(values(&tsv, "placement", "all").contains_key("median"));
+    assert!(values(&tsv, "first plays", RUNS[0].0).contains_key("MAE"));
+    // Of the twelve and of the seven with every running level made.
+    let shown: Vec<_> = SHOWN_BANDS.iter().map(|(b, _)| of(b)).collect();
+    let mut counts: Vec<_> = shown
+        .iter()
+        .map(|(placed, first)| (&*placed["plays"], &*first["n"]))
+        .collect();
+    counts.sort_unstable();
+    assert_eq!(counts, [("0", "0"), ("0", "0"), ("1", "1"), ("11", "6")]);
+    // The counts are all there is of any of them.
+    let only = |v: &BTreeMap<String, String>| v.len() == 1;
+    assert!(shown.iter().all(|(p, f)| only(p) && only(f)), "{shown:?}");
 }
 
 /// The tool reads nothing without a plays folder, and what it prints and
 /// writes of made-up plays of a recognizable song names no song, folder
 /// or date.
 #[test]
+#[ignore = "a study: checks what the level tool prints and that it names nothing"]
 fn the_level_tool_needs_its_folder_and_names_nothing() {
     let root = PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
         .join(format!("estimate-level-zebra-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     let (songs, song) = zebra_song(&root);
-    assert!(level_tool(None, Some(songs.clone().into_os_string())).is_none());
+    let dirs = || Some(songs.clone().into_os_string());
+    assert!(tool(None, dirs(), level_tool).is_none());
     let plays = root.join("zebra-plays");
     let rules = target_key();
-    for k in 0..8 {
+    for k in 0..12 {
         keep_cpu_play(
             &plays,
             "zebra-crossing",
@@ -920,15 +1013,11 @@ fn the_level_tool_needs_its_folder_and_names_nothing() {
             1_700_000_000_000.0 + 60_000.0 * k as f64,
         );
     }
-    let (out, tsv) = level_tool(
-        Some(plays.clone().into_os_string()),
-        Some(songs.clone().into_os_string()),
-    )
-    .unwrap();
-    assert!(out.contains("8 kept, 8 taken, of 1 charts"), "{out}");
+    let (out, tsv) = tool(Some(plays.clone().into_os_string()), dirs(), level_tool).unwrap();
+    assert!(out.contains("12 kept, 12 taken, of 1 charts"), "{out}");
     // Something about the plays is printed.
     assert!(
-        out.contains("median of the last 10: made before 3 plays"),
+        out.contains("median of the last 10: made before 7 plays"),
         "{out}"
     );
     for name in [

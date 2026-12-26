@@ -535,15 +535,15 @@ room-invite-go = 招待を開く
 room-invite-not-one = 招待リンクではありません。
 room-invite-room-address = これはルームのページのアドレスで、招待リンクではありません。ホストに招待リンクをもらってください。
 
-room-sign-in-waiting = ブラウザでTwitchのサインインを済ませてから、ここに戻ってください。
+room-sign-in-waiting = ブラウザーでTwitchのサインインを済ませてから、ここに戻ってください。
 
-room-sign-in-code-type = ブラウザで開いたページに、このコードを入力してください。
+room-sign-in-code-type = ブラウザーで開いたページに、このコードを入力してください。
 room-sign-in-code-copy = コピー
 room-sign-in-code-copied = コピーしました
 
-room-sign-in-too-many-codes = ブラウザで間違ったコードが何度も入力されたため、サインインは終了しました。「もう一度」で新しいコードが表示されます。
+room-sign-in-too-many-codes = ブラウザーで間違ったコードが何度も入力されたため、サインインは終了しました。「もう一度」で新しいコードが表示されます。
 
-room-sign-in-again-browser = もう一度ブラウザを開く
+room-sign-in-again-browser = もう一度ブラウザーを開く
 room-sign-in-cancel = キャンセル
 
 room-sign-in-completing = サインインしています…
@@ -665,6 +665,7 @@ room-sign-in-again = もう一度サインイン
 
 room-invite-copied = 招待リンクをコピーしました。ルームは誰かがいる間だけ開いています。
 room-watch-invite-copied = 観戦専用リンクをコピーしました。
+room-link-not-copied = リンクをコピーできませんでした。
 room-invite-replaced = 招待を差し替えました。古いリンクは使えません。
 room-invite-not-replaced = 招待を差し替えられませんでした。
 room-joined-to-watch = プレイヤーの席が埋まっているため、観戦しています。席が空いたら「プレイする」を選べます。
@@ -891,6 +892,8 @@ room-mark-never-in-trouble = ピンチ知らず
 
 room-summary-marks = マーク：{ $list }
 
+room-marks-list = { $first }、{ $rest }
+
 room-marks-more = +{ $count }
 
 room-final-heading = 対戦結果
@@ -1039,7 +1042,7 @@ room-host-who-adds-everyone = 全員
 room-host-list-note = ホストと共同ホストはリストいっぱいまで、それ以外の人は{ $count }曲まで追加でき、自分の曲を削除できます。曲は削除されるかルームが終わるまで残ります。
 room-host-list-note-hosts = 曲を追加できるのはホストと共同ホストだけで、リストいっぱいまで追加できます。曲は削除されるかルームが終わるまで残ります。
 
-room-ahead-quota = このブラウザにルームの曲を保存する空きがなくなりました。これからは次に遊びそうな曲だけを先にダウンロードします。
+room-ahead-quota = このブラウザーにルームの曲を保存する空きがなくなりました。これからは次に遊びそうな曲だけを先にダウンロードします。
 room-status-my-songs-picker = ここで曲をルームに追加できます。次の曲は「ルームの曲」で選んでください。
 room-status-my-songs-adder = ここで曲をルームに追加できます。
 room-status-my-songs-count = ここで曲をルームに追加できます。追加した曲：{ $limit }曲中{ $added }曲。
@@ -1079,7 +1082,7 @@ room-twitch-not-connected = Twitchアクセスは接続されませんでした�
 room-twitch-bans-off = Twitchで許可されなかったため、Twitchのバンはオフです。
 room-twitch-chat-on = このデバイスでルームのTwitchチャットを表示します。
 room-twitch-connecting = Twitchアクセスを接続しています…
-room-twitch-connect-waiting = ブラウザでTwitchアクセスを許可してから、ここに戻ってください。
+room-twitch-connect-waiting = ブラウザーでTwitchアクセスを許可してから、ここに戻ってください。
 room-host-trip-why = 新しいルームはTwitchのバンがオンで始まります。チャンネルでバンやタイムアウトされた人を、ゲームが確認できるように許可してください。許可しない場合は、オフのままルームが作られます。
 room-twitch-ended = Twitchアクセスが終了したため、Twitchのバンはオフです。
 room-twitch-bans-allow = Twitchで許可

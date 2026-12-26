@@ -221,7 +221,9 @@ impl Player {
         Player::with(Audio::new(volume), PreviewSong::bundled)
     }
 
-    pub fn with(audio: Audio, find: fn(&str) -> Option<PreviewSong>) -> Player {
+    pub fn with(mut audio: Audio, find: fn(&str) -> Option<PreviewSong>) -> Player {
+        // The menus' sound goes where Settings says, as it is changed.
+        audio.follow();
         Player {
             audio,
             decoder: Decoder::new(),
@@ -612,20 +614,24 @@ impl Player {
     /// Moves things on: the settle wait, the decode, the loops, the
     /// device. When to call again (`None`: on the next event).
     pub fn tick(&mut self) -> Option<Instant> {
-        let pending = self.audio.pending();
-        if self.audio.tick() && pending {
-            // The device in (`Audio::deferred`): the preview that played
-            // into nothing meanwhile starts again.
+        if self.audio.tick() && self.audio.info().is_some() {
+            // The device in (`Audio::deferred`), opened again after it
+            // failed, or sound moved to another output: the preview that
+            // played into nothing meanwhile, or on the stream gone,
+            // starts again, and so does a dial's or a chooser's. (With no
+            // output at all, tried again every second, there is nothing to
+            // start it on.)
             self.loaded = None;
             self.playing = None;
             self.refind();
+            if let Some(m) = &mut self.mix {
+                m.mix.start_over();
+            }
         }
         let now = Instant::now();
         // Looked at again soon while the device is being opened.
-        let opening = self
-            .audio
-            .pending()
-            .then(|| now + Duration::from_millis(50));
+        let opening =
+            (self.audio.pending() || self.audio.looking()).then(|| now + Duration::from_millis(50));
         if let Some((rx, share, key)) = &self.voice {
             match rx.try_recv() {
                 Ok((label, Ok(sound))) => {
@@ -1249,6 +1255,154 @@ mod tests {
         assert!(Arc::ptr_eq(&first, &second), "the excerpt kept handed again");
         assert!(second.data == want, "never faded twice");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Sound moved to the output chosen in Settings: the preview that
+    /// played on the one left starts again there.
+    #[test]
+    fn a_preview_starts_again_on_the_output_chosen() {
+        use crate::audio::outputs_tests::{HEADSET, SPEAKERS, menus, output, system};
+        use ddi_ui::state::settings::Settings;
+        let made = system(&[SPEAKERS, HEADSET], None);
+        let mut p = Player::with(menus(&made), PreviewSong::bundled);
+        let until = |p: &mut Player, done: fn(&Player) -> bool| {
+            while !done(p) {
+                p.tick();
+                std::thread::sleep(Duration::from_millis(1));
+            }
+        };
+        p.select(Some("sweeteners"));
+        until(&mut p, |p| p.playing.is_some());
+        let mut s = Settings::load();
+        s.sound_output = Some(output(&HEADSET));
+        s.save();
+        p.audio.settings_changed();
+        until(&mut p, |p| p.audio.info().unwrap().device == HEADSET.name);
+        assert!(p.playing.is_none() && p.job.is_some());
+        until(&mut p, |p| p.playing.is_some());
+        assert_eq!(p.loaded.as_ref().unwrap().sound.rate, p.audio.sample_rate());
+    }
+
+    /// The stream it played on failed and was opened again: the preview
+    /// starts again there at once, decoded for it, not at its next loop.
+    /// With no output at all, tried again every second, nothing is decoded
+    /// meanwhile, and it starts on the one that comes.
+    #[test]
+    fn a_preview_starts_again_once_its_stream_is_opened_again() {
+        use crate::audio::outputs_tests::{HEADSET, SPEAKERS, due, menus, system};
+        let made = system(&[SPEAKERS, HEADSET], Some(&HEADSET));
+        let mut p = Player::with(menus(&made), PreviewSong::bundled);
+        // The sound it plays, once it plays.
+        let played = |p: &mut Player| {
+            while p.playing.is_none() {
+                p.tick();
+                std::thread::sleep(Duration::from_millis(1));
+            }
+            p.loaded.as_ref().expect("decoded").sound.clone()
+        };
+        // The next second's look at the output.
+        let second = |p: &mut Player| {
+            due(&mut p.audio);
+            p.tick();
+        };
+        p.select(Some("sweeteners"));
+        let mut sound = played(&mut p);
+        // The headset goes (on the speakers from here), then the speakers'
+        // stream alone fails (opened again there).
+        made.unplug(&HEADSET);
+        for _ in 0..2 {
+            made.fail();
+            second(&mut p);
+            assert_eq!(p.audio.info().unwrap().device, SPEAKERS.name);
+            let again = played(&mut p);
+            assert!(!Arc::ptr_eq(&sound, &again), "started again");
+            assert_eq!(again.rate, p.audio.sample_rate());
+            sound = again;
+        }
+        // No output left: nothing to start it on.
+        made.unplug(&SPEAKERS);
+        made.fail();
+        for _ in 0..3 {
+            second(&mut p);
+            assert!(p.audio.info().is_none());
+            assert!(!p.loading());
+            assert!(Arc::ptr_eq(&sound, &played(&mut p)), "nothing decoded");
+        }
+        made.plug(&SPEAKERS);
+        second(&mut p);
+        assert_eq!(p.audio.info().unwrap().device, SPEAKERS.name);
+        assert!(!Arc::ptr_eq(&sound, &played(&mut p)), "started on it");
+    }
+
+    /// The same of a dial's preview, song select's stopped under it: from
+    /// its first loop, at the level it has now, on the stream opened after
+    /// its own failed, on another output, and on the one that comes after
+    /// none at all.
+    #[test]
+    fn a_dials_preview_starts_again_once_its_stream_is_opened_again() {
+        use crate::audio::outputs_tests::{HEADSET, SPEAKERS, due, menus, system};
+        use ddi_ui::state::sound_preview::{Levels, mix};
+        let made = system(&[SPEAKERS, HEADSET], Some(&HEADSET));
+        let mut p = Player::with(menus(&made), PreviewSong::bundled);
+        let mut levels = Levels {
+            volume: 0.5,
+            voice: 0.25,
+        };
+        let song = PreviewSong::bundled("sweeteners");
+        assert!(p.preview(Some(mix()), levels, song, None));
+        // When each first loop's music was given to the mixer.
+        let starts = |p: &Player| -> Vec<f64> {
+            p.given()
+                .iter()
+                .filter_map(|l| {
+                    l.strip_prefix("loop 0 music at ")?
+                        .split(' ')
+                        .next()?
+                        .parse()
+                        .ok()
+                })
+                .collect()
+        };
+        while starts(&p).is_empty() {
+            p.tick();
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        levels.volume = 0.25;
+        p.preview_levels(levels);
+        // The next second's look at the output, and what started in it:
+        // nothing before it.
+        let started = |p: &mut Player| {
+            let before = starts(p).len();
+            let at = p.audio.context_time();
+            due(&mut p.audio);
+            p.tick();
+            let after = starts(p);
+            // (The record keeps milliseconds.)
+            assert!(
+                after[before..].iter().all(|&t| t > at - 0.001),
+                "{after:?} from {at}"
+            );
+            after.len() - before
+        };
+        made.unplug(&HEADSET);
+        for _ in 0..2 {
+            made.fail();
+            assert_eq!(started(&mut p), 1, "{:?}", p.given());
+            assert_eq!(p.audio.info().unwrap().device, SPEAKERS.name);
+            while p.heard().is_none() {
+                p.tick();
+                std::thread::sleep(Duration::from_millis(1));
+            }
+            assert_eq!(p.heard().unwrap().levels.volume, 0.25);
+        }
+        made.unplug(&SPEAKERS);
+        made.fail();
+        for _ in 0..3 {
+            assert_eq!(started(&mut p), 0, "no output to start it on");
+        }
+        made.plug(&SPEAKERS);
+        assert_eq!(started(&mut p), 1, "{:?}", p.given());
+        assert!(p.playing.is_none(), "song select's stays stopped");
     }
 
     /// A dial's preview asked while the device is still being opened

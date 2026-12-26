@@ -9,7 +9,8 @@
 //! The fields: the game's version, its build (web or desktop) and the
 //! build's profile, the system and its version as the platform reports
 //! them (the web: the system's family and the browser), the graphics
-//! backend, the sound output's sample rate, channels and latency, the
+//! backend, the sound output's sample rate, channels and latency, that
+//! latency's parts and what of it is taken off a press's time, the
 //! display's refresh rate, the audio and visual offsets in effect, and
 //! how many controllers are connected with and without the standard
 //! layout. A field the shell does not know is left out. Never in it: a
@@ -19,7 +20,7 @@
 use ddi_engine::ConnectedPad;
 use ddi_l10n::UiText;
 use ddi_l10n::msg::options as m;
-use ddi_platform::diagnostics::{Facts, Shell};
+use ddi_platform::diagnostics::{Delay, Facts, Shell};
 
 use super::calibration::InUse;
 use super::data::{Platform, trim_number};
@@ -76,6 +77,11 @@ enum Line {
     Rate(String),
     Channels(String),
     Latency(String),
+    /// The latency's parts, then what is taken off (`Delay`'s).
+    DelayUnmeasured,
+    DelayWeb([String; 3]),
+    DelayCoreAudio([String; 4]),
+    DelayWhole([String; 2]),
     Refresh(String),
     AudioOffset(String),
     VisualOffset(String),
@@ -98,6 +104,16 @@ impl Line {
             Line::Rate(v) => format!("Sample rate: {v} Hz"),
             Line::Channels(v) => format!("Output channels: {v}"),
             Line::Latency(v) => format!("Output latency: {v} ms"),
+            Line::DelayUnmeasured => "Delay parts: not measured yet".into(),
+            Line::DelayWeb([base, output, taken]) => {
+                format!("Delay parts: base {base} ms · output {output} ms · taken off {taken} ms")
+            }
+            Line::DelayCoreAudio([buffer, safety, device, taken]) => format!(
+                "Delay parts: buffer {buffer} ms · safety {safety} ms · device {device} ms · taken off {taken} ms"
+            ),
+            Line::DelayWhole([output, taken]) => {
+                format!("Delay parts: output {output} ms · taken off {taken} ms")
+            }
             Line::Refresh(v) => format!("Refresh rate: {v} Hz"),
             Line::AudioOffset(v) => format!("Audio offset: {v} ms"),
             Line::VisualOffset(v) => format!("Visual offset: {v} ms"),
@@ -126,6 +142,14 @@ impl Line {
             Line::Rate(v) => m::diagnostics_rate(d(v)),
             Line::Channels(v) => m::diagnostics_channels(d(v)),
             Line::Latency(v) => m::diagnostics_latency(d(v)),
+            Line::DelayUnmeasured => m::diagnostics_delay_unmeasured(),
+            Line::DelayWeb([base, output, taken]) => {
+                m::diagnostics_delay_web(d(base), d(output), d(taken))
+            }
+            Line::DelayCoreAudio([buffer, safety, device, taken]) => {
+                m::diagnostics_delay_coreaudio(d(buffer), d(safety), d(device), d(taken))
+            }
+            Line::DelayWhole([output, taken]) => m::diagnostics_delay_whole(d(output), d(taken)),
             Line::Refresh(v) => m::diagnostics_refresh(d(v)),
             Line::AudioOffset(v) => m::diagnostics_audio_offset(d(v)),
             Line::VisualOffset(v) => m::diagnostics_visual_offset(d(v)),
@@ -150,6 +174,31 @@ fn signed(ms: f64) -> String {
         s
     } else {
         format!("+{s}")
+    }
+}
+
+/// The line of the output latency's parts, `None` where one is no number.
+fn delay_line(delay: Delay) -> Option<Line> {
+    fn ms<const N: usize>(parts: [f64; N]) -> Option<[String; N]> {
+        (parts.iter().all(|v| v.is_finite())).then(|| parts.map(|v| trim_number(v, 1)))
+    }
+    match delay {
+        Delay::Unmeasured => Some(Line::DelayUnmeasured),
+        Delay::Web {
+            base_ms,
+            output_ms,
+            taken_off_ms,
+        } => ms([base_ms, output_ms, taken_off_ms]).map(Line::DelayWeb),
+        Delay::CoreAudio {
+            buffer_ms,
+            safety_ms,
+            device_ms,
+            taken_off_ms,
+        } => ms([buffer_ms, safety_ms, device_ms, taken_off_ms]).map(Line::DelayCoreAudio),
+        Delay::Whole {
+            output_ms,
+            taken_off_ms,
+        } => ms([output_ms, taken_off_ms]).map(Line::DelayWhole),
     }
 }
 
@@ -182,6 +231,7 @@ fn lines(r: &Report) -> Vec<Line> {
             .filter(|l| l.is_finite() && *l >= 0.0)
             .map(|l| Line::Latency(trim_number(l, 1))),
     );
+    out.extend(a.delay.and_then(delay_line));
     out.extend(
         f.refresh_hz
             .filter(|hz| hz.is_finite() && *hz > 0.0)
@@ -239,6 +289,14 @@ mod tests {
     use ddi_platform::diagnostics::{AudioFacts, Graphics};
     use ddi_platform::storage::{self, MemoryStore};
 
+    /// The headphone jack's at 256 frames.
+    const CORE_AUDIO: Delay = Delay::CoreAudio {
+        buffer_ms: 5.805,
+        safety_ms: 1.587,
+        device_ms: 2.041,
+        taken_off_ms: 9.42,
+    };
+
     fn pad(id: &str, standard: bool) -> ConnectedPad {
         ConnectedPad {
             id: id.into(),
@@ -261,6 +319,7 @@ mod tests {
                 rate_hz: Some(48_000),
                 channels: Some(2),
                 output_latency_ms: Some(10.7),
+                delay: Some(CORE_AUDIO),
             },
             refresh_hz: Some(120.0),
         }
@@ -316,7 +375,9 @@ mod tests {
             copy_text(&r),
             "Version: 0.1.0\nBuild: desktop\nBuild profile: desktop\nSystem: macOS 26.1\n\
              Architecture: aarch64\nGraphics: Metal\nSample rate: 48000 Hz\nOutput channels: 2\n\
-             Output latency: 10.7 ms\nRefresh rate: 120 Hz\nAudio offset: +12 ms\n\
+             Output latency: 10.7 ms\n\
+             Delay parts: buffer 5.8 ms · safety 1.6 ms · device 2 ms · taken off 9.4 ms\n\
+             Refresh rate: 120 Hz\nAudio offset: +12 ms\n\
              Visual offset: -3.5 ms\nStandard controllers: 1\nOther controllers: 1"
         );
     }
@@ -339,6 +400,54 @@ mod tests {
             let shown: Vec<String> = shown(&r).into_iter().map(String::from).collect();
             assert_eq!(shown.join("\n"), copy_text(&r));
         }
+    }
+
+    /// Each form of the delay's line, as shown (which is as copied, in
+    /// English).
+    #[test]
+    fn the_delay_s_line_has_the_parts_a_shell_knows() {
+        storage::install(std::rc::Rc::new(MemoryStore::default()));
+        ddi_l10n::set_language("en");
+        let line = |delay| {
+            let mut f = desktop();
+            f.audio.delay = delay;
+            let r = report(&Settings::default(), &[], f, &InUse::default());
+            let shown: Vec<String> = shown(&r).into_iter().map(String::from).collect();
+            assert_eq!(shown.join("\n"), copy_text(&r));
+            shown.into_iter().find(|l| l.starts_with("Delay parts"))
+        };
+        let web = |taken_off_ms| Delay::Web {
+            base_ms: 5.333,
+            output_ms: 16.0,
+            taken_off_ms,
+        };
+        for (delay, want) in [
+            (
+                web(17.04),
+                "Delay parts: base 5.3 ms · output 16 ms · taken off 17 ms",
+            ),
+            // Firefox's clock steps about nothing: never "-0".
+            (
+                web(-0.02),
+                "Delay parts: base 5.3 ms · output 16 ms · taken off 0 ms",
+            ),
+            (
+                CORE_AUDIO,
+                "Delay parts: buffer 5.8 ms · safety 1.6 ms · device 2 ms · taken off 9.4 ms",
+            ),
+            (
+                Delay::Whole {
+                    output_ms: 21.3,
+                    taken_off_ms: 21.3,
+                },
+                "Delay parts: output 21.3 ms · taken off 21.3 ms",
+            ),
+            (Delay::Unmeasured, "Delay parts: not measured yet"),
+        ] {
+            assert_eq!(line(Some(delay)).as_deref(), Some(want));
+        }
+        assert_eq!(line(Some(web(f64::NAN))), None);
+        assert_eq!(line(None), None);
     }
 
     /// The copy is English in any language; the preview is the player's.
@@ -405,6 +514,7 @@ mod tests {
             "Sample rate",
             "Output channels",
             "Output latency",
+            "Delay parts",
             "Graphics",
             "System",
         ] {

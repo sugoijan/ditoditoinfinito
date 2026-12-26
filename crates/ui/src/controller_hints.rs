@@ -508,7 +508,8 @@ impl Cap {
             }
         }
     }
-    /// Atlas column and optical size. D-pad masks occupy 12..27; raw uses 28.
+    /// [`SHEET`]'s column and optical size. D-pad masks occupy 12..27; raw
+    /// uses 28.
     pub fn art(&self) -> (usize, [f32; 2]) {
         match &self.glyph {
             Glyph::Dpad(mask) => (12 + usize::from(*mask), [35.1, 35.1]),
@@ -539,6 +540,15 @@ impl Cap {
             _ => (28, [26.0, 26.0]),
         }
     }
+}
+/// The controllers' art: square cells, 29 along its longer side.
+pub const SHEET: &str = "ui/controllers.png";
+/// The longest side a hint's cap is drawn at ([`Cap::art`]'s).
+pub const LONGEST_CAP: f32 = 41.6;
+/// The side [`SHEET`] is asked for at where its cells are drawn at most
+/// `cell` long.
+pub fn sheet_side(cell: f32) -> f32 {
+    29.0 * cell
 }
 /// The input the hints follow: the keyboard, the controller in `slot`
 /// whose identity is `id` (`Gamepad.id`), or a touch screen (a finger or

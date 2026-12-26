@@ -211,7 +211,8 @@ pub enum Input {
     /// frame, a message, a long press, a pad press the browser does not
     /// count) and was refused: show a prompt, and ask again from the next
     /// activation (a tap, a key). Never sent where gestures are not
-    /// required (desktop).
+    /// required (desktop), nor for a copy whose answer is waited for: it
+    /// is answered ([`crate::request::COPY_REFUSED`]).
     NeedsGesture(UiRequest),
 }
 
@@ -778,6 +779,13 @@ impl Cx {
     /// virtual pixels long ([`crate::textures`]).
     pub fn texture(&mut self, source: &str, side: f32) -> u32 {
         self.textures.borrow_mut().id(source, side)
+    }
+
+    /// The actor texture id of the atlas at `source`, its parts drawn as if
+    /// the whole were `side` virtual pixels long
+    /// ([`crate::textures::TextureSource::atlas`]).
+    pub fn atlas_texture(&mut self, source: &str, side: f32) -> u32 {
+        self.textures.borrow_mut().atlas(source, side)
     }
 
     /// A cached Gaussian-blurred copy, decoded at most `side` physical

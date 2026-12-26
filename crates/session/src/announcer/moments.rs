@@ -57,8 +57,8 @@ pub fn at_place(line: Line, at: f64, place: Place) -> Raised {
 }
 
 /// The last one standing of a stage of two won by the player's knockout
-/// at `at` (`crate::battle::Battle::won_by_knockout`; proposed after
-/// review 8): the core's `knockout_standing`, asking for the knockout
+/// at `at` (`crate::battle::BattleMoment::KnockoutStanding`; proposed
+/// after review 8): the core's `knockout_standing`, asking for the knockout
 /// mark's line in place of `battle last one standing`, which it falls
 /// back on (and that on `battle stage won`); it settles the stage as the
 /// last one standing does. `until` as [`until`]'s.
@@ -237,9 +237,9 @@ pub fn end_lines_of(failed: bool, full: FullCombo, lamp: Option<DdiLamp>) -> Vec
 /// play's marks (`crate::battle::marks`): under DDI, where the end says
 /// cleared (a plain Clear, Absolute Dito), the highest mark earned in its
 /// place (`marks` has them highest first, as
-/// `crate::battle::marks::earned` gives them; they are read there
-/// alone); with a lamp above Clear the lamp's line and no mark;
-/// failed, none. The marks, where they were read.
+/// `crate::battle::marks::earned` gives them); with a lamp above Clear
+/// the lamp's line and no mark; failed, none. The marks handed back only
+/// where cleared would be said, for the end's debug record.
 pub fn stage_end_lines(
     failed: bool,
     full: FullCombo,

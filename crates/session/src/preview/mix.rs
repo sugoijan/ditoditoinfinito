@@ -186,6 +186,14 @@ impl<A: Backend> Mix<A> {
         self.start.get_or_insert(now + super::LEAD);
     }
 
+    /// What it scheduled is gone (the shell's output was opened again):
+    /// it starts again from its first loop as its start is next set.
+    pub fn start_over(&mut self) {
+        self.start = None;
+        self.loops = 0;
+        self.playing.clear();
+    }
+
     /// The waves of what each loop plays, from the sounds' own samples,
     /// and its sounds kept for their outlines, heard or not (round PX-F).
     pub fn make_waves(&mut self, audio: &A) {

@@ -5,7 +5,7 @@
 //! multiplayer prototype's `#/mp…` and `#/room` (behind no switch since
 //! 2026-11-14).
 
-pub(crate) use crate::route::{PlayRoute, Route, has_bars};
+pub(crate) use crate::route::{PlayRoute, Route, has_bars, plays_previews};
 use crate::route::{fallback_parent, param_name, params, percent_decode, split_hash};
 use ddi_platform::storage::{self, Area};
 
@@ -32,7 +32,12 @@ impl Route {
         multiplayer_params(&hash, at_load);
         lang_switch(&hash);
         settings_address(&hash);
-        Route::parse(&hash)
+        let route = Route::parse(&hash);
+        if at_load && crate::sound_check::is_left_over(&route) {
+            replace_here(&Route::Home.to_hash());
+            return Route::Home;
+        }
+        route
     }
 
     pub(crate) fn navigate(&self) {
@@ -75,6 +80,13 @@ pub(crate) fn replace_here(next: &str) {
     put_trail(&state, &t);
     let _ = history.replace_state_with_url(&state, "", Some(next));
     history_changed();
+}
+
+/// Goes to `next` in the current entry's place, its way back kept: the
+/// browser's Back never comes to the page left.
+pub(crate) fn replace(next: &str) {
+    replace_here(next);
+    changed();
 }
 
 /// The names of the testing parameters kept for the session.
@@ -456,6 +468,13 @@ fn hash() -> String {
         .unwrap_or_else(|| "#/".into())
 }
 
+/// The page the address names now ([`Route::page`]: `#/settings`, its
+/// parameters left out and however it is written): what a page runs on
+/// for as long as it is shown.
+pub(crate) fn current_page() -> Route {
+    Route::page(&hash())
+}
+
 fn trail() -> ddi_ui::navigation::RouteTrail {
     let current = hash();
     let stored = js_sys::Reflect::get(&history_state(), &NAVIGATION.into())
@@ -477,7 +496,9 @@ pub(crate) fn push_guard(key: &str) -> bool {
     let state = history_state();
     put_trail(&state, &trail().push(hash()));
     let _ = js_sys::Reflect::set(&state, &key.into(), &true.into());
-    history.push_state_with_url(&state, "", None).is_ok()
+    let pushed = history.push_state_with_url(&state, "", None).is_ok();
+    history_changed();
+    pushed
 }
 
 fn put_trail(state: &js_sys::Object, trail: &ddi_ui::navigation::RouteTrail) {
@@ -633,7 +654,7 @@ type Saved = (u64, Option<String>, Option<(String, String, f32)>);
 
 thread_local! {
     /// Bumped each time the history's entry may have changed: a visit, a
-    /// return, a pop, a hash change, a dialog's marker.
+    /// return, a pop, a hash change, a dialog's marker, a guard.
     static GENERATION: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
     static SAVED: std::cell::RefCell<Option<Saved>> = const { std::cell::RefCell::new(None) };
     /// When the view is written (`ddi_ui::back_stack::ViewSaves`: four
@@ -659,12 +680,19 @@ pub(crate) fn history_changed() {
 /// frame it may be, so the view at rest is always written; `must`, at
 /// once (before a navigation, a dialog's entry pushed); never while a
 /// `go` of ours is on its way (`busy`, `ddi_ui::back_stack::Entries`); and
-/// what is held when the page goes away.
+/// what is held when the page goes away, into the entry it was held for
+/// alone. Only into an entry of `route`, the page's own
+/// ([`current_page`] as it was made): the browser's Back to another
+/// route's entry replaces the page at the `hashchange`, a task
+/// after the `popstate` in Firefox, and a frame of the page being left
+/// came between the two and wrote its focus over the one kept there (the
+/// start menu then came back with no choice focused).
 pub(crate) fn save_view(
     focus: Option<&str>,
     theme: Option<&ddi_ui::screens::ThemeState>,
     busy: bool,
     must: bool,
+    route: &Route,
 ) {
     let options = theme
         .filter(|t| t.screen == "options")
@@ -678,6 +706,12 @@ pub(crate) fn save_view(
         HELD.with_borrow_mut(|h| *h = None);
         return;
     }
+    // Asked only once something changed: no frame at rest reads the
+    // address.
+    if current_page() != *route {
+        HELD.with_borrow_mut(|h| *h = None);
+        return;
+    }
     let t = web_sys::window()
         .and_then(|w| w.performance())
         .map_or(0.0, |p| p.now() / 1000.0);
@@ -688,7 +722,12 @@ pub(crate) fn save_view(
                 && let Some(w) = web_sys::window()
             {
                 *l = Some(gloo::events::EventListener::new(&w, "pagehide", |_| {
-                    if let Some(held) = HELD.with_borrow_mut(Option::take) {
+                    // Not once the history may stand on another entry
+                    // (a Back with no frame since), be it the page's own
+                    // too: Settings' home under one of its sections.
+                    if let Some(held) = HELD.with_borrow_mut(Option::take)
+                        && held.0 == GENERATION.with(|g| g.get())
+                    {
                         write_view(held);
                     }
                 }));

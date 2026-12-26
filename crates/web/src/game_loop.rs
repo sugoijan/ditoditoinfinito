@@ -271,6 +271,30 @@ impl GameLoop {
         self.session.as_ref().and_then(|s| s.charts_played())
     }
 
+    /// What the sound check's run measured (`PlaySession::rough`).
+    pub(crate) fn rough(&self) -> Option<ddi_engine::calibration::rough::Measured> {
+        self.session.as_ref().and_then(|s| s.rough())
+    }
+
+    /// The output the play's sound is on, as the browser says it now.
+    pub(crate) fn output(&self) -> Option<ddi_platform::DeviceFingerprint> {
+        self.session.as_ref().map(|s| s.audio().fingerprint())
+    }
+
+    /// The output as the sound check's presses began to count
+    /// (`PlaySession::counted_on`).
+    pub(crate) fn counted_on(&self) -> Option<ddi_platform::DeviceFingerprint> {
+        self.session.as_ref().and_then(|s| s.counted_on()).cloned()
+    }
+
+    /// How the play's presses were corrected (`PlaySession::kept_presses`).
+    pub(crate) fn kept_presses(&self) -> Vec<ddi_ui::state::history::KeptPress> {
+        self.session
+            .as_ref()
+            .map(|s| s.kept_presses())
+            .unwrap_or_default()
+    }
+
     pub(crate) fn drawn_by_final_attack(&self) -> bool {
         self.session
             .as_ref()
@@ -287,8 +311,9 @@ impl GameLoop {
         }
         // Everything decoded so far goes up before the music starts, the
         // layers' textures with the skin's, after them; without a skin
-        // (another layout, the chart's own colors) or layers drawn as
-        // skins are, frames need not be drawn offscreen for them (WebGL2).
+        // (another layout, the chart's own colors), layers or the hand
+        // drawn as skins are, frames need not be drawn offscreen for them
+        // (WebGL2).
         self.view.prepare(device, queue);
         // A retry plays the noteskin's commands from the start again,
         // and the song's scripts.
@@ -660,11 +685,18 @@ impl GameLoop {
         perf::frame_start(time_ms);
         self.fit_canvas();
         let second = self.view.tick(time_ms);
-        // Settings' Diagnostics: the refresh rate as the play measures it.
-        if second.is_some()
-            && let Some(hz) = self.view.fps.refresh_estimate()
-        {
-            crate::diagnostics::note_refresh(crate::web::display::snap_refresh_rate(hz));
+        // Settings' Diagnostics: the refresh rate as the play measures it,
+        // and the sound output with what its clock takes off.
+        if second.is_some() {
+            if let Some(hz) = self.view.fps.refresh_estimate() {
+                crate::diagnostics::note_refresh(crate::web::display::snap_refresh_rate(hz));
+            }
+            if let Some(audio) = self.session.as_ref().map(|s| s.audio())
+                && audio.running()
+            {
+                crate::diagnostics::note_audio(audio.diagnostics());
+                audio.tell_taken_off();
+            }
         }
         // As a movie that costs frames would: not while it is paused.
         if self.slow
@@ -1375,6 +1407,7 @@ impl GameLoop {
                     "announcer": announcer_debug(s),
                     "drift": clock.drift().unwrap_or(0.0),
                     "output_latency": clock.output_latency(),
+                    "delay": delay_debug(s.audio()),
                     "mean_delta": r.mean_delta,
                     "stddev_delta": r.stddev_delta,
                     "audio": s.audio_status(),
@@ -1843,6 +1876,13 @@ fn watch_debug(watch: Option<&ddi_shell::play_view::WatchDrawn>) -> Value {
         "fields_at": presses,
         "skip_at": skip_at,
     })
+}
+
+/// `delay`: the output latency's parts and what the clock really takes off
+/// a press's time (null until measured), milliseconds.
+fn delay_debug(audio: &crate::web::audio::WebAudio) -> Value {
+    let [base, output] = audio.latencies_ms();
+    json!({ "base_ms": base, "output_ms": output, "taken_off_ms": audio.taken_off_ms() })
 }
 
 /// `__DDI_DEBUG.announcer`: the lines spoken (folders) and when (context

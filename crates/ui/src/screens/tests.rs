@@ -397,6 +397,58 @@ fn search_filters_the_wheel_and_never_shows_its_popup_while_composing() {
     assert_eq!(s.borrow().closed.len(), 5);
 }
 
+/// The suggestions open under the search as large as it is drawn, as wide
+/// and in line with it, on the screen; a tap on one takes that one.
+#[test]
+fn the_suggestions_are_as_large_as_the_search_they_open_under() {
+    for (size, design) in [
+        ([390.0, 844.0], COMPACT),
+        ([844.0, 390.0], COMPACT),
+        ([1280.0, 720.0], DESIGN),
+    ] {
+        let (mut h, s) = select(size, design, false);
+        h.key("Slash", "/");
+        h.run(0.1);
+        h.sync("s", [1, 1], None);
+        h.run(0.1);
+        let rect = |h: &Harness, name: &str| h.ui.bounds(name).expect(name);
+        let shown = s.borrow().suggestions.clone();
+        assert!(shown.len() > 2, "{size:?}: {shown:?}");
+        let [left, top, right, mut end] = rect(&h, "Search");
+        let row = (end - top) * 0.85;
+        for i in 0..shown.len() {
+            let r = rect(&h, &format!("Search.Item{i}"));
+            let line = [r[0] - left, r[2] - right, r[1] - end, r[3] - r[1] - row];
+            let near = line.map(|d| d.abs() < 4.0);
+            assert_eq!(near, [true; 4], "{size:?}: row {i} {r:?}, {line:?}");
+            end = r[3];
+        }
+        assert!(end <= h.ui.viewport().screen.height, "{size:?}: {end}");
+        h.tap(PointerKind::Touch, "Search.Item1");
+        h.run(0.1);
+        assert_eq!(s.borrow().search, shown[1], "{size:?}");
+    }
+}
+
+/// The suggestions the state names are the popup's rows: two where there
+/// is room for two under the search, and none once the popup has closed.
+#[test]
+fn the_state_names_the_suggestions_the_popup_shows() {
+    let low = [1280.0, 154.0];
+    let (mut h, s) = select(low, low, false);
+    h.key("Slash", "/");
+    h.run(0.1);
+    h.sync("s", [1, 1], None);
+    h.run(0.1);
+    let named = s.borrow().suggestions.clone();
+    let rows = (0..6).filter(|i| h.ui.bounds(&format!("Search.Item{i}")).is_some());
+    assert_eq!((named.len(), rows.count()), (2, 2), "{named:?}");
+    h.tap(PointerKind::Touch, "Search.Item1");
+    h.run(0.1);
+    assert_eq!(s.borrow().search, named[1]);
+    assert_eq!(s.borrow().suggestions, [""; 0]);
+}
+
 #[test]
 fn results_and_options_come_and_go() {
     let (mut h, s) = select([1280.0, 720.0], DESIGN, false);
@@ -1965,8 +2017,10 @@ fn share_offers_an_expiry_then_shows_the_upload_and_the_link() {
     );
     h.tap(PointerKind::Mouse, "Copy");
     assert!(
-        h.requested(|r| matches!(r, crate::UiRequest::CopyText(t) if t.ends_with("abc12345"))) > 0
+        h.requested(|r| matches!(r, crate::UiRequest::CopyText(t, _) if t.ends_with("abc12345")))
+            > 0
     );
+    h.assert_only_a_refused_copy_is_said();
     // Songs added to the list are shared together, in order, under their
     // pack's name; the list clears once the share is up.
     let (mut h, calls, feed, state) = sharing("u-one");
@@ -2831,6 +2885,147 @@ fn saved_chart_is_restored_before_the_first_frame_and_survives_resize() {
     });
     h.run(0.3);
     assert_eq!(last_place(&calls).chart, Some(0));
+}
+
+/// Where the chosen song's row stands in the list, from the list's top:
+/// drawn whole, inside the list's own rectangle.
+fn chosen_row(h: &Harness, state: &SharedTheme, what: &str) -> f32 {
+    let list = h.ui.bounds("Wheel").unwrap();
+    let row = state.borrow().selected_row.clone();
+    let row = row.filter(|r| h.actor(r).visible);
+    let row = row.and_then(|r| h.ui.bounds(&r));
+    let row = row.unwrap_or_else(|| panic!("{what}: the chosen row is out of the list"));
+    assert!(
+        row[1] >= list[1] - 0.5 && row[3] <= list[3] + 0.5,
+        "{what}: {row:?} in {list:?}"
+    );
+    row[1] - list[1]
+}
+
+/// [`library`] with a pack of a hundred songs, `far-000` on, the one open.
+fn a_hundred() -> Data {
+    let mut data = library();
+    let one = data.songs.iter().find(|s| s.id == "u-one").unwrap().clone();
+    for i in 0..100 {
+        let mut song = one.clone();
+        song.id = format!("far-{i:03}");
+        song.title = song.id.clone();
+        song.pack = Some("A Hundred".into());
+        data.songs.push(song);
+    }
+    data.closed = data.songs.iter().map(|s| s.pack.clone()).collect();
+    data.closed.retain(|p| p.as_deref() != Some("A Hundred"));
+    data
+}
+
+/// Round SM4: a wide list's chosen row stands on the wheel's focus line
+/// from the first frame, whatever the window's shape (a list is made for
+/// the design's wheel before the window is known), in a CPU practice
+/// room too, whose status line takes its room from the wheel.
+#[test]
+fn a_wide_lists_chosen_row_stands_on_its_line_at_the_first_frame() {
+    use crate::state::ratings::{Source, set_mode};
+    let mut off = Vec::new();
+    let mut data = a_hundred();
+    data.resume = Some(("far-045".into(), Some(0)));
+    for source in [Source::Song, Source::Estimate] {
+        set_mode(source);
+        for size in [
+            [1280.0, 720.0],
+            [1280.0, 800.0],
+            [1440.0, 900.0],
+            [1280.0, 1024.0],
+        ] {
+            for room in [false, true] {
+                let env = env();
+                let state = env.state.clone();
+                let mut h = Harness::new(DESIGN, size, 1.0, TextMode::Mirror);
+                if room {
+                    let room = crate::state::room::RoomClient::shared(0, 1);
+                    h.push(sample::room_select(&env, room, data.clone()));
+                } else {
+                    let open: OpenFn = Rc::new(|_, _| {});
+                    let play: PlayFn = Rc::new(|_, _, _, _| {});
+                    h.push(SelectScreen::new(env, data.clone(), None, play, open));
+                }
+                for time in ["first", "later"] {
+                    h.frame(0.0);
+                    assert_eq!(state.borrow().song, "far-045");
+                    let row = h.ui.bounds(&state.borrow().selected_row.clone().unwrap());
+                    let list = h.ui.bounds("Wheel").unwrap();
+                    let past = row.map(|r| (r[1] + r[3] - list[1] - list[3]) / 2.0);
+                    // A pixel for the gap a row leaves under it.
+                    if past.is_none_or(|p| p.abs() > 1.5) {
+                        off.push(format!("{source:?} {size:?} room {room}, {time}: {past:?}"));
+                    }
+                    h.run(1.0);
+                }
+            }
+        }
+    }
+    assert!(off.is_empty(), "{off:#?}");
+}
+
+/// Round SM3: a saved song far down an opened pack shows in the list from
+/// the first frame, on a phone as on a wide window, stays where it is as
+/// the songs' data comes again, and is there again coming back from its
+/// play and as the window changes its layout.
+#[test]
+fn a_saved_song_far_down_its_pack_is_in_the_list_at_the_first_frame() {
+    // As the app opens it: the DDI estimate shown, its rows filled again
+    // as the first frame finds that out.
+    crate::state::ratings::set_mode(crate::state::ratings::Source::Estimate);
+    let mut data = a_hundred();
+    let sizes = [
+        ([390.0, 844.0], COMPACT),
+        ([844.0, 390.0], COMPACT),
+        ([1280.0, 720.0], DESIGN),
+    ];
+    let open = |data: &Data, size: [f32; 2], design: [f32; 2]| {
+        let e = env();
+        let state = e.state.clone();
+        let calls: Calls = Rc::default();
+        let c = calls.clone();
+        let feed: SharedFeed = Rc::default();
+        let play: PlayFn = Rc::new(|_, _, _: &Env, _| {});
+        let shell: ShellFn = Rc::new(move |call, _| c.borrow_mut().push(call));
+        let mut h = Harness::new(design, size, 1.0, TextMode::Mirror);
+        h.push(
+            SelectScreen::new(e, data.clone(), None, play, Rc::new(|_, _| {}))
+                .with_shell(shell, feed.clone()),
+        );
+        h.frame(0.0);
+        (h, state, calls, feed)
+    };
+    for k in [0, 20, 45, 95, 99] {
+        let id = format!("far-{k:03}");
+        data.resume = Some((id.clone(), Some(0)));
+        for (size, design) in sizes {
+            let what = format!("{id} at {size:?}");
+            let (mut h, state, calls, feed) = open(&data, size, design);
+            assert_eq!(state.borrow().song, id);
+            let at = chosen_row(&h, &state, &what);
+            h.run(1.0);
+            assert_eq!(chosen_row(&h, &state, &what), at, "{what}, later");
+            feed.borrow_mut().data = Some(data.clone());
+            h.ui.broadcast(crate::Message::new(FEED));
+            h.run(0.5);
+            assert_eq!(chosen_row(&h, &state, &what), at, "{what}, its data again");
+            // Back from its play: a new screen with the place told.
+            let place = last_place(&calls);
+            let mut back = data.clone();
+            back.resume = place.song.map(|s| (s, place.chart));
+            let (mut h, state, _, _) = open(&back, size, design);
+            assert_eq!(state.borrow().song, id);
+            chosen_row(&h, &state, &format!("{what}, back from its play"));
+            for (size, design) in sizes {
+                h.ui.set_design(design);
+                h.send(crate::UiEvent::Resize { size, ratio: 1.0 });
+                h.frame(0.0);
+                chosen_row(&h, &state, &format!("{what}, then at {size:?}"));
+            }
+        }
+    }
 }
 
 #[test]
@@ -3783,4 +3978,160 @@ fn the_timing_editors_second_row_comes_and_goes() {
     assert!((again - two).abs() < 0.5, "{two} {again}");
     ddi_l10n::set_advanced(true);
     assert!(ddi_l10n::set_language("en"));
+}
+
+/// Song select's Share dialog by the rule of Options' Shares dialog: its
+/// sentence that the clipboard refused the link, which stays the same,
+/// stays through Open and goes with the next Copy.
+#[test]
+fn a_refused_share_link_is_said_through_open_until_the_next_copy() {
+    use super::data::{ShareState, ShareView};
+    ddi_l10n::set_language("en");
+    let view = Rc::new(RefCell::new(ShareView::default()));
+    let mut h = super::test_kit::harness();
+    h.push(super::select_dialogs::ShareDialog::new(
+        env(),
+        "Pack".into(),
+        vec!["a".into()],
+        Some("Song".into()),
+        view.clone(),
+        None,
+    ));
+    h.run(0.3);
+    let press = |h: &mut Harness, name: &str| {
+        h.tap(PointerKind::Mouse, name);
+        h.run(0.1);
+    };
+    press(&mut h, "Expiry.1w");
+    *view.borrow_mut() = ShareView {
+        state: ShareState::Done,
+        link: "https://w/#/s/abc12345".into(),
+        ..ShareView::default()
+    };
+    h.ui.broadcast(crate::Message::new(super::select::SHARE_CHANGED));
+    h.run(0.1);
+    let refused = String::from(ddi_l10n::msg::common::copy_refused());
+    let says = |h: &Harness| h.texts().contains(&refused);
+    press(&mut h, "Copy");
+    h.answer_copy(false);
+    h.run(0.1);
+    assert!(says(&h));
+    press(&mut h, "Open");
+    assert_eq!(
+        h.requested(|r| matches!(r, crate::UiRequest::OpenUrl(_))),
+        1
+    );
+    assert!(says(&h), "after Open");
+    h.ui.broadcast(crate::Message::new(super::select::SHARE_CHANGED));
+    h.run(0.1);
+    assert!(says(&h), "built again after Open");
+    press(&mut h, "Copy");
+    assert!(!says(&h), "after Copy");
+}
+
+/// A list scrolled half a row is cut at its rectangle (its scrollbar's
+/// track is as high), above and below, and takes no pointer just past it.
+#[test]
+fn a_row_scrolled_half_out_is_cut_at_the_lists_edge() {
+    use super::data::{ImportReportView, ImportView};
+    use super::history::{HistoryScreen, HistorySource};
+    use super::select_dialogs::ImportDialog;
+    use crate::PointerPhase;
+    use crate::state::history::Plays;
+    use crate::state::history::tests::{ddi_play, listed_id};
+    use ddi_actor::Drawn;
+    type Open = fn(&mut Harness, Env);
+    let opens: [(&str, Open); 3] = [
+        ("Wheel", |h, e| {
+            let mut data = sample::select();
+            data.songs.iter_mut().for_each(|s| s.pack = None);
+            let play: PlayFn = Rc::new(|_, _, _: &Env, _| {});
+            h.push(SelectScreen::new(e, data, None, play, Rc::new(|_, _| {})));
+        }),
+        ("List", |h, e| {
+            let plays = Plays::new(Rc::new(ddi_platform::history::MemoryPlayStore::default()));
+            plays.load(|r| r.unwrap());
+            let minute = |i: u32| 1_796_827_800_000.0 + f64::from(i) * 60_000.0;
+            plays.adopt(
+                (0..40)
+                    .map(|i| (listed_id(minute(i), i), ddi_play(minute(i), 0.9)))
+                    .collect(),
+            );
+            let source = HistorySource::new(plays, Rc::new(Vec::new), Rc::new(|_, _| false));
+            h.push(HistoryScreen::new(e, source));
+        }),
+        ("Report", |h, e| {
+            let view = ImportView {
+                report: Some(ImportReportView::Worded {
+                    summary: "Imported 60 songs.".into(),
+                    error: false,
+                    sections: vec![(
+                        "Songs".into(),
+                        (0..60).map(|i| format!("Song {i}")).collect(),
+                    )],
+                }),
+                ..ImportView::default()
+            };
+            h.push(ImportDialog::new(e, Rc::new(RefCell::new(view)), None));
+        }),
+    ];
+    for size in [[390.0, 844.0], [844.0, 390.0]] {
+        for (list, open) in opens {
+            let mut h = Harness::new(COMPACT, size, 1.0, TextMode::Mirror);
+            open(&mut h, env());
+            h.run(0.5);
+            h.key("ArrowDown", "ArrowDown");
+            h.run(0.5);
+            let what = format!("{list} at {size:?}");
+            let edges = h.ui.bounds_of(&format!("{list}.Bar"), "Track").unwrap();
+            let (top, bottom) = (edges[1], edges[3]);
+            // Held by a finger, up a little at a time: rows stand across
+            // the list's top and its bottom on the way.
+            let at = h.centre(list);
+            let mut across = [false; 2];
+            h.pointer(1, PointerKind::Touch, PointerPhase::Down, at);
+            for step in 1..=12 {
+                let up = 15.0 * step as f32;
+                h.pointer(
+                    1,
+                    PointerKind::Touch,
+                    PointerPhase::Move,
+                    [at[0], at[1] - up],
+                );
+                h.frame(0.1);
+                let slots = (0..).map_while(|k| {
+                    let row = format!("{list}#{k}");
+                    let shown = h.ui.actor(&row)?.visible;
+                    Some(h.ui.bounds(&row).filter(|_| shown))
+                });
+                for r in slots.flatten() {
+                    for (seen, edge) in across.iter_mut().zip([top, bottom]) {
+                        *seen |= r[1] < edge - 6.0 && r[3] > edge + 6.0;
+                    }
+                }
+                let cut = h.drawn.iter().any(|d| {
+                    let Drawn::ClipPush(c) = d else { return false };
+                    (c.scissor[1] - top).abs() < 0.1 && (c.scissor[3] - bottom).abs() < 0.1
+                });
+                assert!(cut, "{what}: not cut at {top} and {bottom}");
+            }
+            assert_eq!(across, [true; 2], "{what}: no row across an edge");
+            h.pointer(
+                1,
+                PointerKind::Touch,
+                PointerPhase::Up,
+                [at[0], at[1] - 180.0],
+            );
+            for y in [top - 3.0, bottom + 3.0] {
+                h.hover([at[0], y]);
+                let over = h.ui.hovered();
+                assert!(
+                    !over.iter().any(|n| n.starts_with(list)),
+                    "{what}, {y}: {over:?}"
+                );
+            }
+            h.hover([at[0], top + 3.0]);
+            assert!(h.ui.hovered().iter().any(|n| n == list), "{what}");
+        }
+    }
 }

@@ -28,6 +28,9 @@
 //! | `orphan` | leaves a child holding its pipes, then exits (Unix) |
 //! | `exit-quietly` | exits after its Hello with nothing running |
 //!
+//! One behaves, as the first plugins did: `first` names no feature, tells
+//! a search's step by a name of version 1's own, and answers it.
+//!
 //! And those that keep songs of their own (`managed`): each answers its
 //! first snapshot well (one song, `s-1`, in its store's `good/`), then
 //! misbehaves as named.
@@ -40,7 +43,7 @@
 //! | `snapshot-count` | ends a snapshot of one song saying five |
 //! | `snapshot-crash` | sends half a snapshot, then exits |
 //! | `snapshot-hang` | sends half a snapshot, then nothing |
-//! | `snapshot-big` | answers its first snapshot with the most songs a snapshot may hold, each folder deep in its store, then says so in its data folder's `sent` |
+//! | `snapshot-big` | answers its first snapshot with the most songs a snapshot may hold, each folder deep in its store (made by the test), and says in its data folder's `sent` once the host has taken it whole; the fetch asked before it is never answered |
 //! | `kept-unlisted` | answers a fetch kept with a song its snapshot does not have |
 //! | `kept-unlisted-unchanged` | the same, the song named as there already, unchanged |
 
@@ -152,12 +155,14 @@ fn main() {
     };
     let store = dirs.store.unwrap_or_default();
     let mut snapshots = 0;
+    // The fetch `snapshot-big` was asked, running throughout.
+    let mut held = None;
     while let Ok(message) = rx.recv() {
         match message {
             AppMessage::Snapshot { op } => {
                 snapshots += 1;
                 if snapshots == 1 && mode == "snapshot-big" {
-                    big_snapshot(&mut out, op, &store, &dirs.data);
+                    big_snapshot(&mut out, op, held.expect("a fetch asked first"), &dirs.data);
                     continue;
                 }
                 if snapshots == 1 {
@@ -243,6 +248,16 @@ fn main() {
                     write(&mut out, &r, &[]);
                 }
                 _ => {
+                    if mode == "first" {
+                        let p = PluginMessage::Progress {
+                            op,
+                            step: Step::Converting,
+                            done: Some(1),
+                            total: Some(3),
+                            bytes: None,
+                        };
+                        write(&mut out, &p, &[]);
+                    }
                     write(
                         &mut out,
                         &PluginMessage::Results {
@@ -262,6 +277,7 @@ fn main() {
                     );
                 }
             },
+            AppMessage::Fetch { op, .. } if mode == "snapshot-big" => held = Some(op),
             AppMessage::Fetch { op, .. } => {
                 let file = |path: &str, size: u64, offset: u64, last: bool| PluginMessage::File {
                     op,
@@ -398,16 +414,15 @@ fn good_snapshot(out: &mut impl Write, op: OpId, store: &std::path::Path) {
     write(out, &PluginMessage::SnapshotEnd { op, count: 1 }, &[]);
 }
 
-/// A snapshot as large as one may be, each song's folder as deep as one
-/// may be, so that the host's admission of it (each part of each folder
-/// looked at) lasts: written whole, then `sent` made in `data` (every
-/// frame is in the pipe, or read).
-fn big_snapshot(out: &mut impl Write, op: OpId, store: &std::path::Path, data: &std::path::Path) {
+/// A snapshot as large as one may be, its songs' folders those the test
+/// made ([`ddi_source_test_plugins::big_folder`]), then `sent` made in
+/// `data` once the host's supervisor has taken the snapshot's end, and so
+/// admits it: written after three chunks of a file of the fetch `held`.
+/// The host's reader has two messages waiting and one in hand at most, and
+/// a chunk is larger than what a pipe and the reader's buffer hold, so the
+/// third is written only once the end before them is taken.
+fn big_snapshot(out: &mut impl Write, op: OpId, held: OpId, data: &std::path::Path) {
     let n = ddi_source_protocol::limits::MAX_MANAGED_SONGS;
-    let deep = "a/b/c/d/e/f/g/h/i/j/k/l/m/n/o";
-    for i in 0..n {
-        let _ = std::fs::create_dir_all(store.join(format!("{deep}/s-{i}")));
-    }
     write(
         out,
         &PluginMessage::SnapshotBegin { op, revision: None },
@@ -418,7 +433,7 @@ fn big_snapshot(out: &mut impl Write, op: OpId, store: &std::path::Path, data: &
             op,
             song: ManagedSong {
                 id: format!("s-{i}"),
-                folder: format!("{deep}/s-{i}"),
+                folder: ddi_source_test_plugins::big_folder(i),
                 pack: None,
             },
         };
@@ -429,7 +444,17 @@ fn big_snapshot(out: &mut impl Write, op: OpId, store: &std::path::Path, data: &
         count: n as u32,
     };
     write(out, &end, &[]);
-    let _ = out.flush();
+    let chunk = vec![0; ddi_source_protocol::limits::MAX_ATTACHMENT_BYTES];
+    for i in 0..3 {
+        let file = PluginMessage::File {
+            op: held,
+            path: "a/held.bin".into(),
+            size: 4 * chunk.len() as u64,
+            offset: i * chunk.len() as u64,
+            last: false,
+        };
+        write(out, &file, &chunk);
+    }
     let _ = std::fs::create_dir_all(data);
     let _ = std::fs::write(data.join("sent"), b"");
 }

@@ -26,39 +26,46 @@ use web_sys::AudioBuffer;
 use crate::songs::{ManifestEntry, load_chart, load_preview_music};
 use crate::web::audio::WebAudio;
 use ddi_platform::SoundId;
+use ddi_ui::state::sound_check::{Heard, Wait};
 
 /// The rate a preview decodes at before there is a context (the usual
 /// output's, and Opus's own): a context at another rate resamples it as
 /// it plays.
 const OFFLINE_RATE: f32 = 48_000.0;
 
-struct Playing {
-    id: String,
-    /// The song's second it starts at.
-    from: f64,
-    /// How long it plays, and its file's length (for tests).
-    length: f64,
-    duration: f64,
-}
-
 /// A song's music, read, not decoded yet.
 struct Fetched {
     load: u64,
-    id: String,
+    entry: ManifestEntry,
     bytes: Vec<u8>,
     target: ddi_platform::mp3::Target,
+}
+
+/// A song's preview, decoded: what of it is played, and no more.
+#[derive(Clone)]
+struct Preview {
+    id: String,
+    buffer: AudioBuffer,
+    /// Where in `buffer` it starts, seconds, and how long it plays.
+    at: f64,
+    length: f64,
+    /// The song's second it starts at, and its file's length (for tests).
+    from: f64,
+    duration: f64,
 }
 
 #[derive(Default)]
 struct State {
     audio: Option<WebAudio>,
+    /// The wait for what `audio` says of its output ([`output`]).
+    wait: Wait,
     /// The song wanted, and loads told apart.
     wanted: Option<ManifestEntry>,
     load: u64,
     timer: Option<Timeout>,
-    playing: Option<Playing>,
-    /// The decoded preview, kept for its loops.
-    buffer: Option<(String, AudioBuffer)>,
+    /// The decoded preview, kept for its loops, and whether it plays.
+    preview: Option<Preview>,
+    playing: bool,
     /// Read before there was a context (no gesture yet) where the browser
     /// has no `OfflineAudioContext`: decoded at the first one, at once.
     fetched: Option<Fetched>,
@@ -89,6 +96,7 @@ pub(crate) fn gesture() {
                     a.resume_now();
                     a.set_master_volume(s.volume);
                     s.audio = Some(a);
+                    s.wait = Wait::default();
                     true
                 }
                 Err(_) => false,
@@ -123,13 +131,50 @@ pub(crate) fn gesture() {
     // A preview that waited for the context (decoded before it, offline,
     // or while it was held back) starts now, in this handler (the context
     // resumes with it).
-    let waiting = STATE.with(|s| {
-        let s = s.borrow();
-        s.playing.is_none() && s.timer.is_none() && s.buffer.is_some()
-    });
-    if waiting {
+    if waiting() {
         play(true);
     }
+}
+
+/// Whether the decoded preview waits to be started: none plays, and none
+/// is about to again.
+fn waiting() -> bool {
+    STATE.with(|s| {
+        let s = s.borrow();
+        !s.playing && s.timer.is_none() && s.preview.is_some()
+    })
+}
+
+/// What the page's context says of its output, for [`output`]'s wait.
+fn heard(audio: &WebAudio) -> Heard {
+    // Absent in a browser that has no such report.
+    let reports = js_sys::Reflect::get(audio.context(), &"outputLatency".into())
+        .is_ok_and(|v| v.as_f64().is_some_and(f64::is_finite));
+    Heard {
+        running: audio.running(),
+        delay: reports.then(|| audio.output_latency()),
+    }
+}
+
+/// The output the context made in this gesture ([`gesture`]) plays on,
+/// once it runs and says its latency (a moment; what one context does not
+/// do is not waited for at every press, [`Wait`]); `None` where none runs.
+pub(crate) async fn output() -> Option<ddi_platform::DeviceFingerprint> {
+    crate::web::audio::until_latency(|| {
+        STATE.with(|s| {
+            let s = s.borrow();
+            s.wait.over(s.audio.as_ref().map(heard))
+        })
+    })
+    .await;
+    STATE.with(|s| {
+        let s = &mut *s.borrow_mut();
+        s.wait.ended(s.audio.as_ref().map(heard));
+        s.audio
+            .as_ref()
+            .filter(|a| a.running())
+            .map(WebAudio::fingerprint)
+    })
 }
 
 pub(crate) fn set_volume(volume: f32) {
@@ -157,7 +202,7 @@ pub(crate) fn select(entry: Option<ManifestEntry>) {
         let mut s = s.borrow_mut();
         s.wanted = entry.clone();
         s.load += 1;
-        s.buffer = None;
+        s.preview = None;
         s.load
     });
     let Some(entry) = entry else {
@@ -176,7 +221,7 @@ pub(crate) fn stop() {
     STATE.with(|s| {
         let mut s = s.borrow_mut();
         s.timer = None;
-        s.playing = None;
+        s.playing = false;
         if let Some(a) = s.audio.as_mut() {
             a.stop_music();
         }
@@ -305,15 +350,20 @@ pub(crate) fn hand_over(in_gesture: bool) -> Option<WebAudio> {
 pub(crate) fn close() {
     stop();
     STATE.with(|s| {
-        let mut s = s.borrow_mut();
+        let s = &mut *s.borrow_mut();
         s.wanted = None;
-        s.buffer = None;
+        s.preview = None;
         // A decode in flight ends (its worker with it) and keeps nothing.
         s.load += 1;
         // A song read for a gesture that never came: not kept.
         s.fetched = None;
         s.failed = None;
         if let Some(a) = &s.audio {
+            // It may have run only after a wait for it ([`output`]). One
+            // that never ran is not waited for again, whoever holds it back.
+            if a.running() {
+                s.wait.ran_after_all();
+            }
             a.suspend_now();
         }
     });
@@ -356,7 +406,7 @@ async fn fetch(entry: ManifestEntry, load: u64) {
     );
     let fetched = Fetched {
         load,
-        id: entry.id.clone(),
+        entry,
         bytes,
         target,
     };
@@ -380,6 +430,11 @@ async fn decode(decoder: crate::web::audio::AudioDecoder, f: Fetched) {
     // the browser holds back decodes as well, and plays at the gesture).
     if crate::web::autoplay::may_start() {
         decoder.resume().await;
+        // The player moved on in that wait (a context held back for long):
+        // a song left is not decoded for nothing.
+        if !current() {
+            return;
+        }
     }
     // The MP3 alignment stops when the player moved on.
     let buffer = match decoder.decode_while(&f.bytes, f.target, current).await {
@@ -398,7 +453,10 @@ async fn decode(decoder: crate::web::audio::AudioDecoder, f: Fetched) {
     if !current() {
         return;
     }
-    STATE.with(|s| s.borrow_mut().buffer = Some((f.id.clone(), buffer)));
+    // Made before the state is borrowed: memory may be short, and what the
+    // browser throws then would leave it borrowed for good.
+    let preview = preview_of(&f.entry, buffer, &decoder);
+    STATE.with(|s| s.borrow_mut().preview = Some(preview));
     // Decoded offline while a gesture made the context: it plays once that
     // runs.
     if crate::web::autoplay::may_start()
@@ -409,7 +467,39 @@ async fn decode(decoder: crate::web::audio::AudioDecoder, f: Fetched) {
             return;
         }
     }
-    replay();
+    // Unless a gesture in that wait started it already ([`gesture`]): it
+    // would sound twice over itself.
+    if waiting() {
+        replay();
+    }
+}
+
+/// The preview of `entry`, whose music (or file for it) is `song`: the
+/// part it plays, for as many loops as it is selected.
+fn preview_of(
+    entry: &ManifestEntry,
+    song: AudioBuffer,
+    decoder: &crate::web::audio::AudioDecoder,
+) -> Preview {
+    let duration = song.duration();
+    // A separate preview file (`#PREVIEW`) from its start, else the
+    // music's sample.
+    let (from, length) = if entry.preview.is_some() {
+        let length = ddi_session::preview::file_length(entry.preview_length);
+        (0.0, length.min(duration))
+    } else {
+        let from = ddi_session::preview::start(entry.preview_start, duration);
+        (from, ddi_session::preview::length(entry.preview_length))
+    };
+    let (buffer, at) = decoder.part(&song, from, length).unwrap_or((song, from));
+    Preview {
+        id: entry.id.clone(),
+        buffer,
+        at,
+        length,
+        from,
+        duration,
+    }
 }
 
 /// Waits for both.
@@ -434,49 +524,32 @@ fn replay() {
 fn play(in_gesture: bool) {
     let played = STATE.with(|s| {
         let mut s = s.borrow_mut();
-        let entry = s.wanted.clone()?;
-        let (id, buffer) = s.buffer.clone()?;
-        if id != entry.id {
-            return None;
-        }
+        let preview = s.preview.clone()?;
         let volume = s.volume;
         let audio = s.audio.as_mut()?;
         if !audio.running() && !in_gesture {
             // Waits for a gesture ([`gesture`]).
             return None;
         }
-        // A separate preview file (`#PREVIEW`) from its start, else the
-        // music's sample.
-        let (from, length) = if entry.preview.is_some() {
-            let length = ddi_session::preview::file_length(entry.preview_length);
-            (0.0, length.min(buffer.duration()))
-        } else {
-            let from = ddi_session::preview::start(entry.preview_start, buffer.duration());
-            (from, ddi_session::preview::length(entry.preview_length))
-        };
-        audio.play_preview(&buffer, from, length, volume).ok()?;
-        let load = s.load;
-        s.playing = Some(Playing {
-            id,
-            from,
-            length,
-            duration: buffer.duration(),
-        });
-        Some((load, length))
+        let Preview { at, length, .. } = preview;
+        audio
+            .play_preview(&preview.buffer, at, length, volume)
+            .ok()?;
+        s.playing = true;
+        Some((s.load, length))
     });
     let Some((load, length)) = played else {
         return;
     };
     // Again once it is over (a pause between, as cabinets do).
-    let again = (length * 1000.0) as u32 + ddi_session::preview::AGAIN_MS;
-    let timer = Timeout::new(again, move || {
+    let timer = Timeout::new(ddi_session::preview::again(length), move || {
         let again = STATE.with(|s| {
             let mut s = s.borrow_mut();
             s.timer = None;
             s.load == load
         });
         if again {
-            STATE.with(|s| s.borrow_mut().playing = None);
+            STATE.with(|s| s.borrow_mut().playing = false);
             replay();
         }
     });
@@ -493,8 +566,7 @@ pub(crate) fn status() -> (Option<String>, Option<PlayingWindow>, bool) {
         let s = s.borrow();
         (
             s.wanted.as_ref().map(|e| e.id.clone()),
-            s.playing
-                .as_ref()
+            (s.preview.as_ref().filter(|_| s.playing))
                 .map(|p| (p.id.clone(), [p.from, p.length, p.duration])),
             s.audio.as_ref().is_some_and(WebAudio::running),
         )

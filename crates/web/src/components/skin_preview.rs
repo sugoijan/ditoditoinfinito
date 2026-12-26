@@ -543,26 +543,16 @@ async fn load(state: &Rc<RefCell<State>>, options: PreviewOptions, generation: u
     let (w, h) = options.canvas_size(&layout);
     device.gfx.resize(w, h);
     let Device { gfx, renderer } = device;
-    renderer.clear_noteskin_textures();
-    renderer.set_skins_drawn(&gfx.device, &gfx.queue, prepared.is_some());
     let [r, g, b] = options.background;
     renderer.skin.background = wgpu::Color { r, g, b, a: 1.0 };
-    let play = match prepared {
-        Some(p) => {
-            let mut play = p.play;
-            play.set_srgb(renderer.skin_colors_linear());
-            crate::game_loop::upload_noteskin(
-                renderer,
-                &gfx.device,
-                &gfx.queue,
-                &mut play,
-                &p.images,
-            );
-            images.extend(p.images.into_iter().flatten());
-            Some(play)
-        }
-        None => None,
+    let (play, next) = match prepared {
+        Some(p) => (Some(p.play), p.images),
+        None => (None, Vec::new()),
     };
+    let play = renderer.install_noteskin(&gfx.device, &gfx.queue, play, false, |renderer, play| {
+        crate::game_loop::upload_noteskin(renderer, &gfx.device, &gfx.queue, play, &next);
+    });
+    images.extend(next.into_iter().flatten());
     st.status = match &play {
         Some(p) => format!("{} on {}", p.name, gfx.backend_name()),
         None if options.skin != crate::noteskins::BUILT_IN => {

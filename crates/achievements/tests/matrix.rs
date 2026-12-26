@@ -3,12 +3,14 @@
 //! and Normal timing, a turn and a cut, a tie for first).
 
 use ddi_achievements::play::check;
-use ddi_achievements::{Boos, FreeplayPlay, GoalId, Miss, Origin, Progress, Rules, Seat, Stage};
+use ddi_achievements::{
+    Boos, FreeplayPlay, GoalId, Group, Halves, Miss, Origin, Progress, Rules, Seat, Stage,
+};
 use ddi_chart::{ChartDigest, Difficulty as Label};
 use ddi_engine::rules::ddi::{self, DdiOptions, Difficulty, Lamp};
 use ddi_engine::{
-    Appearance, Judgement, LaneCover, PlayOptions, Results, RulesetKey, ScoreView, Tally,
-    TimingCut, TransformOptions, Turn,
+    Appearance, HoldOutcomes, Judgement, LaneCover, PlayOptions, Results, RulesetKey, ScoreView,
+    Tally, TimingCut, TransformOptions, Turn,
 };
 use ddi_library::bundled_charts::{self, BundledChart};
 
@@ -120,6 +122,15 @@ fn results(tally: Tally, max_combo: u32, failed: bool) -> Results {
         }),
         steps: Vec::new(),
         course: None,
+        holds: None,
+    }
+}
+
+fn holds(kept: u32, dropped: u32, missed: u32) -> HoldOutcomes {
+    HoldOutcomes {
+        kept,
+        dropped,
+        missed,
     }
 }
 
@@ -185,7 +196,6 @@ fn only_a_human_s_own_finished_play_counts() {
         Origin::Bot,
         Origin::Watched,
         Origin::Simulated,
-        Origin::Imported,
     ] {
         let p = FreeplayPlay { origin, ..play() };
         assert_eq!(
@@ -202,6 +212,112 @@ fn only_a_human_s_own_finished_play_counts() {
         );
     }
     assert_eq!(earns(GoalId::FreeplayClear, &play()), Ok(()));
+}
+
+/// An imported play earns the counting goals and no other: no modifier,
+/// no skill, no stage.
+#[test]
+fn an_imported_play_counts_toward_the_exploration_goals_alone() {
+    let rules = Rules::launch();
+    // A play that would earn every goal of a single play.
+    let c = bundled(Label::Hard);
+    let all = FreeplayPlay {
+        ddi_lamp: Some(Lamp::AmazingFullCombo),
+        max_combo: 500,
+        holds_kept: 20,
+        turn: Turn::Mirror,
+        reverse: true,
+        look: Appearance::HiddenSudden,
+        ..on(c, play())
+    };
+    let stealth = FreeplayPlay {
+        look: Appearance::Stealth,
+        ..all.clone()
+    };
+    let earn = |origin: Origin| {
+        let mut p = Progress::default();
+        for q in [&all, &stealth] {
+            p.record_play(
+                &rules,
+                &FreeplayPlay {
+                    origin,
+                    ..q.clone()
+                },
+            );
+        }
+        p
+    };
+    let played = earn(Origin::Played);
+    let brought = earn(Origin::Imported);
+    for g in rules.goals() {
+        let one_play = matches!(g.group, Group::Modifiers | Group::Skill);
+        if one_play {
+            assert!(has(&played, g.id), "{:?}", g.id);
+        }
+        assert_eq!(
+            has(&brought, g.id),
+            g.id == GoalId::FreeplayClear,
+            "{:?}",
+            g.id
+        );
+        let p = FreeplayPlay {
+            origin: Origin::Imported,
+            ..all.clone()
+        };
+        let expected = if g.group == Group::Exploration {
+            Ok(())
+        } else {
+            Err(Miss::NotEligible)
+        };
+        assert_eq!(check(&rules, g, &p), expected, "{:?}", g.id);
+    }
+    // Every exploration goal, from imported plays alone; and again from
+    // their clears by a recheck, the modifiers' never.
+    let mut plays: Vec<_> = (0..10).map(imported).collect();
+    plays.push(FreeplayPlay {
+        ruleset: "itg".into(),
+        ..imported(0)
+    });
+    plays.push(FreeplayPlay {
+        chart: ChartDigest(77),
+        look: Appearance::HiddenSudden,
+        ..imported(1)
+    });
+    for p in &mut plays {
+        p.origin = Origin::Imported;
+    }
+    let exploration: Vec<GoalId> = rules
+        .goals()
+        .iter()
+        .filter(|g| g.group == Group::Exploration)
+        .map(|g| g.id)
+        .collect();
+    let mut progress = earned_by(&plays);
+    assert_eq!(
+        progress.earned.iter().copied().collect::<Vec<_>>(),
+        exploration
+    );
+    progress.earned.clear();
+    assert_eq!(progress.recheck(&rules), exploration);
+    // An imported half of Hidden and Sudden is none.
+    let half = |look, origin| FreeplayPlay {
+        look,
+        origin,
+        ..play()
+    };
+    assert!(!has(
+        &earned_by(&[
+            half(Appearance::Hidden, Origin::Imported),
+            half(Appearance::Sudden, Origin::Played),
+        ]),
+        GoalId::HiddenSudden
+    ));
+    // A stage is never imported.
+    let s = Stage {
+        origin: Origin::Imported,
+        ..stage()
+    };
+    assert!(Progress::default().record_stage(&rules, &s).is_empty());
 }
 
 #[test]
@@ -227,10 +343,10 @@ fn a_quit_or_a_failure_is_no_clear() {
     let digest = bundled(Label::Medium).digest;
     let mut quit = results(tally(120, 0, 0), 120, false);
     quit.quit = true;
-    let p = FreeplayPlay::of(Origin::Played, "s", digest, &key, &quit, &options, 0);
+    let p = FreeplayPlay::of(Origin::Played, "s", digest, &key, &quit, &options);
     assert!(!p.cleared);
     let failed = results(tally(120, 0, 0), 120, true);
-    let p = FreeplayPlay::of(Origin::Played, "s", digest, &key, &failed, &options, 0);
+    let p = FreeplayPlay::of(Origin::Played, "s", digest, &key, &failed, &options);
     assert!(!p.cleared);
     assert_eq!(p.ddi_lamp, Some(Lamp::Failed));
 }
@@ -368,7 +484,7 @@ fn other_way_up_is_reverse_as_played() {
     let mut options = PlayOptions::default();
     options.scroll.reverse = true;
     let r = results(tally(50, 0, 0), 50, false);
-    let p = FreeplayPlay::of(Origin::Played, "s", ChartDigest(1), &key, &r, &options, 0);
+    let p = FreeplayPlay::of(Origin::Played, "s", ChartDigest(1), &key, &r, &options);
     assert_eq!(earns(GoalId::ReverseClear, &p), Ok(()));
     assert_eq!(earns(GoalId::ReverseClear, &play()), Err(Miss::Short));
     let assisted = FreeplayPlay {
@@ -388,14 +504,23 @@ fn now_you_see_it_needs_hidden_and_sudden_on_one_chart_unassisted() {
         look: Appearance::Sudden,
         ..play()
     };
-    assert!(has(
-        &earned_by(&[hidden.clone(), sudden.clone()]),
-        GoalId::HiddenSudden
-    ));
-    assert!(!has(
-        &earned_by(std::slice::from_ref(&hidden)),
-        GoalId::HiddenSudden
-    ));
+    for halves in [[&hidden, &sudden], [&sudden, &hidden]] {
+        let mut p = Progress::default();
+        let rules = Rules::launch();
+        for _ in 0..2 {
+            let new = p.record_play(&rules, halves[0]);
+            assert!(!new.contains(&GoalId::HiddenSudden));
+        }
+        // The half alone is what the second play needs.
+        let mut later = Progress {
+            halves: p.halves,
+            ..Progress::default()
+        };
+        assert!(later.recheck(&rules).is_empty());
+        let new = later.record_play(&rules, halves[1]);
+        assert!(new.contains(&GoalId::HiddenSudden));
+        assert_eq!(later.count(&rules, GoalId::HiddenSudden), Some((1, 1)));
+    }
     // On two charts.
     let sudden_elsewhere = on(bundled(Label::Hard), sudden.clone());
     assert!(!has(
@@ -409,9 +534,20 @@ fn now_you_see_it_needs_hidden_and_sudden_on_one_chart_unassisted() {
     };
     assert_eq!(earns(GoalId::HiddenSudden, &assisted), Err(Miss::Assisted));
     assert!(!has(
-        &earned_by(&[hidden.clone(), assisted]),
+        &earned_by(&[hidden.clone(), assisted.clone()]),
         GoalId::HiddenSudden
     ));
+    // No half: assisted, not cleared, brought in.
+    let failed = FreeplayPlay {
+        cleared: false,
+        ..hidden.clone()
+    };
+    let brought = FreeplayPlay {
+        origin: Origin::Imported,
+        ..hidden.clone()
+    };
+    let none = earned_by(&[assisted, failed, brought]);
+    assert_eq!(none.halves, Halves::default());
     // Both at once is each (a rule of its own).
     let both = FreeplayPlay {
         look: Appearance::HiddenSudden,
@@ -452,7 +588,7 @@ fn the_look_is_the_play_s_own_appearance() {
         ..PlayOptions::default()
     };
     let c = bundled(Label::Beginner);
-    let p = FreeplayPlay::of(Origin::Played, c.song, c.digest, &key, &r, &options, 0);
+    let p = FreeplayPlay::of(Origin::Played, c.song, c.digest, &key, &r, &options);
     assert_eq!(p.look, Appearance::Stealth);
     assert_eq!(earns(GoalId::StealthClear, &p), Ok(()));
 }
@@ -494,7 +630,7 @@ fn on_a_roll_is_a_combo_of_100_not_99_and_a_boo_leaves_the_combo() {
     let c = bundled(Label::Medium);
     let at = |combo: u32, boo: u32| {
         let r = results(tally(combo, 0, boo), combo, false);
-        FreeplayPlay::of(Origin::Played, c.song, c.digest, &key, &r, &options, 0)
+        FreeplayPlay::of(Origin::Played, c.song, c.digest, &key, &r, &options)
     };
     assert_eq!(earns(GoalId::ComboMilestone, &at(99, 0)), Err(Miss::Short));
     assert_eq!(earns(GoalId::ComboMilestone, &at(100, 0)), Ok(()));
@@ -532,7 +668,7 @@ fn a_turn_is_no_assistance_and_a_cut_is() {
         let mut r = results(tally(120, 0, 0), 120, false);
         r.transform = transform;
         r.assist = transform.is_assist();
-        FreeplayPlay::of(Origin::Played, c.song, c.digest, &key, &r, &options, 0)
+        FreeplayPlay::of(Origin::Played, c.song, c.digest, &key, &r, &options)
     };
     let turned = with(TransformOptions {
         turn: Turn::Left,
@@ -567,58 +703,33 @@ fn hold_on_is_ten_holds_kept_none_dropped() {
     assert_eq!(earns(GoalId::HoldStreak, &p(30, 1, 0)), Err(Miss::Short));
     // A hold whose head was missed was not held.
     assert_eq!(earns(GoalId::HoldStreak, &p(30, 0, 1)), Err(Miss::Short));
-    let key = ddi_key(DdiOptions::default());
-    let mut t = tally(40, 0, 0);
-    t.held = 10;
-    let r = results(t, 40, false);
-    let from = |holds| {
-        FreeplayPlay::of(
+    // The play's own count, whatever its tally says (a shock scores as a
+    // hold there): as many kept, dropped and missed.
+    let from = |tallied: (u32, u32), holds: Option<HoldOutcomes>| {
+        let mut t = tally(100, 0, 0);
+        (t.held, t.let_go) = tallied;
+        let r = Results {
+            holds,
+            ..results(t, 60, false)
+        };
+        let p = FreeplayPlay::of(
             Origin::Played,
             "s",
             ChartDigest(1),
-            &key,
+            &ddi_key(DdiOptions::default()),
             &r,
             &PlayOptions::default(),
-            holds,
-        )
+        );
+        assert!(p.cleared);
+        earns(GoalId::HoldStreak, &p)
     };
-    assert_eq!(earns(GoalId::HoldStreak, &from(10)), Ok(()));
-    // Twenty holds in the chart, ten kept and the heads of the others
-    // missed (under DDI and the StepMania rulesets a missed head leaves a
-    // Miss alone, never a hold let go), the play still cleared.
-    let mut t = tally(100, 0, 0);
-    t.taps[Judgement::Miss.index()] = 10;
-    t.held = 10;
-    let r = results(t, 60, false);
-    let missed = FreeplayPlay::of(
-        Origin::Played,
-        "s",
-        ChartDigest(1),
-        &key,
-        &r,
-        &PlayOptions::default(),
-        20,
-    );
-    assert!(missed.cleared);
-    assert_eq!(
-        (missed.holds_kept, missed.holds_dropped, missed.holds_missed),
-        (10, 0, 10)
-    );
-    assert_eq!(earns(GoalId::HoldStreak, &missed), Err(Miss::Short));
-    // Let go rather than missed: dropped.
-    t.let_go = 10;
-    let r = results(t, 60, false);
-    let let_go = FreeplayPlay::of(
-        Origin::Played,
-        "s",
-        ChartDigest(1),
-        &key,
-        &r,
-        &PlayOptions::default(),
-        20,
-    );
-    assert_eq!((let_go.holds_dropped, let_go.holds_missed), (10, 0));
-    assert_eq!(earns(GoalId::HoldStreak, &let_go), Err(Miss::Short));
+    assert_eq!(from((10, 0), Some(holds(10, 0, 0))), Ok(()));
+    assert_eq!(from((10, 1), Some(holds(10, 0, 0))), Ok(()));
+    assert_eq!(from((10, 0), Some(holds(9, 0, 0))), Err(Miss::Short));
+    assert_eq!(from((11, 0), Some(holds(10, 0, 1))), Err(Miss::Short));
+    assert_eq!(from((10, 1), Some(holds(10, 1, 0))), Err(Miss::Short));
+    // Results that do not say.
+    assert_eq!(from((10, 0), None), Err(Miss::Short));
 }
 
 #[test]
@@ -1108,8 +1219,8 @@ fn last_one_dancing_is_outright_first_and_a_tie_is_not() {
 
 /// A play at a music rate below 1.0 earns no skill goal (the catalog's
 /// Freeplay skill goals: On a Roll, Hold On, Up a Level, In One Piece,
-/// Right on Cue); at 1.0 or faster it does. Every other goal counts a
-/// slowed clear.
+/// Right on Cue), nor does one whose rate is not a finite number; at 1.0
+/// or faster it does. Every other goal counts a slowed clear.
 #[test]
 fn a_slowed_play_earns_no_skill_goal() {
     let rules = Rules::launch();
@@ -1136,10 +1247,13 @@ fn a_slowed_play_earns_no_skill_goal() {
         options.clock.rate = rate;
         let mut t = tally(150, 0, 0);
         t.held = 12;
-        let r = results(t, 150, false);
-        FreeplayPlay::of(Origin::Played, c.song, c.digest, &key, &r, &options, 12)
+        let r = Results {
+            holds: Some(holds(12, 0, 0)),
+            ..results(t, 150, false)
+        };
+        FreeplayPlay::of(Origin::Played, c.song, c.digest, &key, &r, &options)
     };
-    for rate in [0.5, 0.95, 0.99, f64::NAN] {
+    for rate in [0.5, 0.95, 0.99, f64::NAN, f64::INFINITY, -f64::INFINITY] {
         let p = at(rate);
         for id in &skill {
             assert_eq!(earns(*id, &p), Err(Miss::Slowed), "{id:?} at {rate}");
@@ -1176,7 +1290,6 @@ fn itg_play(fail: ddi_engine::rules::FailType, r: &Results) -> FreeplayPlay {
         &key,
         r,
         &PlayOptions::default(),
-        0,
     );
     assert_eq!(p.ruleset, "itg");
     p
@@ -1251,7 +1364,6 @@ fn a_danoni_play_ended_over_its_border_is_a_clear_as_before() {
         &key,
         &r,
         &PlayOptions::default(),
-        0,
     );
     assert!(p.cleared);
     assert_eq!(earns(GoalId::FreeplayClear, &p), Ok(()));

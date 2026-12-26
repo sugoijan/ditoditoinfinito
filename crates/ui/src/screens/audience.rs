@@ -751,10 +751,7 @@ impl AudienceScreen {
         {
             Some(mut background) => {
                 background.name = "MenuBackground".into();
-                if let Some(source) = self.env.look.image("TitleMenu.Background") {
-                    let texture = cx.texture(source, 1024.0);
-                    super::sprites_mut(&mut background, &mut |s| s.texture = texture);
-                }
+                super::rain_image(&self.env, cx, &mut background, size, self.zoom);
                 self.rain_animating = self.env.look.animate_component(
                     "TitleMenu.Background",
                     &mut background,
@@ -1097,6 +1094,13 @@ impl AudienceScreen {
         st.page_items = self.items();
     }
 
+    /// Says which screen this is, and its items.
+    fn say_name(&self) {
+        let mut st = self.env.state.borrow_mut();
+        st.screen = "audience".into();
+        st.page_items = self.items();
+    }
+
     /// Says what the seat shows (`ThemeState::audience`), when anything
     /// it says changed: the client's version, or the counts that move
     /// without it.
@@ -1200,7 +1204,7 @@ impl crate::screen::Screen for AudienceScreen {
         self.time = cx.time();
         self.rain_time = if self.env.reduced() { 0.0 } else { cx.clock() };
         let root = self.tree(cx);
-        self.env.state.borrow_mut().page_items = self.items();
+        self.say_name();
         self.env_publish();
         root
     }
@@ -1300,6 +1304,10 @@ impl crate::screen::Screen for AudienceScreen {
                 self.screen,
                 self.rain_time,
             );
+        }
+        if cx.is_current_screen() && self.env.state.borrow().screen != "audience" {
+            // Back on top of a screen that said its own.
+            self.say_name();
         }
         self.env_publish();
         // The group's draw (round RL4b): the members' reel over the page.

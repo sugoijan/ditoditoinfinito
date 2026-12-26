@@ -119,7 +119,9 @@ pub enum PluginMessage {
     },
     /// `Describe`'s answer, ending it.
     Item { op: OpId, item: ItemMeta },
-    /// How an operation is going.
+    /// How an operation is going: its step, `done` of the step's `total`
+    /// things where they are counted (files, songs, charts: the app may
+    /// say "2 of 5"; never bytes), and the `bytes` received so far.
     Progress {
         op: OpId,
         step: Step,
@@ -347,7 +349,18 @@ pub enum Step {
     Downloading,
     Reading,
     Converting,
+    /// The songs' music being converted. This and the three after it came
+    /// with feature [`crate::FEATURE_STEPS`]: a game without it is told
+    /// the step each is part of instead, here [`Step::Converting`].
+    ConvertingMusic,
+    /// The charts' timing being worked out ([`Step::Converting`]).
+    WorkingOutTiming,
+    /// The songs' pictures being made ([`Step::Converting`]).
+    MakingPictures,
     Checking,
+    /// The converted charts being compared with the source's own
+    /// ([`Step::Checking`]).
+    ComparingCharts,
     /// Writing what was fetched into the plugin's own store, where the
     /// game lists it (with feature [`crate::FEATURE_MANAGED`]: a game
     /// without it is told [`Step::Converting`] instead, `Step::for_game`).
@@ -355,11 +368,15 @@ pub enum Step {
 }
 
 impl Step {
-    /// The step as a game that speaks `managed` or not takes it: `saving`
-    /// came with that feature.
-    pub fn for_game(self, managed: bool) -> Step {
+    /// The step as a game takes it that speaks `managed` or not (`saving`
+    /// came with that feature), and the `finer` steps or not.
+    pub fn for_game(self, managed: bool, finer: bool) -> Step {
         match self {
             Step::Saving if !managed => Step::Converting,
+            Step::ConvertingMusic | Step::WorkingOutTiming | Step::MakingPictures if !finer => {
+                Step::Converting
+            }
+            Step::ComparingCharts if !finer => Step::Checking,
             step => step,
         }
     }

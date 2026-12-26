@@ -19,7 +19,7 @@ use ddi_engine::MenuInput as HintAction;
 use ddi_l10n::UiText;
 use ddi_l10n::msg::{common, pages as pm, room as m};
 
-use super::dialog::{button_rows, dialog_body, dialog_root, wrap_lines};
+use super::dialog::{button_rows, dialog_body, fitted_dialog, wrap_lines};
 use super::online::{OnlineCall, OnlineShell};
 use super::{Env, footer, ground, header};
 use crate::look::{self, Spec, call};
@@ -165,10 +165,7 @@ impl Home {
             .component("TitleMenu.Background", &Spec::new(size, ""))
         {
             background.name = "MenuBackground".into();
-            if let Some(source) = env.look.image("TitleMenu.Background") {
-                let texture = cx.texture(source, 1024.0);
-                super::sprites_mut(&mut background, &mut |s| s.texture = texture);
-            }
+            super::rain_image(&env, cx, &mut background, size, zoom);
             self.background_animating = env.look.animate_component(
                 "TitleMenu.Background",
                 &mut background,
@@ -603,8 +600,9 @@ pub struct SignInDialog {
     /// A trip through Twitch for the person's Twitch access (round TW3),
     /// not a sign-in.
     connect: Option<Connect>,
-    /// When the code was last copied (the UI's clock): its plate says so
-    /// for a moment ([`super::code_plate::Copied`]).
+    /// What became of the code's last copy: its plate says Copied for a
+    /// moment, or a sentence under it that the clipboard refused it
+    /// ([`super::code_plate::Copied`]).
     copied: super::code_plate::Copied,
 }
 
@@ -808,6 +806,22 @@ impl SignInDialog {
         }
     }
 
+    /// Built again as it stands, the focus where it was, or on the first
+    /// of what is there now.
+    fn rebuild(&mut self, root: &mut Actor, cx: &mut Cx) {
+        *root = self.build(cx);
+        root.finish_tweening();
+        let names: Vec<String> = self.focusables().into_iter().map(|f| f.name).collect();
+        match cx.focused().filter(|f| names.iter().any(|n| n == f)) {
+            Some(f) => super::restore_focus(root, Some(f)),
+            None => {
+                if let Some(first) = names.into_iter().next() {
+                    cx.focus(first);
+                }
+            }
+        }
+    }
+
     /// Stops signing in and closes.
     fn cancel(&mut self, cx: &mut Cx) {
         let mut o = self.online.borrow_mut();
@@ -855,6 +869,20 @@ impl Screen for SignInDialog {
                 before = lines.len();
             }
         }
+        // Under the plate, where the clipboard refused the code.
+        let mut refused = 0..0;
+        if code.is_some() && self.copied.refused() {
+            let said = wrap_lines(&super::code_plate::refusal(), w - 48.0, 14.0);
+            refused = before..before + said.len();
+            lines.splice(before..before, said);
+        }
+        let color = |i: usize| {
+            if refused.contains(&i) {
+                "Accent"
+            } else {
+                "Muted"
+            }
+        };
         let plate = if code.is_some() { CODE_H + 28.0 } else { 0.0 };
         // The quiet line about the terms, under the body (and the code),
         // its links under it (round TU2).
@@ -882,9 +910,10 @@ impl Screen for SignInDialog {
                 let cy = y + 66.0 + (top.len() as f32 - 0.5) * 18.0 + 10.0 + CODE_H / 2.0;
                 c.extend(self.code_plate(code, [x + w / 2.0, cy], w - 48.0));
                 for (i, line) in rest.iter().enumerate() {
-                    let mut b = env.text(&format!("Body{}", before + i), line, 14.0, 400, "Muted");
+                    let i = before + i;
+                    let mut b = env.text(&format!("Body{i}"), line, 14.0, 400, color(i));
                     look::ellipsized(&mut b, w - 48.0);
-                    c.push(super::left(b, x + 24.0, y + 66.0 + plate + (before + i) as f32 * 18.0));
+                    c.push(super::left(b, x + 24.0, y + 66.0 + plate + i as f32 * 18.0));
                 }
             }
             None => dialog_body(&env, &mut c, &lines, [x, y], w, |_| "Muted"),
@@ -934,8 +963,7 @@ impl Screen for SignInDialog {
                     .map(String::from),
             )
             .collect();
-        let _ = scale;
-        dialog_root(c)
+        fitted_dialog(c, screen, h, scale)
     }
 
     fn focusables(&self) -> Vec<Focusable> {
@@ -988,17 +1016,12 @@ impl Screen for SignInDialog {
         }
         if version != self.seen {
             self.seen = version;
-            *root = self.build(cx);
-            root.finish_tweening();
-            let names: Vec<String> = self.focusables().into_iter().map(|f| f.name).collect();
-            match cx.focused().filter(|f| names.iter().any(|n| n == f)) {
-                Some(f) => super::restore_focus(root, Some(f)),
-                None => {
-                    if let Some(first) = names.into_iter().next() {
-                        cx.focus(first);
-                    }
-                }
+            // The code gone: another attempt's says nothing of this one's
+            // copy.
+            if self.code().is_none() {
+                self.copied = Default::default();
             }
+            self.rebuild(root, cx);
         }
     }
 
@@ -1041,14 +1064,14 @@ impl Screen for SignInDialog {
                         cx.request(crate::UiRequest::OpenUrl(super::credits::privacy_url()))
                     }
                     // The code to the clipboard, as shown (the page takes
-                    // it with or without its dash); Copied in place, its
-                    // moment begun again by another press, never twice.
+                    // it with or without its dash); what became of it said
+                    // once the shell answers (`message`).
                     CODE => {
                         if let Some(code) = self.code() {
-                            cx.request(crate::UiRequest::CopyText(code));
-                            if self.copied.press(cx.time()) {
-                                let words: String = super::code_plate::words(true).into();
-                                crate::widgets::set_text(root, "Code.Hint", &words);
+                            let refused = self.copied.refused();
+                            cx.request(self.copied.press(code));
+                            if refused {
+                                self.rebuild(root, cx);
                             }
                         }
                     }
@@ -1065,6 +1088,13 @@ impl Screen for SignInDialog {
                 Handled::Yes
             }
             _ => Handled::No,
+        }
+    }
+    /// The shell's word on the code's copy: Copied on its plate for a
+    /// moment, or the clipboard's refusal under it.
+    fn message(&mut self, m: &crate::Message, root: &mut Actor, cx: &mut Cx) {
+        if self.copied.heard(m, cx.time()) {
+            self.rebuild(root, cx);
         }
     }
 }

@@ -3,7 +3,7 @@
 
 use std::process::Command;
 use std::sync::Arc;
-use std::sync::mpsc::{self, Receiver};
+use std::sync::mpsc::{self, Receiver, Sender};
 
 /// `f` run on a thread of its own named `name`: what it gives comes
 /// through the receiver, after which `wake` tells the loop to look.
@@ -37,6 +37,33 @@ pub fn spawn_waking<T: Send + 'static>(
         }
     })?;
     Ok(rx)
+}
+
+/// A thread of its own named `name` that stays, `answer` run on it for
+/// each job sent, in turn: what it gives comes through the receiver, after
+/// which `wake` tells the loop to look. It ends with the jobs' sender, or
+/// at the first answer nobody listens for; the system's refusal to start
+/// it, for a caller with another way.
+pub fn answering<J: Send + 'static, A: Send + 'static>(
+    name: &str,
+    wake: Option<Arc<dyn Fn() + Send + Sync>>,
+    mut answer: impl FnMut(J) -> A + Send + 'static,
+) -> std::io::Result<(Sender<J>, Receiver<A>)> {
+    let (jobs, take) = mpsc::channel();
+    let (give, answers) = mpsc::channel();
+    std::thread::Builder::new()
+        .name(name.into())
+        .spawn(move || {
+            for job in take {
+                if give.send(answer(job)).is_err() {
+                    return;
+                }
+                if let Some(w) = &wake {
+                    w();
+                }
+            }
+        })?;
+    Ok((jobs, answers))
 }
 
 /// Whether the system asks for reduced motion (round PX-M): macOS's
@@ -349,6 +376,45 @@ pub(crate) fn lock_comes_free(path: &std::path::Path) -> bool {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    /// Its jobs answered in turn on one thread of its name, the loop woken
+    /// after each; it ends with the jobs' sender, or once nobody listens.
+    #[test]
+    fn a_thread_that_stays_answers_each_job_and_ends_with_either_side() {
+        let woken = Arc::new(AtomicUsize::new(0));
+        let start = || {
+            let w = woken.clone();
+            let wake: Arc<dyn Fn() + Send + Sync> = Arc::new(move || {
+                w.fetch_add(1, Ordering::SeqCst);
+            });
+            let mut before = 0;
+            super::answering("ddi-test-answers", Some(wake), move |job: usize| {
+                before += 1;
+                let thread = std::thread::current();
+                (job, before, thread.name().map(str::to_owned))
+            })
+            .expect("a thread")
+        };
+        let (jobs, answers) = start();
+        for job in [7, 5, 9] {
+            jobs.send(job).unwrap();
+        }
+        drop(jobs);
+        let name = Some("ddi-test-answers".to_owned());
+        let want = [(7, 1), (5, 2), (9, 3)].map(|(j, n)| (j, n, name.clone()));
+        // (Until the thread is gone, its last wake done.)
+        assert_eq!(answers.iter().collect::<Vec<_>>(), want);
+        assert_eq!(woken.load(Ordering::SeqCst), 3);
+        let (jobs, answers) = start();
+        drop(answers);
+        while jobs.send(1).is_ok() {
+            std::thread::yield_now();
+        }
+        assert_eq!(woken.load(Ordering::SeqCst), 3);
+    }
+
     /// The system's reduced motion as this machine says it now (round
     /// PX-M): asked by hand only, since a test must not depend on it
     /// (`cargo test -p ddi-desktop --lib system_s_reduced_motion --

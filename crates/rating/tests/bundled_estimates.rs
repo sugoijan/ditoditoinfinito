@@ -4,8 +4,9 @@
 //! without anything else failing. `bundled_estimates.tsv` keeps, for each
 //! chart, the number song select shows (as the game keeps and writes it:
 //! `ChartEstimate::from_rating_json`, to a tenth; `-` where it is not
-//! qualified) for `estimate` (the bundled manifest's) and for
-//! `estimate_for_song_select` (the workers'), each form's spokes
+//! qualified) for `estimate` (the network's alone) and for
+//! `estimate_for_song_select` (the bundled manifest's and the workers'),
+//! each form's spokes
 //! (numeric, inactive or unavailable, in `SKILL_NAMES` order), and the
 //! accuracy curve (`means`' balanced Accuracy at the ten CPU levels) and,
 //! where the song-select fallback answered, its lane curve, to the

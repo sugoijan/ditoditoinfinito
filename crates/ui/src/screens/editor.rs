@@ -2716,6 +2716,11 @@ impl Screen for EditorScreen {
         Some(self.env.presentation())
     }
 
+    fn active_element(&self, focused: Option<&str>) -> Option<String> {
+        // No outline around the field: its cursor says where it is.
+        focused.filter(|f| *f != "FieldLayer").map(str::to_owned)
+    }
+
     fn name(&self) -> &str {
         "editor"
     }
@@ -2828,6 +2833,10 @@ impl Screen for EditorScreen {
             }
         }
         self.refresh(root, cx);
+        // Back on top of a screen that said what it did: say it again.
+        if cx.is_current_screen() && self.env.state.borrow().screen != "editor" {
+            self.publish();
+        }
     }
 
     fn message(&mut self, m: &Message, root: &mut Actor, cx: &mut Cx) {

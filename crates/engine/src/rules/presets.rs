@@ -205,6 +205,16 @@ pub fn calibration() -> Ruleset {
     }
 }
 
+/// The rough check of a sound output ([`crate::calibration::rough`]): as
+/// [`calibration`], as wide as that check's range, and with no words to
+/// show for a hit or a miss.
+pub fn rough_calibration() -> Ruleset {
+    let mut rules = calibration();
+    rules.judge.tiers[0] = Some(Window::symmetric(crate::calibration::rough::RANGE));
+    rules.names = JudgeNames::new(["", "", "", "", "", ""], "", "");
+    rules
+}
+
 /// StepMania 5 engine defaults (dance).
 pub fn sm5() -> Ruleset {
     Ruleset {

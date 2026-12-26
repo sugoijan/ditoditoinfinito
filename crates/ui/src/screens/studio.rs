@@ -2802,8 +2802,12 @@ mod tests {
         assert_eq!(
             (dump.len(), ddi_library::pack::fnv1a64(dump.as_bytes())),
             // (Review 8's follow-up: the sentences of last one standing
-            // and the knockout say the knockout in a stage of two.)
-            (2581130, 16886084579213666073),
+            // and the knockout say the knockout in a stage of two. Then:
+            // never in trouble's says a shock still to come, and last one
+            // standing's what is still said after it; the knockout's that
+            // it is not said again after the play's end said it, and last
+            // one standing's the same of it.)
+            (2587708, 5776036852145656697),
             "{}",
             &dump[..dump.len().min(4000)]
         );

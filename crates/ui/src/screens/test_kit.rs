@@ -7,9 +7,11 @@ use std::rc::Rc;
 use ddi_actor::Actor;
 
 use super::data::SongEntry;
+use super::find_songs::{FindModel, FindPress, FindView, SharedModel};
 use super::room::{RoomCall, RoomShell};
 use super::{DESIGN, Env};
 use crate::look::Plain;
+use crate::screen::Cx;
 use crate::state::room::{SharedRoom, StageOrder, UploadJob};
 use crate::testing::Harness;
 use crate::TextMode;
@@ -117,4 +119,22 @@ pub(crate) fn assert_badge_on_line(h: &Harness, owner: Option<&str>, id: &str, s
     // Its word centered across the plate too.
     let across = (word[0] + word[2]) / 2.0 - (plate[0] + plate[2]) / 2.0;
     assert!(across.abs() < 0.01, "{id}: the word {across} off the plate's middle");
+}
+
+/// The find page's model, always showing `view`.
+pub(crate) fn fixed_find(view: FindView) -> SharedModel {
+    struct Fixed(FindView);
+    impl FindModel for Fixed {
+        fn version(&self) -> u64 {
+            0
+        }
+        fn view(&self) -> FindView {
+            self.0.clone()
+        }
+        fn press(&mut self, _: FindPress, _: &mut Cx) {}
+        fn typed(&mut self, _: String) {}
+        fn tick(&mut self, _: &mut Cx) {}
+        fn leave(&mut self, _: &mut Cx) {}
+    }
+    Rc::new(RefCell::new(Fixed(view)))
 }

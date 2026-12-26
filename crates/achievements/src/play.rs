@@ -8,9 +8,10 @@ use ddi_library::bundled_charts;
 
 use crate::goals::{Boos, Goal, GoalId, Group, Rules, timing_at_least};
 
-/// How a play or a stage came about. Only [`Origin::Played`], a human's
-/// own play finished in the game, counts toward a goal; every other is
-/// left out, as is a play judged again later.
+/// How a play or a stage came about. [`Origin::Played`], a human's own
+/// play finished in the game, may earn any goal; [`Origin::Imported`] the
+/// counting goals alone ([`Origin::may_earn`]); every other is left out,
+/// as is a play judged again later.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash)]
 pub enum Origin {
     /// Played by the player and finished (cleared, failed or a stage's
@@ -32,8 +33,23 @@ pub enum Origin {
     Watched,
     /// A simulation or a study.
     Simulated,
-    /// A play brought in from another profile or another game's history.
+    /// A play brought in from another profile's history, or a kept play
+    /// that may be one: nothing kept tells an imported play from one
+    /// played here.
     Imported,
+}
+
+impl Origin {
+    /// Whether a play of this origin may count toward `group`'s goals:
+    /// an imported one only toward the counting goals
+    /// ([`Group::Exploration`]), never a modifier's or a skill's.
+    pub fn may_earn(self, group: Group) -> bool {
+        match self {
+            Origin::Played => true,
+            Origin::Imported => group == Group::Exploration,
+            _ => false,
+        }
+    }
 }
 
 /// A finished Freeplay play, as the goals read it.
@@ -56,12 +72,13 @@ pub struct FreeplayPlay {
     /// [`Results::assist`].
     pub assisted: bool,
     pub max_combo: u32,
-    /// Holds and rolls kept to their end, and let go.
+    /// Holds and rolls whose head was hit, kept to their end
+    /// ([`Results::holds`]). A shock avoided is none.
     pub holds_kept: u32,
+    /// Those let go. A shock stepped on is none.
     pub holds_dropped: u32,
-    /// Holds and rolls whose head was missed: neither kept nor let go
-    /// (under DDI and the StepMania rulesets a missed head leaves its
-    /// Miss alone). Not held.
+    /// Those whose head was missed, whatever came after: a ticked hold
+    /// taken late scores as kept, and is not.
     pub holds_missed: u32,
     /// The turn played.
     pub turn: Turn,
@@ -77,10 +94,9 @@ pub struct FreeplayPlay {
 
 impl FreeplayPlay {
     /// The play a finished Freeplay play's results make: its song's id,
-    /// the digest of the chart played, its ruleset and options as played,
-    /// and `holds`, the holds and rolls of the chart as it was played
-    /// (after its turn and cut: `Judge::hold_count` of the play's own
-    /// player): those neither kept nor let go had their head missed.
+    /// the digest of the chart played, and its ruleset and options as
+    /// played. Results that do not say how the holds went
+    /// ([`Results::holds`]) have none kept.
     pub fn of(
         origin: Origin,
         song: &str,
@@ -88,9 +104,8 @@ impl FreeplayPlay {
         ruleset: &RulesetKey,
         results: &Results,
         options: &PlayOptions,
-        holds: u32,
     ) -> FreeplayPlay {
-        let tally = &results.tally;
+        let holds = results.holds.unwrap_or_default();
         FreeplayPlay {
             origin,
             song: song.to_owned(),
@@ -101,9 +116,9 @@ impl FreeplayPlay {
             cleared: !results.failed && !results.quit && !life_ran_out(ruleset, results),
             assisted: results.assist,
             max_combo: results.max_combo,
-            holds_kept: tally.held,
-            holds_dropped: tally.let_go,
-            holds_missed: holds.saturating_sub(tally.held.saturating_add(tally.let_go)),
+            holds_kept: holds.kept,
+            holds_dropped: holds.dropped,
+            holds_missed: holds.missed,
             turn: results.transform.turn,
             reverse: options.scroll.reverse,
             look: results.appearance,
@@ -124,18 +139,24 @@ impl FreeplayPlay {
 /// Whether the play's life ran out at some point
 /// ([`Results::gauge_failed_at`]): a play under Fail: Off, or under Fail
 /// at end whose bar came back by the end, goes on and is not failed, yet
-/// it is no clear for a goal. Under Dancing☆Onigiri the gauge's word
-/// "failed" means life under the gauge's border (most start under it),
-/// not life run out, and the play is checked at its end: left to the
-/// play's own word, an open question.
+/// it is no clear for a goal. Only where [`life_counts`].
 pub fn life_ran_out(ruleset: &RulesetKey, results: &Results) -> bool {
-    results.gauge_failed_at.is_some() && ruleset.id != "danoni"
+    results.gauge_failed_at.is_some() && life_counts(ruleset)
+}
+
+/// Whether life run out during a play under `ruleset` keeps it from being
+/// a clear. Not under Dancing☆Onigiri: its gauge's word "failed" means
+/// life under the gauge's border (most start under it), not life run out,
+/// and the play is checked at its end: left to the play's own word, an
+/// open question.
+pub fn life_counts(ruleset: &RulesetKey) -> bool {
+    ruleset.id != "danoni"
 }
 
 /// Why a play or a stage does not earn a goal.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash)]
 pub enum Miss {
-    /// Not a human's own finished play ([`Origin`]).
+    /// Not a play that may earn the goal ([`Origin::may_earn`]).
     NotEligible,
     /// The goal is a Battle one, or a Freeplay one.
     OtherMode,
@@ -149,8 +170,8 @@ pub enum Miss {
     Timing,
     /// Boos off where the goal asks for them on.
     Boos,
-    /// Played below the song's own music rate where the goal asks for
-    /// it or faster.
+    /// Played below the song's own music rate, or at a rate that is not a
+    /// finite number, where the goal asks for the song's own or faster.
     Slowed,
     /// Short of the goal's number, or not the goal's modifier or lamp.
     Short,
@@ -174,7 +195,7 @@ pub fn check(rules: &Rules, goal: &Goal, play: &FreeplayPlay) -> Result<(), Miss
     if goal.archived {
         return Err(Miss::Archived);
     }
-    if play.origin != Origin::Played {
+    if !play.origin.may_earn(goal.group) {
         return Err(Miss::NotEligible);
     }
     if goal.group == Group::Battle {
@@ -186,8 +207,8 @@ pub fn check(rules: &Rules, goal: &Goal, play: &FreeplayPlay) -> Result<(), Miss
     if goal.unassisted && play.assisted {
         return Err(Miss::Assisted);
     }
-    // NaN is no rate: any doubt is no.
-    if goal.full_rate && play.rate.partial_cmp(&1.0).is_none_or(|o| o.is_lt()) {
+    // What is not a finite number is no rate: any doubt is no.
+    if goal.full_rate && !(play.rate.is_finite() && play.rate >= 1.0) {
         return Err(Miss::Slowed);
     }
     let original = play.original(rules);

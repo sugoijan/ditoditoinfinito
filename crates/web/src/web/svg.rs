@@ -9,7 +9,7 @@
 //! The module is fetched and compiled once a session and handed to each
 //! worker, as the Opus worker's is (`opus.rs`); its files carry their
 //! content's hash (`xtask stage-svg`, index.html's `ddi-svg-worker` meta).
-//! Where no worker starts (its files missing), [`rasterise`] fails, and
+//! Where no worker starts (its files missing), [`rasterize`] fails, and
 //! the caller draws with the browser instead.
 //!
 //! `window.__DDI_SVG` counts the images drawn and the time the workers
@@ -22,9 +22,10 @@ use js_sys::{Function, Object, Promise, Reflect, Uint8Array, WebAssembly};
 use wasm_bindgen::JsCast;
 use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::JsFuture;
-use web_sys::{Event, ImageBitmap, MessageEvent, Worker};
+use web_sys::ImageBitmap;
 
 use super::js_err;
+use super::wasm_worker::Running;
 
 /// The most workers drawing at once.
 const MAX_WORKERS: usize = 4;
@@ -43,19 +44,10 @@ enum Slot {
     Busy(u32),
 }
 
-struct Running {
-    worker: Worker,
+/// A worker and what it does, ended when dropped.
+struct Drawing {
+    running: Running,
     slot: Slot,
-    _on_message: Closure<dyn FnMut(MessageEvent)>,
-    _on_error: Closure<dyn FnMut(Event)>,
-}
-
-impl Drop for Running {
-    fn drop(&mut self) {
-        self.worker.set_onmessage(None);
-        self.worker.set_onerror(None);
-        self.worker.terminate();
-    }
 }
 
 struct Job {
@@ -73,7 +65,7 @@ struct Pool {
     /// The boot script's address (a blob, made once).
     boot: Option<String>,
     /// The workers, by a number of their own.
-    workers: HashMap<u32, Running>,
+    workers: HashMap<u32, Drawing>,
     queue: VecDeque<Job>,
     /// Each image's promise's resolve and reject, by its id.
     waiting: HashMap<u32, (Function, Function)>,
@@ -145,7 +137,7 @@ pub(crate) fn warm() {
 /// `{bitmap, hash}`, its `ImageBitmap` (colors not premultiplied) and its
 /// pixels' hash ([`drawn`] reads both). The drawing starts now; several asked for
 /// at once are drawn at once.
-pub(crate) fn rasterise(text: String, size: (u32, u32)) -> Promise {
+pub(crate) fn rasterize(text: String, size: (u32, u32)) -> Promise {
     wasm_bindgen_futures::future_to_promise(async move {
         let value = draw(text, size, false).await?;
         let drawn = Object::new();
@@ -179,7 +171,7 @@ pub(crate) fn rasterise(text: String, size: (u32, u32)) -> Promise {
     })
 }
 
-/// Why a worker refused to draw an image, when [`rasterise`]'s promise
+/// Why a worker refused to draw an image, when [`rasterize`]'s promise
 /// failed for that (the image's own fault, as desktop refuses it) rather
 /// than for want of a worker.
 pub(crate) fn refusal(error: &JsValue) -> Option<String> {
@@ -191,7 +183,7 @@ pub(crate) fn refusal(error: &JsValue) -> Option<String> {
         .map(|e| String::from(e.message()))
 }
 
-/// What [`rasterise`] gave: the bitmap, and its pixels' hash (`None` from
+/// What [`rasterize`] gave: the bitmap, and its pixels' hash (`None` from
 /// a worker that sent none).
 pub(crate) fn drawn(value: &JsValue) -> Option<(ImageBitmap, Option<u64>)> {
     let bitmap = Reflect::get(value, &"bitmap".into())
@@ -279,7 +271,7 @@ fn pump() {
             set("width", &JsValue::from(job.size.0));
             set("height", &JsValue::from(job.size.1));
             set("raw", &JsValue::from(job.raw));
-            match w.worker.post_message(&msg) {
+            match w.running.worker.post_message(&msg) {
                 Ok(()) => w.slot = Slot::Busy(job.id),
                 Err(e) => {
                     if let Some((_, reject)) = p.waiting.remove(&job.id) {
@@ -353,41 +345,30 @@ fn start_worker() -> Result<(), String> {
         (p.module.clone(), boot, p.next)
     });
     let module = module.ok_or("the SVG worker is not compiled")?;
-    let worker = Worker::new(&boot?).map_err(|e| js_err("starting the SVG worker", e))?;
-    let on_message = Closure::<dyn FnMut(MessageEvent)>::new(move |event: MessageEvent| {
-        heard(n, event.data());
+    let running = super::wasm_worker::spawn(
+        &boot?,
+        &glue,
+        &wasm,
+        &module,
+        "the SVG worker",
+        move |data| heard(n, data),
+        move |event| {
+            let detail = super::wasm_worker::error_detail(event);
+            lost(n, &format!("the SVG worker failed: {detail}"));
+        },
+    )?
+    .ready_within(READY_MS, move || {
+        lost(n, "the SVG worker did not start in time");
     });
-    let on_error = Closure::<dyn FnMut(Event)>::new(move |event: Event| {
-        event.prevent_default();
-        let detail = super::wasm_worker::error_detail(&event);
-        lost(n, &format!("the SVG worker failed: {detail}"));
-    });
-    worker.set_onmessage(Some(on_message.as_ref().unchecked_ref()));
-    worker.set_onerror(Some(on_error.as_ref().unchecked_ref()));
-    super::wasm_worker::post_start(&worker, &glue, &wasm, &module)
-        .map_err(|e| js_err("starting the SVG worker", e))?;
     POOL.with_borrow_mut(|p| {
         p.workers.insert(
             n,
-            Running {
-                worker,
+            Drawing {
+                running,
                 slot: Slot::Starting,
-                _on_message: on_message,
-                _on_error: on_error,
             },
         )
     });
-    gloo::timers::callback::Timeout::new(READY_MS, move || {
-        let late = POOL.with_borrow(|p| {
-            p.workers
-                .get(&n)
-                .is_some_and(|w| matches!(w.slot, Slot::Starting))
-        });
-        if late {
-            lost(n, "the SVG worker did not start in time");
-        }
-    })
-    .forget();
     Ok(())
 }
 
@@ -397,6 +378,7 @@ fn heard(n: u32, data: JsValue) {
     if get("ready").is_some_and(|v| v.is_truthy()) {
         POOL.with_borrow_mut(|p| {
             if let Some(w) = p.workers.get_mut(&n) {
+                w.running.now_ready(&[]);
                 w.slot = Slot::Idle;
             }
         });

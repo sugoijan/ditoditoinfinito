@@ -9,97 +9,7 @@ mod common;
 
 use std::path::{Path, PathBuf};
 
-use ddi_desktop::plays::FilePlayStore;
-use ddi_engine::player::{PlayOptions, Player};
-use ddi_engine::rules::presets;
-use ddi_platform::history::{PlayStore, play_id};
-use ddi_ui::state::history::{
-    ChartKey, Ending, JUDGE_VERSION, LoggedInput, PlayLog, PlayRecord, PlaySetup, RECORD_VERSION,
-    new_entry, replay,
-};
-
-/// A play of the bundled song's first chart kept in `dir`, at a fixed
-/// time (its id and files the same every run).
-fn keep_a_play(dir: PathBuf) {
-    let song = ddi_desktop::play::load::read_chart("beatucada").unwrap();
-    let rules = presets::itg().key();
-    let player = Player::new(
-        &song,
-        0,
-        rules.build(&song.charts[0]),
-        PlayOptions::default(),
-    );
-    let mut inputs = Vec::new();
-    for p in ddi_engine::autoplay::script(player.judge().notes(), 0.0) {
-        for (time, pressed) in [(p.press, true), (p.release, false)] {
-            inputs.push(LoggedInput {
-                time,
-                lane: p.lane,
-                pressed,
-            });
-        }
-    }
-    inputs.sort_by(|a, b| a.time.total_cmp(&b.time));
-    let log = PlayLog {
-        start: 0.0,
-        inputs,
-        ..Default::default()
-    };
-    let results = replay(&song, 0, &rules, &PlayOptions::default(), &log);
-    let record = PlayRecord {
-        version: RECORD_VERSION,
-        chart: ChartKey {
-            song: "beatucada".into(),
-            digest: song.chart_digest(0),
-            index: 0,
-        },
-        ruleset: rules,
-        options: PlayOptions::default(),
-        song_offset: 0.0,
-        setup: PlaySetup::default(),
-        settings: serde_json::Value::Null,
-        ended: Ending::Finished,
-        autoplay: None,
-        time: 1_000.0,
-        app_version: "0.1.0".into(),
-        judge_version: JUDGE_VERSION,
-        origin: None,
-        announcer: None,
-        remarks: None,
-    };
-    let (entry, _) = new_entry(play_id(record.time, 7), &record, &log, &results).unwrap();
-    let (done, wait) = std::sync::mpsc::channel();
-    FilePlayStore::new(dir).append(entry, Box::new(move |r| done.send(r).unwrap()));
-    wait.recv().unwrap().unwrap();
-}
-
-/// Every file and folder under `root`, relative, `/`-separated, folders
-/// with a trailing `/`.
-fn listed(root: &Path) -> Vec<String> {
-    let mut out = Vec::new();
-    let mut stack = vec![root.to_path_buf()];
-    while let Some(dir) = stack.pop() {
-        let Ok(entries) = std::fs::read_dir(&dir) else {
-            continue;
-        };
-        for e in entries.flatten() {
-            let path = e.path();
-            let rel = path
-                .strip_prefix(root)
-                .unwrap()
-                .to_string_lossy()
-                .replace('\\', "/");
-            if e.file_type().is_ok_and(|t| t.is_dir()) {
-                out.push(format!("{rel}/"));
-                stack.push(path);
-            } else {
-                out.push(rel);
-            }
-        }
-    }
-    out.sort();
-    out
-}
+use common::kept::{keep_a_play, listed};
 
 /// The run's folders after the game's own start, a setting, a favorite and
 /// a play: `(folder's name, its listing)`.
@@ -116,7 +26,7 @@ fn written() -> Vec<(&'static str, Vec<String>)> {
     settings.speed += 0.5;
     settings.save();
     ddi_ui::state::favorites::toggle("beatucada");
-    keep_a_play(ddi_desktop::history::plays_dir().unwrap());
+    keep_a_play(ddi_desktop::history::plays_dir().unwrap(), 1_000.0);
     ddi_platform::storage::flush().unwrap();
     drop(prepared);
     ddi_platform::storage::flush().unwrap();
@@ -151,6 +61,13 @@ fn every_file_the_game_writes_is_in_the_inventory() {
         unknown.is_empty(),
         "not in ddi_desktop::profile::FILES: {unknown:?}"
     );
+    // The standalone game makes no other profile's folder.
+    for (name, files) in &written {
+        assert!(
+            !files.iter().any(|f| f.starts_with("profiles")),
+            "{name}: {files:?}"
+        );
+    }
     // What the run wrote: the settings and the history at least.
     let config = &written[0].1;
     assert!(config.iter().any(|f| f == "storage.json"), "{config:?}");

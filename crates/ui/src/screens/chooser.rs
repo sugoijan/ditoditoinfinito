@@ -569,6 +569,10 @@ pub struct Tile {
     pub label: String,
     /// A line under the name where the choice needs one ("Imported").
     pub note: String,
+    /// What it stands for where its name may be another's too (a sound
+    /// output's id): by this, or by the name where empty, the focus finds
+    /// its tile again as the row's choices change.
+    pub key: String,
     pub picture: Picture,
 }
 
@@ -581,8 +585,14 @@ impl Tile {
             value: i,
             label: row.values()[i].clone(),
             note,
+            key: String::new(),
             picture,
         }
+    }
+
+    /// The same, standing for `key`.
+    pub fn standing_for(self, key: String) -> Tile {
+        Tile { key, ..self }
     }
 }
 
@@ -662,6 +672,14 @@ impl Spec {
             notes: 2,
             pointer: None,
         }
+    }
+
+    /// What tile `i` stands for: its row, and its key or else its name.
+    fn stands_for(&self, i: usize) -> Option<[&str; 3]> {
+        let t = self.tiles.get(i)?;
+        let row = &self.groups.get(t.group)?.id;
+        let name = t.key.is_empty().then_some(t.label.as_str());
+        Some([row, &t.key, name.unwrap_or_default()])
     }
 
     /// The chooser with only the groups whose rows `keep` says (the start
@@ -924,9 +942,11 @@ pub(super) fn uncover_dropped(env: &Env, dial: bool) {
 /// A tile's place in the grid's frame, its group's heading's above it.
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Place {
-    /// Its middle, the picture's size.
+    /// Its middle, the picture's size, and how wide it is (its picture,
+    /// or wider for its words where the room is short).
     at: [f32; 2],
     picture: [f32; 2],
+    width: f32,
     row: usize,
     col: usize,
 }
@@ -1153,9 +1173,11 @@ impl ChooserDialog {
         // (never a heading scrolled half out over the lead; round PX-G).
         let headed = self.spec.groups.len() > 1 || self.spec.groups.iter().any(|g| g.heading.is_some());
         let room = room - if headed { HEADING } else { 0.0 };
+        // How tall a tile may be, with what is drawn around it.
+        let tall = room - 12.0;
         // Columns as many as fit once a row is short enough for the room
         // (a phone held sideways has more of them, smaller).
-        let short = ((room - 12.0 - LABEL) / ph).clamp(0.35, 1.0);
+        let short = ((tall - LABEL) / ph).clamp(0.35, 1.0);
         let fit = (((w + GAP) / (pw * short + GAP)).floor() as usize).max(1);
         let most = match self.spec.columns {
             0 => usize::MAX,
@@ -1176,25 +1198,28 @@ impl ChooserDialog {
         };
         let cols = cols.min(most).min(longest).max(1);
         // As wide as the columns allow, and short enough that a row shows
-        // whole in the room (a phone held sideways).
-        let scale = ((w - GAP * (cols - 1) as f32) / cols as f32 / pw)
-            .min((room - 12.0 - LABEL) / ph)
-            .clamp(0.35, 1.0);
-        let picture = [(pw * scale).floor(), (ph * scale).floor()];
+        // whole in the room (a phone held sideways), if not too small for
+        // that to be seen.
+        let column = (w - GAP * (cols - 1) as f32) / cols as f32;
+        let scale = ((tall - LABEL) / ph).max(0.35).min(column / pw).min(1.0);
+        let mut picture = [(pw * scale).floor(), (ph * scale).floor()];
+        let mut width = picture[0];
+        let label_h = |lines: usize| LABEL + (lines - 1) as f32 * NOTE_LINE;
         // A note that needs more lines makes every tile's room for them,
         // as many as the spec allows.
-        let lines = self
-            .spec
-            .tiles
-            .iter()
-            .filter(|t| !t.note.is_empty())
-            .map(|t| super::dialog::wrap_lines(&t.note, picture[0] - 8.0, NOTE).len())
-            .max()
-            .unwrap_or(1)
-            .clamp(1, self.spec.notes.max(1));
-        self.label_h = LABEL + (lines - 1) as f32 * NOTE_LINE;
+        self.label_h = label_h(self.words(width).0);
+        // Still taller than the room: its words as wide as they need, up
+        // to the column and the picture's own width, on fewer lines, and
+        // its picture as tall as they leave.
+        if picture[1] + self.label_h > tall {
+            let (lines, longest) = self.words(column.min(pw).floor().max(width));
+            width = longest.max(width);
+            self.label_h = label_h(lines);
+            let scale = ((tall - self.label_h) / ph).clamp(0.1, scale);
+            picture = [(pw * scale).floor(), (ph * scale).floor()];
+        }
         let tile_h = picture[1] + self.label_h;
-        let span = cols as f32 * picture[0] + (cols - 1) as f32 * GAP;
+        let span = cols as f32 * width + (cols - 1) as f32 * GAP;
         let x0 = (w - span) / 2.0;
         let mut y = 0.0;
         let mut row = 0;
@@ -1214,12 +1239,13 @@ impl ChooserDialog {
             for (k, _) in tiles.iter().enumerate() {
                 let (r, c) = (k / cols, k % cols);
                 let at = [
-                    x0 + c as f32 * (picture[0] + GAP) + picture[0] / 2.0,
+                    x0 + c as f32 * (width + GAP) + width / 2.0,
                     y + r as f32 * (tile_h + GAP) + tile_h / 2.0,
                 ];
                 self.places.push(Place {
                     at,
                     picture,
+                    width,
                     row: row + r,
                     col: c,
                 });
@@ -1229,6 +1255,24 @@ impl ChooserDialog {
             y += rows as f32 * (tile_h + GAP);
         }
         self.height = (y - GAP).max(0.0);
+    }
+
+    /// The tiles' words in a tile `width` wide: how many lines the
+    /// longest note takes (one at least, as many as the spec allows), and
+    /// how wide a tile the widest line needs.
+    fn words(&self, width: f32) -> (usize, f32) {
+        let mut most = 1;
+        let mut longest = 0.0f32;
+        for t in &self.spec.tiles {
+            let note = super::dialog::wrap_lines(&t.note, width - 8.0, NOTE);
+            most = most.max(note.len());
+            let note = note.iter().map(|l| look::mono_width(l, NOTE));
+            longest = note.fold(longest.max(look::mono_width(&t.label, 14.0)), f32::max);
+        }
+        (
+            most.min(self.spec.notes.max(1)),
+            (longest + 8.0).ceil().min(width),
+        )
     }
 
     fn tile_name(i: usize) -> String {
@@ -1243,7 +1287,9 @@ impl ChooserDialog {
     fn tile(&self, i: usize, cx: &mut Cx) -> Actor {
         let env = &self.env;
         let t = &self.spec.tiles[i];
-        let Place { at, picture, .. } = self.places[i];
+        let Place {
+            at, picture, width, ..
+        } = self.places[i];
         let [pw, ph] = picture;
         let h = ph + self.label_h;
         let chosen = self
@@ -1255,11 +1301,11 @@ impl ChooserDialog {
         // Its plate, which takes the tap; the chosen one ringed in the
         // accent.
         if chosen {
-            let mut ring = quad("Chosen", [pw + 8.0, h + 8.0], env.color("Accent"));
+            let mut ring = quad("Chosen", [width + 8.0, h + 8.0], env.color("Accent"));
             call(&mut ring, "cornerradius", &[12.0]);
             parts.push(ring);
         }
-        let mut plate = quad("Plate", [pw + 4.0, h + 4.0], env.color("Plate2"));
+        let mut plate = quad("Plate", [width + 4.0, h + 4.0], env.color("Plate2"));
         call(&mut plate, "cornerradius", &[10.0]);
         parts.push(plate);
         let top = -h / 2.0 + ph / 2.0;
@@ -1317,18 +1363,18 @@ impl ChooserDialog {
             if chosen { 700 } else { 600 },
             if chosen { "Text" } else { "Secondary" },
         );
-        look::ellipsized(&mut label, pw - 8.0);
+        look::ellipsized(&mut label, width - 8.0);
         call(&mut label, "y", &[h / 2.0 - self.label_h + 14.0]);
         parts.push(label);
         if !t.note.is_empty() {
             // On as many lines as the tiles have room for.
             let most = 1 + ((self.label_h - LABEL) / NOTE_LINE).round() as usize;
             let size = if most > 1 { NOTE } else { 11.0 };
-            let lines = super::dialog::wrap_lines_at_most(&t.note, pw - 8.0, size, most);
+            let lines = super::dialog::wrap_lines_at_most(&t.note, width - 8.0, size, most);
             let shown = lines.len();
             for (j, l) in lines.iter().enumerate() {
                 let mut note = env.text(&format!("Note{}", if j == 0 { String::new() } else { j.to_string() }), l, size, 400, "Muted");
-                look::ellipsized(&mut note, pw - 8.0);
+                look::ellipsized(&mut note, width - 8.0);
                 let y = h / 2.0 - 11.0 - (shown - 1 - j) as f32 * NOTE_LINE;
                 call(&mut note, "y", &[y]);
                 parts.push(note);
@@ -1675,8 +1721,11 @@ impl ChooserDialog {
     }
 
     /// The chooser's rows made again by its host: where a tile's name or
-    /// note or the lead says something else now, the tiles taken as made
-    /// and drawn again, the focus where it was; else nothing.
+    /// note or the lead says something else now, or a tile stands for
+    /// something else, the tiles taken as made and drawn again; else
+    /// nothing. The focus stays on what it was on, wherever its tile is
+    /// now (an output listed before it moves it on), and at its place
+    /// where that tile went.
     fn follow_rows(&mut self, root: &mut Actor, cx: &mut Cx) {
         if std::mem::take(&mut self.respecced) {
             return;
@@ -1685,14 +1734,19 @@ impl ChooserDialog {
             return;
         };
         let words = |s: &Spec| {
-            let tiles: Vec<(&str, &str)> = s.tiles.iter().map(|t| (t.label.as_str(), t.note.as_str())).collect();
-            (s.title.clone(), s.lead.clone(), format!("{tiles:?}"))
+            let tile = |t: &Tile| format!("{:?}", [&t.label, &t.note, &t.key]);
+            let tiles: Vec<String> = s.tiles.iter().map(tile).collect();
+            (s.title.clone(), s.lead.clone(), tiles)
         };
         if words(&spec) == words(&self.spec) {
             return;
         }
+        let was = self.spec.stands_for(self.focus);
+        // Its own place first: two tiles may have one name.
+        self.focus = (std::iter::once(self.focus).chain(0..spec.tiles.len()))
+            .find(|&i| was.is_some() && spec.stands_for(i) == was)
+            .unwrap_or(self.focus.min(spec.tiles.len().saturating_sub(1)));
         self.spec = spec;
-        self.focus = self.focus.min(self.spec.tiles.len().saturating_sub(1));
         self.ask_afresh(root, cx);
     }
 
@@ -1864,8 +1918,8 @@ impl Screen for ChooserDialog {
         self.reveal(self.focus);
         let grid = self.grid(cx);
         let mut clip = frame("GridClip", vec![grid]);
-        // Room for the focused tile's ring.
-        clip.clip = Some([-8.0, -8.0, gw + 8.0, self.room + 4.0]);
+        // Room for the focused tile's ring, a little out of the grid.
+        clip.clip = Some([-8.0, -8.0, gw + 8.0, self.room + 8.0]);
         call(&mut clip, "xy", &[x + PAD, top]);
         children.push(clip);
         let mut root = super::dialog::dialog_root(children);

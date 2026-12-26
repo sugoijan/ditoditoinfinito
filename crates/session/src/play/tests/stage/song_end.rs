@@ -521,6 +521,47 @@ fn a_mine_last_ends_after_its_time() {
     assert!(just_after(moment, r.at(mine + 2.0), FPS), "{moment}");
 }
 
+/// A play of one's own has no second in which a mine makes its end line
+/// wrong (a stage's shocks had): its mines are its chart's notes, and the
+/// end moment waits until every one is judged. A mine last, stepped on as
+/// late as its window allows: the line comes after it and says the lamp it
+/// left.
+#[test]
+fn a_last_mine_stepped_on_late_is_in_the_lamp_the_line_says() {
+    let song = song(MINE_LAST);
+    let layout = song.layout_of(&song.charts[0]).unwrap();
+    let key = layout.lanes[0].default_keys[0].clone();
+    let window = ddi_engine::rules::presets::ddi()
+        .judge
+        .mine_window_seconds();
+    let press = 5.0 + window - 0.005;
+    let r = play(
+        &song,
+        &voiced(SongEnding::AfterLastNote, 0.0),
+        false,
+        20.0,
+        1000.0,
+        |i| {
+            for n in 0..8 {
+                let k = &layout.lanes[n % 4].default_keys[0];
+                i.key(host_of(100.0, n as f64 * 0.5), k, true);
+                i.key(host_of(100.0, n as f64 * 0.5 + 0.1), k, false);
+            }
+            i.key(host_of(100.0, press), &key, true);
+            i.key(host_of(100.0, press + 0.05), &key, false);
+        },
+        |_| {},
+    );
+    let SessionEvent::Finished { results, .. } = &r.event else {
+        panic!("not finished");
+    };
+    let lamp = results.ddi.as_ref().map(|d| d.lamp).unwrap();
+    assert_eq!(lamp, ddi_engine::rules::ddi::Lamp::BreakFlag);
+    let line = r.said(r.end_line()).expect("the lamp's line");
+    assert!(line > r.at(press) && line < r.finished, "{line}");
+    assert!(r.said(Line::Cleared).is_none());
+}
+
 /// Music shorter than the fade (or than the chart): the end moment is the
 /// music's end, never before the last note (nor the finish).
 #[test]

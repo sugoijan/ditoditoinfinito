@@ -58,10 +58,15 @@ pub struct Shared {
             std::sync::mpsc::Receiver<crate::share::ListingAnswer>,
         )>,
     >,
+    /// The sound outputs being listed on a thread (it may be slow).
+    outputs: RefCell<Option<std::sync::mpsc::Receiver<Listed>>>,
     /// Options → Plugins (`crate::sources::plugins`): the plugins folder
     /// as last read, and its reading on a thread.
     plugins: RefCell<PluginsPage>,
 }
+
+/// The sound outputs as a listing gave them, or why it failed.
+type Listed = Result<ddi_ui::state::settings::SoundOutputs, String>;
 
 /// The plugins folder as Options → Plugins last read it.
 #[derive(Default)]
@@ -280,9 +285,50 @@ impl Shared {
     }
 
     /// The sound output or the display in use changed: their cards say
-    /// so, the next frame.
+    /// so, the next frame, and the outputs are listed again.
     pub fn devices_changed(&self) {
+        self.list_outputs();
         self.refresh();
+    }
+
+    /// The sound outputs listed on a thread, where the game opens any
+    /// (one listing at a time): in the rows when they come
+    /// ([`Shared::take_outputs`]).
+    fn list_outputs(&self) {
+        if self.outputs.borrow().is_some() {
+            return;
+        }
+        let list = self.sound.as_ref().and_then(|s| s.borrow().audio.lister());
+        if let Some(list) = list {
+            let wake = self.songs.as_ref().and_then(|s| s.wake.borrow().clone());
+            let rx = crate::os::background("ddi-sound-outputs", wake, list);
+            *self.outputs.borrow_mut() = Some(rx);
+        }
+    }
+
+    /// The outputs listed, when their thread is done: whether the rows
+    /// changed. Where it failed, what was listed before stays.
+    fn take_outputs(&self) -> bool {
+        use std::sync::mpsc::TryRecvError;
+        let got = match self.outputs.borrow().as_ref().map(|rx| rx.try_recv()) {
+            None | Some(Err(TryRecvError::Empty)) => return false,
+            Some(Ok(listed)) => listed,
+            Some(Err(TryRecvError::Disconnected)) => Err("the listing's thread ended".into()),
+        };
+        *self.outputs.borrow_mut() = None;
+        let outputs = match got {
+            Ok(outputs) => Some(outputs),
+            Err(error) => {
+                ddi_log::warn!(target: "ddi::audio", error, "the sound outputs were not listed");
+                return false;
+            }
+        };
+        let mut m = self.model.borrow_mut();
+        if m.world.outputs == outputs {
+            return false;
+        }
+        m.world.outputs = outputs;
+        true
     }
 
     /// The song folders changed (or what the scan found): the rows say
@@ -365,6 +411,9 @@ impl Shared {
     /// Whether the rows changed since the screen was last told.
     pub fn take_pending(&self) -> bool {
         if self.take_plugins() {
+            self.refresh();
+        }
+        if self.take_outputs() {
             self.refresh();
         }
         let skins = self
@@ -510,12 +559,14 @@ pub fn screen_in(
         // Ours too where there is no library.
         announcers: RefCell::new(Some(list_announcers(songs.as_ref()))),
         found: RefCell::default(),
+        outputs: RefCell::default(),
         plugins: RefCell::default(),
         sound,
         songs,
     });
     // Options → Plugins, from the plugins folder read off the frame.
     shared.read_plugins(false);
+    shared.list_outputs();
     let shell = options_shell::shell(
         env.clone(),
         model.clone(),
@@ -600,6 +651,109 @@ fn the_skins_drawn_ahead_with_are_read_once_and_the_same() {
     // Round S6B: Settings' opener reads them so too, the same.
     let opened = ahead_skins();
     assert_eq!((&opened, &bundled_parameters(&opened)), (&fresh().noteskins, &fresh().skin_parameters));
+}
+
+/// The sound outputs in Settings, on a made-up list of them: read on a
+/// thread as Settings opens and again as their row does, never by another
+/// row; one chosen, the menus' sound goes there and comes back.
+#[cfg(test)]
+#[test]
+fn the_sound_outputs_are_listed_and_the_one_chosen_plays() {
+    use crate::audio::outputs_tests::{HEADSET, SPEAKERS, menus, output, system};
+    use ddi_ui::screens::options_model::SOUND_OUTPUT;
+    let made = system(&[SPEAKERS, HEADSET], None);
+    let player = crate::preview::Player::with(menus(&made), |_| None);
+    let sound: SharedPlayer = Rc::new(RefCell::new(player));
+    let env = Env::new(
+        Rc::new(ddi_theme::Infinito::new()),
+        Rc::new(|s: &str| s.to_string()),
+    );
+    let (_screen, shared) = screen(&env, Some(sound.clone()), None);
+    let listed = || {
+        while shared.outputs.borrow().is_some() {
+            shared.take_pending();
+            std::thread::yield_now();
+        }
+        shared.model.borrow().world.outputs.clone().expect("listed")
+    };
+    let first = listed();
+    assert_eq!(first.default.as_deref(), Some(SPEAKERS.name));
+    assert_eq!(first.list, [output(&SPEAKERS), output(&HEADSET)]);
+
+    // The headset chosen, as a tile does it.
+    let platform = Desktop(shared.clone());
+    let choose = |i: usize| {
+        shared.model.borrow_mut().change(SOUND_OUTPUT, i);
+        platform.changed(&shared.model.borrow());
+        let plays = || sound.borrow().audio.info().map(|i| i.device);
+        let before = plays();
+        while plays() == before {
+            sound.borrow_mut().tick();
+            std::thread::yield_now();
+        }
+        plays()
+    };
+    assert_eq!(choose(2).as_deref(), Some(HEADSET.name));
+
+    made.unplug(&HEADSET);
+    platform.choosing("volume");
+    assert!(shared.outputs.borrow().is_none());
+    platform.choosing(SOUND_OUTPUT);
+    assert_eq!(listed().list, [output(&SPEAKERS)]);
+    assert_eq!(choose(0).as_deref(), Some(SPEAKERS.name));
+}
+
+/// A reset of the settings puts the log's level back at once, as it does
+/// the rest.
+#[cfg(test)]
+#[test]
+fn the_log_follows_a_reset_of_the_settings() {
+    use ddi_ui::state::settings::LogLevel;
+    crate::logging::install();
+    let default = Settings::default().log_level.name();
+    let (default, _) =
+        crate::logging::filter_for(default, crate::logging::given(), crate::start_log::on());
+    for reset in [Reset::Settings, Reset::Everything] {
+        let settings = Settings {
+            log_level: LogLevel::Debug,
+            ..Settings::default()
+        };
+        crate::logging::follow(&settings);
+        settings.save();
+        let env = Env::new(
+            Rc::new(ddi_theme::Infinito::new()),
+            Rc::new(|s: &str| s.to_string()),
+        );
+        let (_screen, shared) = screen(&env, None, None);
+        assert_eq!(shared.model.borrow().settings.log_level, LogLevel::Debug);
+        shared.model.borrow_mut().reset(&reset);
+        Desktop(shared.clone()).changed(&shared.model.borrow());
+        assert_eq!(ddi_log::filter(), default);
+    }
+}
+
+/// A listing that fails keeps what was listed, and names no output.
+#[cfg(test)]
+#[test]
+fn a_listing_of_the_sound_outputs_that_fails_changes_nothing() {
+    use crate::audio::outputs_tests::{SPEAKERS, menus, system};
+    let made = system(&[SPEAKERS], None);
+    let player = crate::preview::Player::with(menus(&made), |_| None);
+    let env = Env::new(
+        Rc::new(ddi_theme::Infinito::new()),
+        Rc::new(|s: &str| s.to_string()),
+    );
+    let (_screen, shared) = screen(&env, Some(Rc::new(RefCell::new(player))), None);
+    let (tx, rx) = std::sync::mpsc::channel();
+    *shared.outputs.borrow_mut() = Some(rx);
+    let before = shared.model.borrow().world.outputs.clone();
+    tx.send(Err("no".into())).unwrap();
+    assert!(!shared.take_outputs());
+    assert_eq!(shared.model.borrow().world.outputs, before);
+    assert!(shared.outputs.borrow().is_none(), "asked for again next time");
+    // Its thread never started.
+    *shared.outputs.borrow_mut() = Some(std::sync::mpsc::channel().1);
+    assert!(!shared.take_outputs() && shared.outputs.borrow().is_none());
 }
 
 /// The options' platform on desktop.
@@ -961,6 +1115,19 @@ impl OptionsPlatform for Desktop {
         self.0.env.follow_cursor(&model.settings);
         // As the preview shows them: on the layout picked for it.
         *self.0.edited.borrow_mut() = Some(model.preview_settings());
+        // Another sound output chosen: the menus' sound goes there now.
+        if let Some(sound) = &self.0.sound {
+            sound.borrow_mut().audio.settings_changed();
+        }
+        // The log's level, file and form, which a reset changes too.
+        crate::logging::follow(&model.settings);
+    }
+
+    /// The outputs there are now, listed again as their row is opened.
+    fn choosing(&self, id: &str) {
+        if id == ddi_ui::screens::options_model::SOUND_OUTPUT {
+            self.0.list_outputs();
+        }
     }
 
     fn motion(&self, model: &OptionsModel) {

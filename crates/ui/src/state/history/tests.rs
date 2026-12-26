@@ -83,7 +83,7 @@ pub(crate) fn play(
     (log, results)
 }
 
-pub(super) fn record(
+pub(crate) fn record(
     song: &Song,
     index: usize,
     rules: &RulesetKey,
@@ -116,10 +116,11 @@ pub(super) fn record(
         origin: None,
         announcer: None,
         remarks: None,
+        presses: Vec::new(),
     }
 }
 
-pub(super) fn itg() -> RulesetKey {
+pub(crate) fn itg() -> RulesetKey {
     presets::itg().key()
 }
 
@@ -1349,7 +1350,12 @@ fn a_replay_is_drawn_as_played_on_this_devices_settings() {
         facts: None,
         offset: 0.05,
         calibrated: true,
+        asked: None,
         last_seen: 0.0,
+    });
+    here.sound_output = Some(crate::state::settings::SoundOutput {
+        id: "test:one".into(),
+        name: "Output One".into(),
     });
     let s = r.settings(&here);
     assert_eq!(s.noteskin.as_deref(), Some("dance/metal"));
@@ -1360,6 +1366,7 @@ fn a_replay_is_drawn_as_played_on_this_devices_settings() {
     // This device's volume and profiles.
     assert_eq!(s.volume, 0.2);
     assert_eq!(s.audio_profiles, here.audio_profiles);
+    assert_eq!(s.sound_output, here.sound_output);
     assert_eq!(r.skin(&s, "dance-single").as_deref(), Some("dance/metal"));
     // The offsets: the record's on its devices, this device's elsewhere.
     let device = |a: &str, d: &str| DeviceProfile {

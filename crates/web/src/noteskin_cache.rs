@@ -29,12 +29,20 @@ const MAX_PARTS: usize = 64;
 /// and files are about 600.
 const MAX_CHECKS: usize = 4096;
 
-/// A component file's parts, read once ([`part_documents`]): its
-/// components, and each part's path, document and the document's hash
-/// ([`ddi_noteskin::report::hash`]).
+/// A component file's components and parts, read once
+/// ([`part_documents`]).
 pub(crate) struct Parts {
     pub(crate) components: Vec<SvgComponent>,
-    pub(crate) documents: Vec<(String, Rc<str>, String)>,
+    pub(crate) documents: Vec<Part>,
+}
+
+/// A part: [`ddi_noteskin::component::PartDocument`], its document shared
+/// and hashed ([`ddi_noteskin::report::hash`]).
+pub(crate) struct Part {
+    pub(crate) component: String,
+    pub(crate) path: String,
+    pub(crate) document: Rc<str>,
+    pub(crate) hash: String,
 }
 
 /// A drawing kept: its bitmap (its own copy, the loads' bitmaps closed
@@ -100,7 +108,8 @@ pub(crate) fn reuse(owner: &str, key: &ImageKey) -> Option<Promise> {
 /// Keeps a copy of `bitmap`, drawing `key` of skin `owner` whose pixels
 /// hash to `hash`, for the next load of the skin: copied now (the load
 /// closes its own after the upload), kept once the copy is made, the
-/// load going on meanwhile.
+/// load going on meanwhile. One bitmap for drawings whose pixels hash
+/// alike: a bitmap's own are not at hand to compare.
 pub(crate) fn keep(owner: &str, key: ImageKey, bitmap: &ImageBitmap, hash: Option<u64>) {
     let Some(copy) =
         web_sys::window().and_then(|w| w.create_image_bitmap_with_image_bitmap(bitmap).ok())
@@ -116,8 +125,16 @@ pub(crate) fn keep(owner: &str, key: ImageKey, bitmap: &ImageBitmap, hash: Optio
             return;
         };
         let pixels = u64::from(copy.width()) * u64::from(copy.height());
-        let gone = DRAWN
-            .with_borrow_mut(|d| d.insert(&owner, key, Kept { bitmap: copy, hash }, pixels, now()));
+        let gone = DRAWN.with_borrow_mut(|d| {
+            d.insert(
+                &owner,
+                key,
+                Kept { bitmap: copy, hash },
+                |a, b| a.hash.is_some() && a.hash == b.hash,
+                pixels,
+                now(),
+            )
+        });
         close(gone);
         trim_later();
     });
@@ -166,9 +183,11 @@ pub(crate) fn part_documents(path: &str, hash: &str, text: &str) -> Result<Rc<Pa
         documents: read
             .documents
             .into_iter()
-            .map(|(p, doc)| {
-                let hash = ddi_noteskin::report::hash(doc.as_bytes());
-                (p, Rc::from(doc), hash)
+            .map(|d| Part {
+                hash: ddi_noteskin::report::hash(d.document.as_bytes()),
+                component: d.component,
+                path: d.path,
+                document: Rc::from(d.document),
             })
             .collect(),
     });

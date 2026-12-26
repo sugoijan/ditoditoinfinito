@@ -59,6 +59,8 @@ pub mod rivals;
 pub mod scripted;
 pub mod stage;
 pub mod stills;
+#[cfg(test)]
+mod test_device;
 pub mod touch_controls;
 
 use ddi_chart::Layout;
@@ -69,6 +71,7 @@ use ddi_render::noteskin::NoteskinPlay;
 use ddi_render::{ColorScheme, DrawList, Painter, RenderOptions, ScoreDelta, TextureKey};
 use ddi_ui::state::history::GhostDelta;
 use ddi_ui::state::settings::{BackgroundFrame, INFINITO, NoteColors, Settings};
+use ddi_ui::textures::TextureSource;
 
 /// The game's own sounds' outlines kept for Settings' spectra (round
 /// PX-F, `ddi_ui::state::sound_preview::made_part`): the clap and the mine
@@ -216,6 +219,38 @@ pub fn update_noteskin<'a>(
     play.take_lua_stop().map(LuaNews::Stopped)
 }
 
+/// The painter's texture of `image` on a screen of `scale` physical pixels
+/// a virtual one: what a draw asks for, and so what a shell loading it
+/// ahead must.
+pub fn image_key(image: &TextureSource, scale: f32) -> TextureKey {
+    if image.blurred {
+        TextureKey::blurred(image.source.clone(), image.side)
+    } else {
+        TextureKey::drawn(image.source.clone(), image.side * scale)
+    }
+}
+
+/// The textures to load ahead for `images` ([`image_key`]'s): of one image
+/// asked for at two sizes a step apart the larger alone, which the painter
+/// draws for both; further apart both, as an image drawn from one four
+/// times its size is a little softer than from its own. A blurred image is
+/// drawn from its own size alone, so each is loaded.
+pub fn load_ahead_keys(images: &[TextureSource], scale: f32) -> Vec<TextureKey> {
+    let mut keys: Vec<TextureKey> = images.iter().map(|i| image_key(i, scale)).collect();
+    keys.sort_by_key(|k| std::cmp::Reverse(k.max_side));
+    let mut kept: Vec<TextureKey> = Vec::new();
+    for key in keys {
+        let covered = |k: &TextureKey| {
+            let stands_for = !k.blurred && !key.blurred && k.max_side <= 2 * key.max_side;
+            *k == key || k.source == key.source && stands_for
+        };
+        if !kept.iter().any(covered) {
+            kept.push(key);
+        }
+    }
+    kept
+}
+
 /// Draws `ui` into `list`, shifted to its viewport and measured by
 /// `painter`, each drawn image asked of `painter` by its source and the
 /// size drawn (only what is drawn is asked for).
@@ -236,13 +271,7 @@ pub fn ui_list(ui: &mut ddi_ui::Ui, painter: &mut Painter, list: &mut DrawList) 
     };
     list.clear();
     ddi_render::actors2d::append(&drawn, list, &mut |t| {
-        let image = ui.texture_source(t)?;
-        let key = if image.blurred {
-            TextureKey::blurred(image.source, image.side)
-        } else {
-            TextureKey::drawn(image.source, image.side * scale)
-        };
-        Some(painter.texture(key))
+        Some(painter.texture(image_key(&ui.texture_source(t)?, scale)))
     });
 }
 
@@ -394,7 +423,13 @@ pub fn receptor_skin(
     settings.style = controls.layout.id.clone();
     let mut options = field_preview_options(&settings);
     options.layout = controls.layout.id.clone();
-    let want = field_preview_skin(&settings, &options);
+    let mut want = field_preview_skin(&settings, &options);
+    if let Some(shocks) = controls.stage {
+        // As [`stage_skin_env`] tells the stage's own, so that the play
+        // finds this copy instead of uploading one.
+        want.shocks = shocks;
+        want.palette = ddi_engine::rules::colors::Palette::Ddi;
+    }
     (options, want, controls.diagram_layout())
 }
 

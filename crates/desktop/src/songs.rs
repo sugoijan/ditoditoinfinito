@@ -1164,8 +1164,14 @@ impl Songs {
     }
 
     /// The chart `place` shows: its prompt's diagram's skin readied ahead
-    /// (the shell's field preview, `Field::warm`).
-    pub fn warm_shown(&self, place: &ddi_ui::screens::select::SelectPlace, settings: &Settings) {
+    /// (the shell's field preview, `Field::warm`); in a room as its
+    /// stage's (`stage`: `Controls::stage`).
+    pub fn warm_shown(
+        &self,
+        place: &ddi_ui::screens::select::SelectPlace,
+        settings: &Settings,
+        stage: Option<bool>,
+    ) {
         let (Some(song), Some(chart)) = (&place.song, place.chart) else {
             return;
         };
@@ -1178,7 +1184,7 @@ impl Songs {
         if let Some(c) = entry
             .and_then(|e| ddi_ui::screens::prompt_controls::Controls::for_chart(e, chart, settings))
         {
-            *self.warm.borrow_mut() = Some(Rc::new(c));
+            *self.warm.borrow_mut() = Some(Rc::new(c.on_stage(stage)));
         }
     }
 
@@ -1194,6 +1200,27 @@ impl Songs {
         self.listing.set(self.listing.get() + 1);
         self.feed.borrow_mut().data = Some(self.data());
         cx.broadcast(Message::new(FEED));
+    }
+
+    /// The check of the output sound is on (`audio`), before going on from
+    /// the start menu to `next`: asked for, if it is to be
+    /// (`ddi_ui::state::sound_check`). Never where there is no output, or
+    /// none known yet: it is then asked the next time.
+    pub fn check_sound(
+        &self,
+        audio: &crate::audio::Audio,
+        next: ddi_ui::state::sound_check::Next,
+    ) -> bool {
+        use ddi_ui::state::sound_check::Check;
+        let settings = ddi_ui::state::settings::Settings::cached();
+        let Some(check) = Check::wanted(&settings, audio.opened_fingerprint(), next) else {
+            return false;
+        };
+        let (auto, bias) = self.testing.get();
+        let mut r = crate::play::Request::sound_check(check, auto);
+        r.bias = bias;
+        *self.play.borrow_mut() = Some(r);
+        true
     }
 
     /// No first start's offer in this run (one opened from the command
@@ -1364,6 +1391,17 @@ impl Songs {
             let report = rework.take_imported();
             o.set_import(rework.importing(), report, plays.history().len());
         }
+    }
+
+    /// The curves the player's level wants made (`crate::expected`), once
+    /// the library knows its songs and never in a play.
+    pub fn level_curves(&self, curves: &mut crate::expected::LevelCurves, playing: bool) {
+        curves.poll(
+            self.plays.as_deref(),
+            playing,
+            self.listed_all(),
+            self.wake.borrow().as_ref(),
+        );
     }
 
     /// Imports the plays of the export at `path` (`crate::history::
@@ -1604,7 +1642,7 @@ impl Songs {
             SelectCall::Place(p) => {
                 let mut settings = Settings::cached();
                 ddi_ui::state::place::apply(&p, &mut self.place.borrow_mut(), &mut settings);
-                self.warm_shown(&p, &settings);
+                self.warm_shown(&p, &settings, None);
             }
             // A kept play (plan `play-history`, Replays): its
             // replay or its results through the play's host; forgotten.

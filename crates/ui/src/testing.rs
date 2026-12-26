@@ -371,6 +371,38 @@ impl Harness {
             .collect()
     }
 
+    /// The shell's answer to the last `UiRequest::CopyText`: the text is
+    /// on the clipboard (`copied`), or the clipboard refused it.
+    pub fn answer_copy(&mut self, copied: bool) {
+        let number = self.requests.iter().rev().find_map(|r| match r {
+            UiRequest::CopyText(_, number) => Some(*number),
+            _ => None,
+        });
+        let number = number.expect("a copy asked");
+        self.ui
+            .broadcast(crate::request::copy_answer(copied, number));
+    }
+
+    /// Copy tapped, on a screen that says a refusal of the clipboard's
+    /// alone: nothing before the shell's answer nor once the text is
+    /// copied, the sentence where it is refused, gone with the next press.
+    pub fn assert_only_a_refused_copy_is_said(&mut self) {
+        let refused = String::from(ddi_l10n::msg::common::copy_refused());
+        for copied in [false, true] {
+            self.tap(PointerKind::Mouse, "Copy");
+            self.run(0.2);
+            let before = self.texts();
+            assert!(!before.contains(&refused), "{before:?}");
+            self.answer_copy(copied);
+            self.run(0.2);
+            let after = self.texts();
+            assert_eq!(after.contains(&refused), !copied, "{after:?}");
+            if copied {
+                assert_eq!(before, after, "nothing said");
+            }
+        }
+    }
+
     /// The requests so far that match.
     pub fn requested(&self, f: impl Fn(&UiRequest) -> bool) -> usize {
         self.requests.iter().filter(|r| f(r)).count()

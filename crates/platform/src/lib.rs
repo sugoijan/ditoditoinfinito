@@ -172,6 +172,7 @@ pub struct DeviceProfile {
     pub display: DeviceFingerprint,
 }
 
+pub mod browser;
 #[cfg(feature = "decode")]
 pub mod decode;
 pub mod devices;
@@ -191,3 +192,4 @@ pub mod steady;
 pub mod storage;
 pub mod video;
 pub mod wav;
+pub mod web_clock;

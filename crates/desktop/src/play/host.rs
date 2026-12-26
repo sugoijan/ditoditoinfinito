@@ -11,7 +11,9 @@ use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver};
 use std::time::{Duration, Instant};
 
+use ddi_engine::calibration::rough::Measured;
 use ddi_library::backgrounds::BgImage;
+use ddi_library::manifest::ManifestEntry;
 use ddi_platform::{DeviceFingerprint, DeviceProfile, HostTime};
 use ddi_render::RenderOptions;
 use ddi_session::announcer::kept::PlayVoice;
@@ -22,25 +24,28 @@ use ddi_ui::screens::Env;
 use ddi_ui::screens::data::SongEntry;
 use ddi_ui::screens::prompt::{
     Badge, PromptChart, PromptChoice, PromptFn, PromptInfo, PromptScreen, PromptState, PromptStep,
-    SharedPrompt, chart_line_rated,
+    SharedPrompt,
 };
 use ddi_ui::screens::prompt_options::{PlayOptions, PlayOverrides};
 use ddi_ui::screens::results::{
     ActionFn, ResultsActions, ResultsScreen, Standing, StandingCue, StandingFn,
 };
 use ddi_ui::screens::results_facts::{self, CpuShown, Finished, ReplayShown, StageShown};
+use ddi_ui::screens::sound_check as check_card;
 use ddi_ui::screens::stage::{self, Picture as PictureScreen, StageFrame};
 use ddi_ui::state::history::Plays;
 use ddi_ui::state::settings::Settings;
+use ddi_ui::state::{select_view, sound_check};
 
 use super::load::{Loaded, Loading};
 use super::view::{Formats, Rgba, View};
 use super::{Ended, Feed, Play, Request};
 use crate::audio::Audio;
 
-/// How long the prompt waits for the play's sound to run before it
-/// offers Start anyway (a device that never calls back: the play then
-/// stops as interrupted).
+/// How long the prompt waits for the play's sound to run, from its
+/// opening and from each move to another output, before it offers Start
+/// anyway (a device that never calls back: the play then stops as
+/// interrupted).
 const SOUND_WAIT: Duration = Duration::from_secs(3);
 /// How long Start waits for the song's pictures (a slow disk, a large
 /// image): then it plays with those read so far.
@@ -282,6 +287,10 @@ enum After {
 /// library's play call and the options).
 pub type MenuFn = Rc<dyn Fn(&Env, &mut Ui)>;
 
+/// Opens what the player was going to when the sound check was asked for
+/// (the start menu's: song select or the multiplayer home).
+pub type OnwardFn = Rc<dyn Fn(&Env, &mut Ui, sound_check::Next)>;
+
 /// Hears a song's id and chart once read ([`Host::chart_loaded`]).
 pub type ChartLoadedFn = Rc<dyn Fn(&str, &ddi_chart::Song)>;
 
@@ -368,8 +377,13 @@ pub struct Host {
     pub refresh_hint: Option<f64>,
     /// The devices as last seen, and the notices about them.
     pub watcher: crate::devices::Watcher,
+    /// The same looks as a sound check takes them, over the whole play
+    /// ([`Host::devices_seen`]).
+    check_looks: sound_check::Looks,
     /// Calibration's menu, opened again when a test leaves.
     pub menu: Option<MenuFn>,
+    /// Goes on from a sound check to where the player was going.
+    pub onward: Option<OnwardFn>,
     /// Opens Settings over the results (the settings shortcut and the
     /// Mac's menu item, round ST1), where the library is the shell's.
     pub settings: Option<ddi_ui::screens::results::ActionFn>,
@@ -386,6 +400,9 @@ pub struct Host {
     /// Plays on no device with this clock (tests): `None` opens the
     /// output (or none under `--silent`).
     pub test_clock: Option<crate::audio::HostClock>,
+    /// A test's made-up sound outputs the plays open.
+    #[cfg(test)]
+    outputs: Option<std::sync::Arc<crate::audio::outputs_tests::Made>>,
     /// The dancing hand's work budget measured on this clock (tests: the
     /// play's frames faster than real time, the same whatever the
     /// machine's load, as the shell's hand tests run it); `None`: real
@@ -488,12 +505,16 @@ impl Default for Host {
             unseen: false,
             refresh_hint: None,
             watcher: crate::devices::Watcher::default(),
+            check_looks: sound_check::Looks::default(),
             menu: None,
+            onward: None,
             settings: None,
             last_played: None,
             graphics: String::new(),
             present_at: None,
             test_clock: None,
+            #[cfg(test)]
+            outputs: None,
             test_seconds: None,
             load_ms: 0.0,
             master: None,
@@ -618,6 +639,9 @@ fn first_info(request: &Request) -> PromptInfo {
         request.replay.is_some() || request.refused.is_some(),
         request.auto,
     );
+    if let Some(check) = &request.check {
+        return ddi_ui::screens::sound_check::info(check, badge);
+    }
     if let Some(mode) = request.calibration {
         return PromptInfo::for_test(mode.title(), mode.hint(), badge);
     }
@@ -641,6 +665,17 @@ fn first_info(request: &Request) -> PromptInfo {
         info.set_watched_stage(order.line());
     }
     info
+}
+
+/// The song `entry`, its pictures in `files`, as a play's results name it.
+fn played_song(files: &super::load::Files, entry: &ManifestEntry) -> SongEntry {
+    SongEntry {
+        title: entry.title.clone(),
+        artist: entry.artist.clone(),
+        banner: entry.banner.as_deref().map(|b| files.source(b)),
+        background: entry.background.as_deref().map(|b| files.source(b)),
+        ..SongEntry::default()
+    }
 }
 
 /// What the prompt names once the song is read: its chart and the mods
@@ -678,12 +713,36 @@ fn full_info(request: &Request, loaded: &Loaded, settings: &Settings) -> PromptI
 }
 
 impl Host {
-    /// The output a play runs on, while one runs (the devices' watcher
-    /// looks at it then, not the previews').
+    /// The output a play runs on, while one runs, or will run on, once
+    /// its prompt has a chosen one open (the devices' watcher looks at it
+    /// then, not the previews').
     pub fn play_fingerprint(&self) -> Option<DeviceFingerprint> {
         match &self.stage {
             Stage::Playing(_, play, _) => play.session.audio().fingerprint(),
+            // Where an output is chosen by hand, whose prompt's and
+            // previews' can differ for a moment.
+            Stage::Prompt(r) => (r.audio.as_ref())
+                .filter(|(a, _)| a.has_choice())
+                .and_then(|(a, _)| a.fingerprint()),
             _ => None,
+        }
+    }
+
+    /// The devices looked at again (`Watcher::probe`): a change during a
+    /// play flags it, an output's own report too, which moves the play's
+    /// clock. A sound check has its own look at them ([`sound_check::Looks`]).
+    pub fn devices_seen(
+        &mut self,
+        audio: Option<DeviceFingerprint>,
+        display: Option<DeviceFingerprint>,
+    ) {
+        if self.playing()
+            && let (Some(audio), Some(display)) = (&audio, &display)
+        {
+            self.check_looks.see(audio, display);
+        }
+        if self.watcher.probe(audio, display) && self.playing() {
+            self.feed.borrow_mut().device_changed = true;
         }
     }
 
@@ -1072,7 +1131,11 @@ impl Host {
                 PromptChoice::Back => cx.close(true),
                 // The quiet line's link: calibration's menu (the poll).
                 PromptChoice::Calibrate => cx.close(true),
-                // A card's action (none on desktop: the theme's results).
+                // A sound check's Try again: its run at once, as Start.
+                PromptChoice::Action(id) if id == check_card::AGAIN => {
+                    state.borrow_mut().set_step(PromptStep::Loading);
+                }
+                // A card's other action: on, or the full calibration.
                 PromptChoice::Action(_) => cx.close(true),
                 PromptChoice::Allow => return,
                 // A room's Ready: nothing to ready on desktop (its audio
@@ -1159,6 +1222,7 @@ impl Host {
                 // volume on its card (the sound tests have it: their click
                 // track plays at the volume; round AD).
                 without_volume: r.calibration.is_some_and(|m| m.muted()),
+                sound_check: r.check.is_some(),
                 // Start at once: what the play needs loads behind it.
                 step: match &r.refused {
                     Some(why) => {
@@ -1291,6 +1355,9 @@ impl Host {
                         leave_stage(&r);
                         Stage::Idle
                     }
+                    Some(PromptChoice::Back) if r.request.check.is_some() => {
+                        self.leave_check(&r, ui, env)
+                    }
                     Some(PromptChoice::Back) => {
                         // Leaving a test: the menu.
                         if r.request.calibration.is_some() {
@@ -1314,7 +1381,18 @@ impl Host {
                         }
                         Stage::Prompt(r)
                     }
-                    Some(PromptChoice::Action(_)) => Stage::Idle,
+                    Some(PromptChoice::Action(id)) => match id.as_str() {
+                        check_card::AGAIN => {
+                            r.story.again(host_ms());
+                            r.started = true;
+                            self.start_if_ready(r, ui, env)
+                        }
+                        check_card::CALIBRATE => {
+                            self.open_menu(ui, env);
+                            Stage::Idle
+                        }
+                        _ => self.leave_check(&r, ui, env),
+                    },
                     // (The options are applied in the prompt's call.)
                     Some(
                         PromptChoice::Allow
@@ -1482,11 +1560,63 @@ impl Host {
         }
     }
 
+    /// The sound check left for where the player was going, from its card
+    /// or its run: skipped, unless a run said something already. (One that
+    /// could not start was not the player's to skip.)
+    fn leave_check(&self, r: &Readied, ui: &mut Ui, env: &Env) -> Stage {
+        if let Some(check) = &r.request.check {
+            if !matches!(r.prompt.borrow().step, PromptStep::Error(_)) {
+                let mut s = Settings::load();
+                check.skip(&mut s);
+                s.save();
+            }
+            if let Some(onward) = &self.onward {
+                onward(env, ui, check.next);
+            }
+        }
+        Stage::Idle
+    }
+
+    /// The sound check's run is over: what it measured settled and kept,
+    /// and its card.
+    fn show_check(
+        &self,
+        mut r: Box<Readied>,
+        play: &Play,
+        measured: Measured,
+        ui: &mut Ui,
+        env: &Env,
+    ) -> Stage {
+        let Some(check) = r.request.check.as_mut() else {
+            return Stage::Idle;
+        };
+        // The play's own sound, open still.
+        let ended = play.session.audio().fingerprint();
+        let ran = sound_check::Ran {
+            began: play.session.devices.as_ref().map(|d| &d.audio),
+            counted: play.session.counted_on(),
+            ended: ended.as_ref(),
+        };
+        ddi_session::calibration::settle_check(
+            check,
+            &measured,
+            ran,
+            self.check_looks.moved,
+            &mut r.prompt.borrow_mut(),
+        );
+        self.push_prompt(ui, env, &mut r);
+        Stage::Prompt(r)
+    }
+
     /// The play's sound, opened.
     fn open_audio(&self) -> Audio {
         // The music plays at the settings' volume (the session's), under
         // a master at 1 (as the web's), or at `--volume`.
         let master = self.master.unwrap_or(1.0);
+        #[cfg(test)]
+        if let Some(made) = &self.outputs {
+            return crate::audio::outputs_tests::play_at(made, self.test_clock.clone());
+        }
         match &self.test_clock {
             Some(c) => Audio::headless(master, Some(c.clone())),
             None => Audio::new(master),
@@ -1621,6 +1751,7 @@ impl Host {
                             self.wake.clone(),
                         ));
                     }
+                    select_view::remember_ratings(&loaded.entry);
                     r.loaded = Some(Rc::new(loaded))
                 }
                 Err(e) => {
@@ -1654,6 +1785,19 @@ impl Host {
                 crate::start_log::part("prompt: sound opened", || self.open_audio()),
                 Instant::now(),
             ));
+        }
+        // An output chosen by hand that comes back, or goes, while the
+        // prompt waits: the play runs on the one that is there, and Start
+        // waits for its sound to run as it did for the first's. One that
+        // fails again and again before it ever runs has the one wait.
+        if let Some((a, at)) = &mut r.audio
+            && a.has_choice()
+        {
+            a.follow();
+            let (on, ran) = (a.output().clone(), a.has_run());
+            if a.tick() && (ran || *a.output() != on) {
+                *at = Instant::now();
+            }
         }
         // The song's scripts: their files read on threads, their Lua run
         // here a turn a poll (the prompt keeps drawing).
@@ -1713,7 +1857,7 @@ impl Host {
         };
         r.prompt
             .borrow_mut()
-            .set_bindings(layout.as_ref(), &settings);
+            .set_bindings(layout.as_ref(), &settings, stage_shocks(&r.request));
         if r.view.is_none() {
             let _made = crate::start_log::Timed::new("prompt: view made");
             // The one made ahead under the loader where it was made for
@@ -2034,7 +2178,7 @@ impl Host {
         };
         r.prompt
             .borrow_mut()
-            .set_bindings(layout.as_ref(), &settings);
+            .set_bindings(layout.as_ref(), &settings, stage_shocks(&r.request));
         if r.view_made.is_none() {
             r.view_made = Some(Instant::now());
             self.tell_prompt(r, loaded, &settings);
@@ -2121,11 +2265,28 @@ impl Host {
         mut r: Box<Readied>,
         loaded: Rc<Loaded>,
         settings: &Settings,
-        audio: Audio,
+        mut audio: Audio,
         entrance: ddi_actor::background::Reveal,
         ui: &mut Ui,
         env: &Env,
     ) -> Stage {
+        // The play stays on this output, at its offsets: the previews'
+        // may be another for a moment, where one chosen by hand went or
+        // came back.
+        audio.hold();
+        // Its stream may not have called back yet (Start waits for that a
+        // while only, [`SOUND_WAIT`]): known by what its opening said, and
+        // where that is not enough, as the output seen last where it is on
+        // that one, else by nothing: the default offset, never another's.
+        let known = !audio.has_choice() || {
+            let output = audio.opened_fingerprint().or_else(|| {
+                let seen = self.watcher.last.clone()?.audio;
+                audio.is_on(&seen).then_some(seen)
+            });
+            let known = output.is_some();
+            self.watcher.probe(output, self.display.clone());
+            known
+        };
         {
             let mut f = self.feed.borrow_mut();
             f.interrupted = false;
@@ -2149,7 +2310,16 @@ impl Host {
             request.seat = Some(log.clone());
             request.auto = false;
         }
+        let devices = known.then(|| self.watcher.for_play()).flatten();
+        self.check_looks = sound_check::Looks::of(devices.as_ref());
         let purpose = request.purpose();
+        if let Some(plays) = &self.plays
+            && purpose.corrects_presses(request.auto)
+        {
+            plays.read_presses(settings);
+            let visual_offset = settings.play_options(devices.as_ref()).clock.visual_offset;
+            request.presses = plays.press_corrections(settings, visual_offset);
+        }
         if settings.ghost && purpose.has_ghost() {
             request.ghost = self.ghost(&loaded, &request, settings).map(Rc::new);
         }
@@ -2197,7 +2367,7 @@ impl Host {
             settings,
             audio,
             self.feed.clone(),
-            self.watcher.for_play(),
+            devices,
             refresh,
             r.play_seed,
         ) {
@@ -2558,6 +2728,11 @@ impl Host {
                     results.failed,
                 ));
                 match (play.request.calibration, calibration) {
+                    _ if play.request.check.is_some()
+                        && let Some(measured) = play.session.rough() =>
+                    {
+                        self.show_check(r, &play, measured, ui, env)
+                    }
                     (Some(mode), Some(o)) => {
                         // Settled: a meaningful correction applied, a
                         // line for the menu; then the guided flow's next
@@ -2570,7 +2745,7 @@ impl Host {
                             play.session.devices.as_ref(),
                             device_changed,
                         );
-                        if settled.applied {
+                        if settled.changed {
                             s.save();
                         }
                         // What it measured and whether it was kept
@@ -2633,6 +2808,8 @@ impl Host {
                     .is_some_and(|s| s.is_audience());
                 if audience {
                     Stage::Idle
+                } else if play.request.check.is_some() {
+                    self.leave_check(&r, ui, env)
                 } else if play.request.calibration.is_some() || viewer_quit {
                     self.open_menu(ui, env);
                     Stage::Idle
@@ -2758,16 +2935,7 @@ impl Host {
         let settings = Settings::load();
         let session = &play.session;
         let loaded = &play.loaded;
-        let e = &loaded.entry;
         let id = play.request.song.clone();
-        let song = SongEntry {
-            title: e.title.clone(),
-            artist: e.artist.clone(),
-            length: session.length as f32,
-            banner: e.banner.as_deref().map(|b| loaded.files.source(b)),
-            background: e.background.as_deref().map(|b| loaded.files.source(b)),
-            ..SongEntry::default()
-        };
         // The sound's dropouts: desktop's own note, first.
         let xruns = play.xruns();
         let own_notes = if xruns > 0 {
@@ -2803,17 +2971,13 @@ impl Host {
             results,
             ruleset: &session.rules,
             layout: &session.layout,
-            song,
+            song: played_song(&loaded.files, &loaded.entry),
+            read: &loaded.song,
             // A stage whose charts step: the chart the player started on,
             // and where they finished (round LO), not the stage's.
-            chart: match session.charts_played() {
-                Some(charts) => ddi_ui::screens::prompt::chart_line_played(
-                    &loaded.song,
-                    charts,
-                    &ddi_ui::screens::data::style_name(&session.layout.id, &session.layout.name),
-                ),
-                None => r.prompt.borrow().info.chart.clone(),
-            },
+            charts: session
+                .charts_played()
+                .unwrap_or((play.request.chart, play.request.chart)),
             song_id: id.clone(),
             song_offset: (play.played_offset, settings.song_offset(&id)),
             device_changed,
@@ -2827,6 +2991,7 @@ impl Host {
             video_off,
             video_trouble: video_trouble.as_ref(),
             save_error: save_error.as_deref(),
+            presses: play.session.kept_presses(),
             hand_gone: r
                 .view
                 .as_ref()
@@ -2957,42 +3122,20 @@ impl Host {
             return Stage::Idle;
         };
         let rules = rp.ruleset().build(c);
-        let entry = crate::library::song(&r.request.song)
-            .map(|s| s.entry)
-            .or_else(|| {
-                crate::library::bundled()
-                    .into_iter()
-                    .find(|e| e.id == r.request.song)
-            });
-        let files = super::load::Files::of(&r.request.song).map(|(f, _)| f);
-        let song_entry = SongEntry {
-            title: entry.as_ref().map_or(String::new(), |e| e.title.clone()),
-            artist: entry.as_ref().map_or(String::new(), |e| e.artist.clone()),
-            length: entry.as_ref().map_or(0.0, |e| e.length as f32),
-            banner: entry
-                .as_ref()
-                .and_then(|e| e.banner.as_deref())
-                .zip(files.as_ref())
-                .map(|(b, f)| f.source(b)),
-            background: entry
-                .as_ref()
-                .and_then(|e| e.background.as_deref())
-                .zip(files.as_ref())
-                .map(|(b, f)| f.source(b)),
-            ..SongEntry::default()
-        };
+        let song_entry = super::load::Files::of(&r.request.song)
+            .map(|(files, entry)| {
+                select_view::remember_ratings(&entry);
+                played_song(&files, &entry)
+            })
+            .unwrap_or_default();
         // Its notes are its replay's (judged again, by an older version).
         let plan = results_facts::plan(Finished {
             results: &results,
             ruleset: &rules,
             layout: &layout,
             song: song_entry,
-            chart: chart_line_rated(
-                c.difficulty,
-                c.meter,
-                ddi_ui::state::ratings::shown_number(&song, chart),
-                &ddi_ui::screens::data::style_name(&layout.id, &layout.name),
-            ),
+            read: &song,
+            charts: (chart, chart),
             song_id: r.request.song.clone(),
             song_offset: (0.0, 0.0),
             device_changed: false,
@@ -3002,6 +3145,7 @@ impl Host {
             video_off: None,
             video_trouble: None,
             save_error: None,
+            presses: Vec::new(),
             hand_gone: false,
             replay: Some(ReplayShown {
                 replay: &rp,
@@ -3164,6 +3308,12 @@ fn skin_wants(
     Some((wants, layout))
 }
 
+/// The play is a room's stage (`Some`), and whether it may be given a
+/// battle's shocks (`StageOrder::may_have_shocks`).
+fn stage_shocks(request: &Request) -> Option<bool> {
+    request.stage.as_ref().map(|o| o.may_have_shocks())
+}
+
 /// The song's chart's skin read on a thread (`None`: the built-in
 /// arrows, nothing to read).
 fn read_skin(
@@ -3173,7 +3323,7 @@ fn read_skin(
     wake: Option<Arc<dyn Fn() + Send + Sync>>,
 ) -> Option<super::skins::Readying> {
     let shift = request.song_shift(settings);
-    let stage = request.stage.as_ref().map(|o| o.may_have_shocks());
+    let stage = stage_shocks(request);
     let (wants, layout) = skin_wants(loaded, request.chart, settings, shift, stage)?;
     let reading = super::skins::Reading::first(wants, &layout, wake);
     Some(super::skins::Readying::new(reading, &layout))
@@ -3245,3 +3395,11 @@ fn touch_look() -> ddi_shell::touch_controls::Look {
         .and_then(|v| ddi_shell::touch_controls::Look::from_name(&v))
         .unwrap_or_default()
 }
+
+#[cfg(test)]
+#[path = "host_outputs_tests.rs"]
+mod outputs_tests;
+
+#[cfg(test)]
+#[path = "host_sound_check_tests.rs"]
+mod sound_check_tests;

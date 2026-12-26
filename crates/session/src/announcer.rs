@@ -30,6 +30,8 @@ use ddi_voice_director::{
     Step as DStep, TakeInfo, When,
 };
 
+use crate::battle::BattleMoment;
+
 pub mod ahead;
 pub mod battle;
 pub mod cache;
@@ -1621,10 +1623,12 @@ pub struct Moment {
     /// The end is known: failed at once, the last note judged and its
     /// time passed (or the song over, when a play fails at its end), or
     /// the play's end moment where it is held open to it
-    /// (`crate::play::song_end`).
+    /// (`crate::play::song_end`), a stage's once no battle shock may
+    /// still be stepped on.
     pub ended: bool,
     /// Past the last note, the play held open to its end moment (round
-    /// SE): its routine lines (combos, comments) are over.
+    /// SE; a stage's while a shock may still be stepped on): its routine
+    /// lines (combos, comments) are over.
     pub outro: bool,
     /// The full combo kept, once the end is known.
     pub full_combo: FullCombo,
@@ -3102,10 +3106,8 @@ impl<B> Announcer<B> {
         if !waits {
             self.place_go(audio, m.now);
         }
-        let in_stage = self.stage.is_some();
-        let dancing = !self.play.ended
-            && (in_stage || !m.outro)
-            && self.first_note.is_some_and(|f| m.song_time >= f);
+        let dancing =
+            !self.play.ended && !m.outro && self.first_note.is_some_and(|f| m.song_time >= f);
         let old_combo = self.play.combo;
         // A play's routine moments raised only where its place tells them
         // (none in a battle stage: round EA, B1, `Tag::Routine`).
@@ -4092,16 +4094,12 @@ impl<B> Announcer<B> {
     /// by the director as one frame (by class, then order: plan section
     /// 2.3; a line waits behind another as long as it is worth saying,
     /// cuts it, or is dropped, as the class table says). Each one's
-    /// entry (`None`: nothing speaks). `knockout`: the stage, of two,
-    /// was won by the player's knockout (`crate::battle::Battle::won_by_knockout`):
-    /// its last one standing asks for the knockout mark's line in its
-    /// place ([`moments::knockout_standing`]).
+    /// entry (`None`: nothing speaks).
     pub fn tell<A: AudioBackend<Buffer = B>>(
         &mut self,
         audio: &mut A,
         now: f64,
-        events: &[(Battle, Option<f64>)],
-        knockout: bool,
+        events: &[(BattleMoment, Option<f64>)],
     ) -> Vec<Option<usize>> {
         if !self.speaking() || self.stage.is_none() || events.is_empty() {
             return vec![None; events.len()];
@@ -4109,9 +4107,9 @@ impl<B> Announcer<B> {
         let t = now + LEAD;
         let batch: Vec<Raised> = events
             .iter()
-            .map(|&(e, by)| match e {
-                Battle::LastOneStanding if knockout => moments::knockout_standing(t, by),
-                e => moments::until(Line::Battle(e), t, by),
+            .map(|&(m, by)| match m {
+                BattleMoment::KnockoutStanding => moments::knockout_standing(t, by),
+                BattleMoment::Event(e) => moments::until(Line::Battle(e), t, by),
             })
             .collect();
         let first = self.decide(audio, t, &batch);
@@ -4142,7 +4140,7 @@ impl<B> Announcer<B> {
         now: f64,
         by: Option<f64>,
     ) -> Option<Line> {
-        let id = self.tell(audio, now, &[(event, by)], false)[0];
+        let id = self.tell(audio, now, &[(BattleMoment::Event(event), by)])[0];
         self.said_or_waiting(id)
     }
 
@@ -4165,12 +4163,12 @@ impl<B> Announcer<B> {
     }
 
     /// [`Announcer::stage_play_end`] with the play's marks (plan
-    /// `announcer-revamp`, section 2.23; `crate::battle::marks`), read
-    /// only as the end is told: under DDI, where the end says cleared
-    /// (a plain Clear, Absolute Dito), the highest mark earned in its
-    /// place (the core's `end_mark`, its line `battle mark …`, falling
-    /// back on cleared where the pack lacks it); with a lamp above Clear
-    /// the lamp's line and no mark; failed, none
+    /// `announcer-revamp`, section 2.23; `crate::battle::marks`), as the
+    /// play's end moment read them (none before it): under DDI, where the
+    /// end says cleared (a plain Clear, Absolute Dito), the highest mark
+    /// earned in its place (the core's `end_mark`, its line
+    /// `battle mark …`, falling back on cleared where the pack lacks it);
+    /// with a lamp above Clear the lamp's line and no mark; failed, none
     /// ([`moments::stage_end_lines`], which the director study's model is
     /// checked against). A debug record says the marks earned and the one
     /// asked for.

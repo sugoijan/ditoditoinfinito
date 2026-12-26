@@ -2,10 +2,11 @@
 the workspace's Cargo.toml is present (no other tool, no build):
 `python3 -m unittest discover -s tools/package -p 'test_*.py'`."""
 import argparse
-from contextlib import redirect_stderr
+from contextlib import redirect_stderr, redirect_stdout
 import hashlib
 import importlib.util
 import io
+import itertools
 import json
 from pathlib import Path
 import shutil
@@ -65,16 +66,70 @@ class Alone(unittest.TestCase):
     def test_the_packaged_game_is_asked_what_it_is(self):
         with tempfile.TemporaryDirectory() as directory:
             package = load(alone(Path(directory)))
-            game = Path(directory, 'game')
+            game, no_helper = Path(directory, 'game'), Path(directory, 'helper')
+            package.check_paths = lambda *_: None
             for answer, good in [('{"iconVariant":"dev","video":false}', True),
                                  ('{"enabled":false}', False)]:
                 game.write_text(f"#!/bin/sh\n[ \"$1\" = --package-info ] || exit 9\necho '{answer}'\n")
                 game.chmod(0o755)
                 if good:
-                    package.check_app(game, None)
+                    package.check_app(Path(directory), game, no_helper)
                 else:
                     with self.assertRaises(ValueError):
-                        package.check_app(game, None)
+                        package.check_app(Path(directory), game, no_helper)
+
+
+class Source(unittest.TestCase):
+    """The checkout a package says it was made from (`source`)."""
+
+    def recorded(self, package, root):
+        with redirect_stderr(io.StringIO()) as log:
+            value = package.source(root)
+        self.assertNotIn(str(root), package.encoded(value).decode() + log.getvalue())
+        return value
+
+    @unittest.skipUnless(shutil.which('git'), 'git')
+    def test_the_commit_is_recorded_and_whether_the_checkout_was_clean(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            package = load(alone(root))
+            def git(*asked):
+                return subprocess.run(
+                    ['git', '-c', 'user.name=a', '-c', 'user.email=a@example.invalid', '-c', 'commit.gpgsign=false',
+                     '-c', 'core.hooksPath=', *asked], cwd=root, check=True, capture_output=True, text=True).stdout
+            git('init', '-q')
+            self.assertEqual(self.recorded(package, root),
+                             {'commit': None, 'clean': None, 'unknown': 'git failed with status 128'})
+            (root / '.gitignore').write_text('/target\n')
+            git('add', '-A')
+            git('commit', '-q', '-m', 'One')
+            clean = {'commit': git('rev-parse', 'HEAD').strip(), 'clean': True}
+            self.assertRegex(clean['commit'], r'^[0-9a-f]{40,64}$')
+            self.assertEqual(self.recorded(package, root), clean)
+            # What Git ignores is no change; a file it does not know is.
+            (root / 'target').mkdir()
+            (root / 'target/ddi').write_text('')
+            self.assertEqual(self.recorded(package, root), clean)
+            (root / 'new').write_text('')
+            self.assertEqual(self.recorded(package, root), {**clean, 'clean': False})
+            (root / 'new').unlink()
+            (root / 'Cargo.toml').write_text('')
+            self.assertEqual(self.recorded(package, root), {**clean, 'clean': False})
+            # Sources unpacked inside a checkout are not that checkout's.
+            (root / 'target/game').mkdir()
+            self.assertEqual(self.recorded(package, root / 'target/game')['unknown'], 'not a Git checkout')
+
+    def test_a_folder_without_git_says_so(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            package = load(alone(root))
+            unknown = {'commit': None, 'clean': None}
+            self.assertEqual(self.recorded(package, root), {**unknown, 'unknown': 'not a Git checkout'})
+            (root / '.git').mkdir()
+            def missing(*_, **__):
+                raise FileNotFoundError
+            package.subprocess = types.SimpleNamespace(run=missing, CalledProcessError=subprocess.CalledProcessError)
+            self.assertEqual(self.recorded(package, root), {**unknown, 'unknown': 'git not found'})
 
 
 # `readelf --dyn-syms --wide` as GNU binutils writes it for an x86_64
@@ -319,6 +374,253 @@ class MacSigning(unittest.TestCase):
             package.folder = folder
             with self.assertRaisesRegex(ValueError, 'macOS packages only'):
                 package.dist(Path(directory, 'ddi'), Path(directory, 'out'), hardened=True)
+
+
+class BuildersFolders(unittest.TestCase):
+    """No package names the folders of the computer it was built on: what
+    the build is told, and what the packaged binaries are asked. No
+    compiler runs."""
+
+    def test_the_build_s_sources_are_named_alike_everywhere(self):
+        package = load(HERE / 'package.py')
+        asked = {'-vV': 'rustc 1.2.3\nbinary: rustc\ncommit-hash: 0123abcd\nhost: x\n',
+                 '--print': '/home/me/.rustup/toolchains/stable\n'}
+        package.subprocess = types.SimpleNamespace(
+            check_output=lambda command, **_: asked[command[1]])
+        library = f"--remap-path-prefix={Path('/home/me/.rustup/toolchains/stable/lib/rustlib/src/rust')}=/rustc/0123abcd"
+        root = Path('/home/me/game')
+        for env, cargo in [({}, Path.home() / '.cargo'), ({'CARGO_HOME': '/opt/cargo'}, Path('/opt/cargo'))]:
+            self.assertEqual(package.remapping(env, root), [
+                f'--remap-path-prefix={root}=/ddi', f'--remap-path-prefix={cargo}=/cargo', library])
+
+    def test_the_build_keeps_the_flags_it_had(self):
+        import tomllib
+        package = load(HERE / 'package.py')
+        command, flags = ['cargo', 'build'], ['--remap-path-prefix=/home/a "b"\\ü=/ddi', '-Cx']
+        def told(env):
+            before = dict(env)
+            with tempfile.TemporaryDirectory() as directory:
+                # Not this computer's own configuration.
+                result = package.with_flags(command, {'CARGO_HOME': directory, **env}, 'some-target', flags,
+                                            Path(directory))
+            self.assertEqual(env, before)
+            result[1].pop('CARGO_HOME')
+            return result
+        # Cargo joins its configuration's with these.
+        plain, env = told({'PATH': 'x'})
+        self.assertEqual((plain[:3], env), (command + ['--config'], {'PATH': 'x'}))
+        self.assertEqual(tomllib.loads(plain[3]), {'target': {'some-target': {'rustflags': flags}}})
+        # An environment's replace the configuration's: these go after them.
+        self.assertEqual(told({'RUSTFLAGS': '-D  warnings'}),
+                         (command, {'RUSTFLAGS': '-D  warnings',
+                                    'CARGO_ENCODED_RUSTFLAGS': '\x1f'.join(['-D', 'warnings', *flags])}))
+        self.assertEqual(told({'RUSTFLAGS': '-Cno', 'CARGO_ENCODED_RUSTFLAGS': '--cfg\x1fa b'}),
+                         (command, {'RUSTFLAGS': '-Cno',
+                                    'CARGO_ENCODED_RUSTFLAGS': '\x1f'.join(['--cfg', 'a b', *flags])}))
+
+    def test_flags_that_cargo_would_leave_out_are_refused(self):
+        package = load(HERE / 'package.py')
+        def told(root, env):
+            return package.with_flags(['cargo', 'build'], {'CARGO_HOME': str(root / 'cargo'), **env},
+                                      'some-new-target', ['-Cx'], root / 'above/game')
+        build = '[build]\nrustflags = ["-Clink-arg=-L/opt"]\n'
+        for at in ['above/game/.cargo/config.toml', 'above/.cargo/config', 'cargo/config.toml']:
+            with tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                (root / 'above/game').mkdir(parents=True)
+                file = root / at
+                file.parent.mkdir(exist_ok=True)
+                # None at all, and one no Cargo run there reads.
+                file.write_text('[build]\njobs = 4\nrustflags = []\n')
+                (root / 'config.toml').write_text(build)
+                self.assertEqual(told(root, {'CARGO_BUILD_RUSTFLAGS': ' '})[0][2], '--config')
+                with self.assertRaises(ValueError) as refused:
+                    told(root, {'CARGO_BUILD_RUSTFLAGS': '-Cz'})
+                self.assertIn('build.rustflags (CARGO_BUILD_RUSTFLAGS)', str(refused.exception))
+                file.write_text(build)
+                with self.assertRaises(ValueError) as refused:
+                    told(root, {})
+                said = str(refused.exception)
+                self.assertIn(f'build.rustflags ({file})', said)
+                self.assertIn('target.some-new-target.rustflags or in CARGO_TARGET_SOME_NEW_TARGET_RUSTFLAGS', said)
+                # As it says: with the target's own, Cargo joins those.
+                told(root, {'CARGO_TARGET_SOME_NEW_TARGET_RUSTFLAGS': '-Cz'})
+                file.write_text(build + '[target.some-new-target]\nrustflags = ["-Cy"]\n')
+                told(root, {})
+                file.write_text(build)
+                # Cargo reads neither where the environment has flags.
+                self.assertIn('CARGO_ENCODED_RUSTFLAGS', told(root, {'RUSTFLAGS': '-Cz'})[1])
+                # One that another file includes.
+                file.write_text('include = ["one.toml", {path = "two.toml", optional = true}]\n')
+                file.with_name('one.toml').write_text('')
+                told(root, {})
+                file.with_name('two.toml').write_text(build)
+                with self.assertRaisesRegex(ValueError, 'two.toml'):
+                    told(root, {})
+
+    def test_every_spelling_of_the_builder_s_home_is_seen(self):
+        package = load(HERE / 'package.py')
+        windows, unix = r'C:\Users\me', '/Users/me'
+        for home, text, said in [
+                (unix, '/Users/me/b.rs', '~/b.rs'),
+                (unix, '/users/ME/b.rs', '~/b.rs'),
+                (unix, r'\/Users\/me\/b.rs', r'~\/b.rs'),
+                (unix, '/Users/me', '~'),
+                (unix, '/USERS/Me', '~'),
+                (unix, '/Users/me:/usr/bin', '~'),
+                (unix, 'in /Users/me.', '~'),
+                ('/Users/Zoë', '/users/zoË/b.rs', '~/b.rs'),
+                (windows, r'C:\Users\me\b.rs', r'~\b.rs'),
+                (windows, r'c:/users/me/b.rs', '~/b.rs'),
+                (windows, r'C:\\Users\\me\\b.rs', r'~\\b.rs'),
+                (windows, '--prefix=/c/Users/me/b', '~/b'),
+                (windows, '/C/users/ME', '~'),
+                (windows, r'\\?\C:\Users\me', '~')]:
+            for encoding in ['utf-8', 'utf-16-le']:
+                for before, after in [('', ''), ('\0', '\0'), ('x', '\0/Users/other/x')]:
+                    data = (before + text + after).encode(encoding)
+                    # At an odd place too, for the two-byte one.
+                    for data in [data, b'\1' + data]:
+                        self.assertEqual(package.paths_in(data, [(home, '~')]), [said], (text, encoding))
+        # What is not text after it is no part of its name.
+        self.assertEqual(package.paths_in(b'/Users/me\xff\xfe', [(unix, '~')]), ['~'])
+
+    def test_a_longer_name_that_begins_like_it_is_another_s(self):
+        package = load(HERE / 'package.py')
+        for home, text in [
+                ('/Users/me', '/Users/metoo'),
+                ('/Users/me', '/Users/metoo/x'),
+                ('/Users/me', '/Users/me-too/x'),
+                ('/Users/me', '/Users/me_2'),
+                ('/Users/me', '/Users/me.old/x'),
+                ('/Users/me', '/Users/meé/x'),
+                ('/Users/me', '/Users/m'),
+                ('/Users/me', '/cargo/registry/src/a.rs'),
+                (r'C:\Users\me', r'C:\Users\metoo\x'),
+                (r'C:\Users\me', r'D:\Users\me\x'),
+                (r'C:\Users\me', '/c/Users/metoo')]:
+            for encoding in ['utf-8', 'utf-16-le']:
+                self.assertEqual(package.paths_in(f'\0{text}\0'.encode(encoding), [(home, '~')]), [], text)
+
+    def test_a_folder_beside_one_whose_name_begins_its_own_is_seen(self):
+        package = load(HERE / 'package.py')
+        home, checkout, cargo = ('/home/dev', '~'), ('/home/dev2/ddi', '<checkout>'), ('/home/dev-cargo', '<cargo>')
+        for folders in itertools.permutations([home, checkout, cargo]):
+            for text, said in [
+                    ('/home/dev2/ddi/crates/app/src/main.rs', ['<checkout>/crates/app/src/main.rs']),
+                    ('/home/dev-cargo/registry/a.rs', ['<cargo>/registry/a.rs']),
+                    ('/home/dev/a.rs', ['~/a.rs']),
+                    # Nobody's, though the home's name begins it.
+                    ('/home/dev2/other', []),
+                    ('/home/dev2/ddi2/a.rs', [])]:
+                for encoding in ['utf-8', 'utf-16-le']:
+                    self.assertEqual(package.paths_in(f'\0{text}\0'.encode(encoding), folders), said,
+                                     (text, encoding, folders))
+        # One in another is said by the longer of the two.
+        for folders in itertools.permutations([('/opt/cargo', '<cargo>'), ('/opt/cargo/src/ddi', '<checkout>')]):
+            self.assertEqual(package.paths_in(b'/opt/cargo/src/ddi/a.rs', folders), ['<checkout>/a.rs'])
+            self.assertEqual(package.paths_in(b'/opt/cargo/src/ddi2/a.rs', folders), ['<cargo>/src/ddi2/a.rs'])
+
+    def test_the_folders_looked_for_are_the_builder_s(self):
+        package = load(HERE / 'package.py')
+        home, game = Path('/home/me'), Path('/data/game')
+        def looked_for(env, home, root):
+            return package.builders_folders(env, home, root)
+        inside = {'CARGO_HOME': '/home/me/.cargo'}
+        self.assertEqual(looked_for(inside, home, home / 'game'), [(home, '~')])
+        self.assertEqual(looked_for(inside, home, game), [(home, '~'), (game, '<checkout>')])
+        self.assertEqual(looked_for({'CARGO_HOME': '/opt/cargo'}, home, game),
+                         [(home, '~'), (game, '<checkout>'), (Path('/opt/cargo'), '<cargo>')])
+        # Cargo's home in the checkout is looked for with it.
+        self.assertEqual(looked_for({'CARGO_HOME': 'cargo'}, home, game), [(home, '~'), (game, '<checkout>')])
+        # A folder of one name is nobody's, and everything is in a home
+        # that is the file system's root.
+        self.assertEqual(looked_for({'CARGO_HOME': '/cargo'}, home, Path('/src')), [(home, '~')])
+        self.assertEqual(looked_for({'CARGO_HOME': '/opt/cargo'}, Path('/'), game),
+                         [(game, '<checkout>'), (Path('/opt/cargo'), '<cargo>')])
+
+    def test_every_file_of_a_package_is_looked_into(self):
+        package = load(HERE / 'package.py')
+        folders = [('/Users/me', '~'), ('/data/game', '<checkout>')]
+        clean = b'\x00/cargo/registry/src/a.rs\x00/Users/metoo/x\x00/data/games\x00\xff'
+        names = ['Contents/MacOS/ddi', 'Contents/Resources/assets/songs/index.json', 'PACKAGE.json']
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for name in names:
+                (root / name).parent.mkdir(parents=True, exist_ok=True)
+                (root / name).write_bytes(clean)
+            package.check_paths(root, folders)
+            for name in names:
+                (root / name).write_bytes(clean + b'/Users/me')
+                with self.assertRaises(ValueError) as refused:
+                    package.check_paths(root, folders)
+                self.assertIn(f"names the builder's folders: 1 paths in 1 files, as ~ in {name};",
+                              str(refused.exception))
+                (root / name).write_bytes(clean)
+            # The first few alone, and no folder whole: not by what
+            # follows one of them either.
+            (root / names[0]).write_bytes(clean + b'/Users/me/a:/users/ME/b=/data/game/c=/Users/me/d\x01/Users/me/d')
+            (root / names[1]).write_bytes('/Users/me/e'.encode('utf-16-le'))
+            with self.assertRaises(ValueError) as refused:
+                package.check_paths(root, folders)
+            said = str(refused.exception)
+            self.assertIn(f"5 paths in 2 files, as <checkout>/c= in {names[0]}, ~/a: in {names[0]}, "
+                          f'~/b= in {names[0]}; build the game', said)
+            self.assertNotIn('/users/me', said.lower())
+            self.assertNotIn('/data/game', said)
+            for name in names[:2]:
+                (root / name).write_bytes(clean)
+            if sys.platform != 'win32':
+                (root / 'link').symlink_to('/data/game/x')
+                with self.assertRaisesRegex(ValueError, '<checkout>/x in link'):
+                    package.check_paths(root, folders)
+
+    @unittest.skipIf(sys.platform == 'win32', 'a shell script stands for the game')
+    def test_the_packaged_game_is_checked_for_them(self):
+        package = load(HERE / 'package.py')
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            game, helper, other = root / 'game', root / 'helper', root / 'other'
+            leak = f'# {Path.home()}/.cargo/a.rs\n'
+            for leaks in [None, game, helper, other]:
+                game.write_text("#!/bin/sh\necho '{\"iconVariant\":\"dev\"}'\n" + (leak if leaks == game else ''))
+                helper.write_text('#!/bin/sh\necho holds\n' + (leak if leaks == helper else ''))
+                other.write_text(leak if leaks == other else '')
+                game.chmod(0o755)
+                helper.chmod(0o755)
+                with redirect_stderr(io.StringIO()):
+                    if leaks:
+                        with self.assertRaisesRegex(ValueError, f"builder's folders: .* in {leaks.name};"):
+                            package.check_app(root, game, helper)
+                    else:
+                        package.check_app(root, game, helper)
+
+    def test_each_system_s_package_is_checked_whole_with_its_helper(self):
+        for target, game, helper in [
+                ('x86_64-pc-windows-msvc', 'ddi.exe', 'video/ddi-video-helper.exe'),
+                ('x86_64-unknown-linux-gnu', 'ddi', 'video/ddi-video-helper')]:
+            package = load(HERE / 'package.py')
+            asked = []
+            package.check_app = lambda root, *files: asked.append(
+                [file.relative_to(root).as_posix() for file in files] + [(root / 'PACKAGE.json').is_file()])
+            package.desktop_entry = lambda destination: Path(destination).write_text('')
+            def folder(app, output, *_):
+                output.mkdir(parents=True)
+                (output / 'PACKAGE.json').write_text(json.dumps({'target': target}))
+                return output
+            package.folder = folder
+            with tempfile.TemporaryDirectory() as directory, redirect_stdout(io.StringIO()):
+                package.generated_icons = lambda *_: Path(directory)
+                Path(directory, 'icon.svg').write_text('')
+                package.dist(Path('ddi'), Path(directory, 'out'))
+            self.assertEqual(asked, [[game, helper, True]])
+
+
+class Opening(unittest.TestCase):
+    def test_the_readme_says_what_a_release_s_notes_do(self):
+        words = (HERE / 'opening.md').read_text(encoding='utf-8')
+        self.assertTrue(words.startswith('## Opening the game\n'))
+        self.assertIn('\n' + words + '\n## ', (HERE.parents[1] / 'README.md').read_text(encoding='utf-8'))
 
 
 if __name__ == '__main__':

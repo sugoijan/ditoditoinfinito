@@ -1,8 +1,9 @@
 //! The pages' icons (`assets/ui/icons.svg`) in the bounded SVG subset
-//! both shells draw: a cell each for play, stop and the eye; then (round
-//! A1, draft glyphs for a stage's results' marks) the knockout's burst,
-//! climbed back's dip and rise, every shock dodged's shield and never in
-//! trouble's heart.
+//! both shells draw: a cell each for play, stop and the eye; then, for a
+//! stage's results' marks, the knockout's skull, climbed back's
+//! arrow down and up again, every shock dodged's shield with a bolt cut
+//! out of it and never in trouble's heart: solid shapes, told apart by
+//! their outlines at a dozen pixels.
 #[test]
 fn the_page_icons_have_a_cell_each() {
     let text = include_str!("../../../assets/ui/icons.svg");
@@ -34,10 +35,18 @@ fn the_page_icons_have_a_cell_each() {
     assert!(alpha(128 + 32, 32) > 200);
     assert!(alpha(128 + 32, 32 - 13) < 64);
     assert!(alpha(128 + 32, 13) > 128);
-    // The marks' (round A1): the burst filled at its middle and its top
-    // point; the heart filled at its middle, open above its dip.
-    assert!(alpha(192 + 32, 32) > 200 && alpha(192 + 32, 9) > 128);
-    assert!(alpha(384 + 32, 32) > 200 && alpha(384 + 32, 6) < 16);
-    // The shield's outline around its bolt: empty between them.
-    assert!(alpha(320 + 32, 9) > 128 && alpha(320 + 17, 30) < 64);
+    // The marks': the skull filled, open at its eyes.
+    let mark = |k: usize, x: usize, y: usize| alpha(192 + k * 64 + x, y);
+    assert!(mark(0, 32, 14) > 200 && mark(0, 22, 31) < 64 && mark(0, 42, 31) < 64);
+    // The arrow down to its low point, then up to its head at the right.
+    assert!(mark(1, 24, 46) > 200 && mark(1, 52, 14) > 200 && mark(1, 24, 20) < 16);
+    // The shield filled, its bolt cut out of it.
+    assert!(mark(2, 14, 24) > 200 && mark(2, 31, 32) < 64);
+    // The heart filled at its middle, open above its dip.
+    assert!(mark(3, 32, 32) > 200 && mark(3, 32, 6) < 16);
+    // Solid at the smallest size drawn on a phone (13 px at one pixel a
+    // point): a third of each cell or more is ink, but the thin arrow's.
+    for (k, least) in [(0, 1300), (1, 700), (2, 1300), (3, 1300)] {
+        assert!(inked(3 + k) > least, "mark {k}: {}", inked(3 + k));
+    }
 }

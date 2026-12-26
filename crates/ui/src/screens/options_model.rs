@@ -30,11 +30,13 @@ use super::options::CALIBRATE;
 use super::options_levels::{CHANGED, EXPERIMENTAL, SHOW_ADVANCED};
 use crate::state::bind::Bound;
 use crate::state::settings::{
-    AnnouncerLines, BUILT_IN_ANNOUNCER, BUNDLED, BackgroundFrame, CenterVersions, CursorStyle, FIELD_FILTERS, GeneratedBackground,
-    ChartRatings, Graphics, INFINITO, OpponentFields, RoomAhead, PadBindings, Palette, ParamValue, ReducedMotion, START_COUNTDOWNS,
-    JudgmentWords, Level, SONG_END_FADES, ScoreDisplay, Settings, SongEnding, StageResults, VideoMode, slider_to_volume,
-    volume_to_slider,
+    AnnouncerLines, BUILT_IN_ANNOUNCER, BUNDLED, BackgroundFrame, CenterVersions, ChartRatings,
+    CursorStyle, FIELD_FILTERS, GeneratedBackground, Graphics, INFINITO, JudgmentWords, Level,
+    OpponentFields, PadBindings, Palette, ParamValue, ReducedMotion, RoomAhead, SONG_END_FADES,
+    START_COUNTDOWNS, ScoreDisplay, Settings, SongEnding, SoundOutput, SoundOutputs, StageResults,
+    VideoMode, slider_to_volume, volume_to_slider,
 };
+use crate::state::sound_check;
 use ddi_l10n::UiText;
 use ddi_l10n::msg::{common, options as m};
 use ddi_library::announcer::pool::{self, LanguageChoice, Offered};
@@ -85,6 +87,20 @@ impl SystemMotion {
     pub fn reduces(self) -> bool {
         self == SystemMotion::Known(true)
     }
+}
+
+/// The sound output's row.
+pub const SOUND_OUTPUT: &str = "sound_output";
+
+/// One of the sound outputs' row's choices
+/// ([`OptionsModel::output_choices`]).
+#[derive(Clone, Debug, PartialEq)]
+pub struct OutputChoice {
+    /// `None`: the system's default.
+    pub output: Option<SoundOutput>,
+    pub label: String,
+    /// Under its name on its tile, and on the row's card where chosen.
+    pub note: String,
 }
 
 /// What the shell knows.
@@ -162,6 +178,10 @@ pub struct World {
     pub sections: Vec<OptionSection>,
     /// The system's reduced motion (round PX-M).
     pub system_motion: SystemMotion,
+    /// The computer's sound outputs (desktop), listed on a thread as
+    /// Settings opens and as their row's choices do; none before they
+    /// were listed once: an output chosen is not said to be missing then.
+    pub outputs: Option<SoundOutputs>,
     /// Counts its copies ([`WORLD_COPIES`]), for the tests that count them.
     #[cfg(test)]
     pub(crate) copies: WorldCopies,
@@ -214,6 +234,7 @@ impl World {
             twitch,
             sections,
             system_motion,
+            outputs,
             #[cfg(test)]
                 copies: _,
         } = self;
@@ -242,6 +263,7 @@ impl World {
             && *privacy_signal == o.privacy_signal
             && *twitch == o.twitch
             && *system_motion == o.system_motion
+            && *outputs == o.outputs
             && *sections == o.sections
     }
 
@@ -1719,7 +1741,12 @@ impl OptionsModel {
             ("audio", &s.audio_profiles, audio),
             ("display", &s.display_profiles, display),
         ] {
+            let known: Vec<usize> = sound_check::devices(list).map(|(i, _)| i).collect();
             for (i, p) in list.iter().enumerate() {
+                let marked = matches!(mark, DeviceMark::Now(n) | DeviceMark::Last(n) if n == i);
+                if !marked && !known.contains(&i) {
+                    continue;
+                }
                 let kept = if p.calibrated {
                     m::profile_calibrated()
                 } else {
@@ -1790,7 +1817,65 @@ impl OptionsModel {
             m::mine_sound_description(),
         ));
         v.extend(self.announcer_rows());
+        // Desktop's alone: a browser plays where the system says.
+        if self.world.platform == Platform::Desktop {
+            let choices = self.output_choices();
+            let at = choices
+                .iter()
+                .position(|c| c.output.as_ref().map(|o| &o.id) == s.sound_output.as_ref().map(|o| &o.id))
+                .unwrap_or(0);
+            let note = choices[at].note.clone();
+            let mut output = row(
+                SOUND_OUTPUT,
+                m::sound_output(),
+                OptionKind::Choices(choices.into_iter().map(|c| c.label).collect()),
+                at,
+                m::sound_output_description(),
+            );
+            output.note = note;
+            v.push(output);
+        }
         part("Sound", v)
+    }
+
+    /// The sound outputs [`SOUND_OUTPUT`]'s row offers, in its order: the
+    /// system's default (with the name of the one it is now), those
+    /// listed, and the one chosen where it is not among them (said to be
+    /// missing once they were listed). Outputs of one name are told apart
+    /// by a number, the second one 2, in their ids' order, so that the
+    /// system listing them in another order changes no name. ALSA's own
+    /// name for one is under it, but while it is missing.
+    pub fn output_choices(&self) -> Vec<OutputChoice> {
+        let listed = self.world.outputs.as_ref();
+        let list = listed.map_or(&[][..], |l| &l.list);
+        let default = listed.and_then(|l| l.default.as_deref());
+        let chosen = self.settings.sound_output.as_ref();
+        let missing = chosen.filter(|c| list.iter().all(|o| o.id != c.id));
+        let all: Vec<&SoundOutput> = list.iter().chain(missing).collect();
+        let label = |o: &SoundOutput| -> String {
+            let before = all.iter().filter(|a| a.name == o.name && a.id < o.id).count();
+            if before == 0 {
+                UiText::data(&o.name).into()
+            } else {
+                m::sound_output_numbered(o.name.as_str(), before + 1).into()
+            }
+        };
+        let system = OutputChoice {
+            output: None,
+            label: m::sound_output_default().into(),
+            note: default.map_or_else(String::new, |d| UiText::data(d).into()),
+        };
+        let outputs = all.iter().map(|&o| OutputChoice {
+            output: Some(o.clone()),
+            label: label(o),
+            note: if listed.is_some() && missing.is_some_and(|m| m.id == o.id) {
+                m::sound_output_missing().into()
+            } else {
+                o.alsa_name()
+                    .map_or_else(String::new, |n| UiText::data(n).into())
+            },
+        });
+        std::iter::once(system).chain(outputs).collect()
     }
 
     /// The announcer, its volume, and removing it (the web's, imported).
@@ -3341,6 +3426,11 @@ impl OptionsModel {
             "volume" => s.volume = slider_to_volume(i as f32 / 100.0),
             "assist_clap" => s.assist_clap = on,
             "mine_sound" => s.mine_sound = on,
+            SOUND_OUTPUT => {
+                if let Some(c) = self.output_choices().into_iter().nth(i) {
+                    self.settings.sound_output = c.output;
+                }
+            }
             "announcer" => {
                 if let Some((k, _)) = self.world.announcers.get(i) {
                     // A voice chosen over a stored Off: its lines still
@@ -3697,7 +3787,7 @@ impl OptionsModel {
                         if let Ok(n) = n.parse::<usize>()
                             && n < list.len()
                         {
-                            list.remove(n);
+                            sound_check::forget(list, n);
                         }
                         Act::Done
                     }
@@ -3932,6 +4022,9 @@ impl OptionsModel {
                     self.settings.song_offsets = offsets;
                 }
                 self.bind_layout = Layout::dance_single();
+                // In effect at once, as at a launch; the notice below is
+                // in the language gone back to.
+                self.settings.choose_language();
             }
             Reset::Songs => {
                 self.settings
@@ -4558,20 +4651,24 @@ impl DeviceMark {
 /// else from what its id says (a profile kept before), else its
 /// description as stored (data).
 pub(crate) fn device_name(p: &crate::state::settings::OffsetProfile) -> UiText {
+    use ddi_platform::DeviceFacts;
+    (p.facts.clone().and_then(facts_name))
+        .or_else(|| DeviceFacts::from_id(&p.id).and_then(facts_name))
+        .unwrap_or_else(|| UiText::data(&p.label))
+}
+
+/// A device by what its fingerprint says of it (`None`: a description
+/// alone).
+pub(crate) fn facts_name(facts: ddi_platform::DeviceFacts) -> Option<UiText> {
     use ddi_l10n::msg::devices as d;
     use ddi_platform::{AudioLink, DeviceFacts};
-    let facts = p
-        .facts
-        .clone()
-        .filter(|f| !matches!(f, DeviceFacts::Described(_)))
-        .or_else(|| DeviceFacts::from_id(&p.id));
-    match facts {
-        Some(DeviceFacts::Audio {
+    Some(match facts {
+        DeviceFacts::Audio {
             name,
             rate,
             latency_ms,
             link,
-        }) => {
+        } => {
             let khz = f64::from(rate) / 1000.0;
             match name {
                 // The device's own name, as the system gives it.
@@ -4588,13 +4685,13 @@ pub(crate) fn device_name(p: &crate::state::settings::OffsetProfile) -> UiText {
                 ),
             }
         }
-        Some(DeviceFacts::Display {
+        DeviceFacts::Display {
             name,
             width,
             height,
             scale_percent,
             refresh_hz,
-        }) => {
+        } => {
             // Sizes as strings: a pixel count is never grouped (1,920).
             let (w, h) = (width.to_string(), height.to_string());
             let scale = f64::from(scale_percent) / 100.0;
@@ -4604,8 +4701,8 @@ pub(crate) fn device_name(p: &crate::state::settings::OffsetProfile) -> UiText {
                 (None, None) => d::display(w, h, scale),
             }
         }
-        Some(DeviceFacts::Described(_)) | None => UiText::data(&p.label),
-    }
+        DeviceFacts::Described(_) => return None,
+    })
 }
 
 const SPEED_SOURCES: [Labeled<SpeedSource>; 2] = [
@@ -4942,6 +5039,7 @@ mod tests {
             facts: None,
             offset: 0.0,
             calibrated: false,
+            asked: None,
             last_seen: 0.0,
         };
         let profiles = [
@@ -5580,6 +5678,160 @@ mod tests {
         assert_eq!(m.settings.announcer.as_deref(), Some("ddr 1st mix"));
         m.reset(&Reset::Songs);
         assert_eq!(m.settings.announcer.as_deref(), Some(BUILT_IN_ANNOUNCER));
+    }
+
+    /// The outputs listed in `m`'s world, to change.
+    fn listed(m: &mut OptionsModel) -> &mut Vec<SoundOutput> {
+        &mut m.world.outputs.as_mut().expect("listed").list
+    }
+
+    /// Desktop's sound output row: the system's default (with the name of
+    /// the one it is), each output listed, the one chosen kept by its id
+    /// and said to be missing where it is.
+    #[test]
+    fn the_sound_output_is_chosen_from_those_listed() {
+        let row = |m: &OptionsModel| {
+            let rows = m.data_at(Level::Advanced);
+            let row = rows.sections.iter().flat_map(|s| &s.options).find(|o| o.id == SOUND_OUTPUT);
+            row.cloned()
+        };
+        let mut m = model();
+        m.world.outputs = Some(super::super::options_levels::tests::outputs());
+        // The web keeps the value and shows no row.
+        assert_eq!(row(&m), None);
+        m.world.platform = Platform::Desktop;
+        let first = row(&m).unwrap();
+        assert_eq!(first.level, Level::Advanced);
+        // Two of one name told apart, in their ids' order.
+        assert_eq!(first.values(), ["System default", "Speakers", "USB Audio (2)", "USB Audio"]);
+        assert_eq!((first.index, first.note.as_str(), first.changed()), (0, "Speakers", false));
+        // Never at Basic.
+        let basic = m.data_at(Level::Basic);
+        assert!(!basic.sections.iter().flat_map(|s| &s.options).any(|o| o.id == SOUND_OUTPUT));
+
+        assert_eq!(m.change(SOUND_OUTPUT, 3), Some(Effect::Plain));
+        let chosen = SoundOutput {
+            id: "test:usb-a".into(),
+            name: "USB Audio".into(),
+        };
+        assert_eq!(m.settings.sound_output.as_ref(), Some(&chosen));
+        assert_eq!(Settings::load().sound_output.as_ref(), Some(&chosen));
+        let at = row(&m).unwrap();
+        assert_eq!((at.index, at.note.as_str(), at.changed()), (3, "", true));
+        // Listed in another order: the same one, by the same names.
+        listed(&mut m).reverse();
+        let at = row(&m).unwrap();
+        assert_eq!(at.values(), ["System default", "USB Audio", "USB Audio (2)", "Speakers"]);
+        assert_eq!(at.index, 1);
+        // Gone: kept, last, and said to be missing; its twin is not taken
+        // for it.
+        listed(&mut m).retain(|o| o.id != chosen.id);
+        let gone = row(&m).unwrap();
+        assert_eq!(gone.values(), ["System default", "USB Audio (2)", "Speakers", "USB Audio"]);
+        assert_eq!((gone.index, gone.note.as_str()), (3, "Not connected"));
+        assert_eq!(m.change(SOUND_OUTPUT, 3), None);
+        assert_eq!(m.change(SOUND_OUTPUT, 9), None);
+        assert_eq!(m.settings.sound_output.as_ref(), Some(&chosen));
+        // Not listed yet (or listing fails): not said to be missing.
+        m.world.outputs = None;
+        let before = row(&m).unwrap();
+        assert_eq!(before.values(), ["System default", "USB Audio"]);
+        assert_eq!((before.index, before.note.as_str()), (1, ""));
+
+        assert_eq!(m.change(SOUND_OUTPUT, 0), Some(Effect::Plain));
+        assert_eq!(m.settings.sound_output, None);
+        assert_eq!(row(&m).unwrap().note, "");
+        // The section's Reset, the settings' reset.
+        m.world.outputs = Some(super::super::options_levels::tests::outputs());
+        for reset in [Reset::Advanced("Sound".into()), Reset::Settings] {
+            m.settings.level = Level::Advanced;
+            m.change(SOUND_OUTPUT, 1);
+            assert!(m.settings.sound_output.is_some());
+            m.reset(&reset);
+            assert_eq!(m.settings.sound_output, None, "{reset:?}");
+        }
+    }
+
+    /// Linux's ALSA lists one card once for each way of opening it: each
+    /// by the card's name, ALSA's own name for it under it, on the row and
+    /// on its tile; "Not connected" there instead while it is missing.
+    #[test]
+    fn alsa_s_ways_of_opening_a_card_are_told_apart_under_its_name() {
+        use super::super::options_choosers::words;
+        const CARD: &str = "HDA Intel PCH, ALC1220 Analog";
+        let alsa = |id: &str| SoundOutput {
+            id: format!("alsa:{id}"),
+            name: CARD.into(),
+        };
+        let mut m = model();
+        m.settings.level = Level::Advanced;
+        m.world.platform = Platform::Desktop;
+        m.world.outputs = Some(SoundOutputs {
+            default: Some("Default Audio Device".into()),
+            list: vec![
+                alsa("sysdefault:CARD=PCH"),
+                alsa("dmix:CARD=PCH,DEV=0"),
+                alsa("usbstream:CARD=PCH"),
+            ],
+        });
+        let tiles = |m: &OptionsModel| -> Vec<(String, String)> {
+            let spec = words(m, SOUND_OUTPUT).unwrap();
+            spec.tiles
+                .iter()
+                .map(|t| (t.label.clone(), t.note.clone()))
+                .collect()
+        };
+        let said = |label: &str, note: &str| (label.to_string(), note.to_string());
+        let second = format!("{CARD} (2)");
+        let third = format!("{CARD} (3)");
+        let mut all = vec![
+            said("System default", "Default Audio Device"),
+            said(&second, "sysdefault:CARD=PCH"),
+            said(CARD, "dmix:CARD=PCH,DEV=0"),
+            said(&third, "usbstream:CARD=PCH"),
+        ];
+        assert_eq!(tiles(&m), all);
+        assert_eq!(m.change(SOUND_OUTPUT, 3), Some(Effect::Plain));
+        let note = |m: &OptionsModel| find(&m.data(), SOUND_OUTPUT).note.clone();
+        assert_eq!(note(&m), "usbstream:CARD=PCH");
+        // Stored as ever: its id and its name.
+        let stored = serde_json::to_value(&m.settings).unwrap()["sound_output"].clone();
+        assert_eq!(
+            stored,
+            serde_json::json!({ "id": "alsa:usbstream:CARD=PCH", "name": CARD })
+        );
+        listed(&mut m).pop();
+        all[3].1 = "Not connected".into();
+        assert_eq!(tiles(&m), all);
+        assert_eq!(note(&m), "Not connected");
+    }
+
+    /// Its choices open as tiles, every one however many, with what each
+    /// says under its name.
+    #[test]
+    fn every_sound_output_has_a_tile() {
+        use super::super::options_choosers::{WORDS_MOST, words};
+        let mut m = model();
+        m.world.platform = Platform::Desktop;
+        let output = |i: usize| SoundOutput {
+            id: format!("test:{i}"),
+            name: format!("Output {i}"),
+        };
+        m.world.outputs = Some(SoundOutputs {
+            default: Some("Output 7".into()),
+            list: (0..WORDS_MOST + 20).map(output).collect(),
+        });
+        m.settings.sound_output = Some(SoundOutput {
+            id: "test:gone".into(),
+            name: "Gone".into(),
+        });
+        let spec = words(&m, SOUND_OUTPUT).unwrap();
+        assert_eq!(spec.tiles.len(), WORDS_MOST + 22);
+        let said = |i: usize| (spec.tiles[i].label.as_str(), spec.tiles[i].note.as_str());
+        assert_eq!(said(0), ("System default", "Output 7"));
+        assert_eq!(said(1), ("Output 0", ""));
+        assert_eq!(said(WORDS_MOST + 21), ("Gone", "Not connected"));
+        assert_eq!(spec.groups[0].chosen, WORDS_MOST + 21);
     }
 
     #[test]

@@ -175,12 +175,26 @@ impl PagePage {
         };
         let mut ui = crate::ui_host::theme_ui();
         if which == Which::Start {
+            let host = self.host.clone();
             ui.push(
                 ddi_ui::screens::start::StartScreen::new(
                     theme.env().clone(),
                     false,
-                    Rc::new(|choice, cx| {
+                    Rc::new(move |choice, cx| {
                         use ddi_ui::screens::start::Choice;
+                        use ddi_ui::state::sound_check::Next;
+                        // The sound output's check first, where it may be
+                        // asked for: the menu leaves a moment later.
+                        let next = match choice {
+                            Choice::Singleplayer => Some(Next::Songs),
+                            Choice::Multiplayer => Some(Next::Multiplayer),
+                            _ => None,
+                        };
+                        if let (Some(next), Some(host)) = (next, host.borrow().clone())
+                            && crate::sound_check::before(next, cx.in_gesture(), host)
+                        {
+                            return;
+                        }
                         let route = match choice {
                             Choice::Multiplayer => Route::Multiplayer,
                             Choice::Singleplayer => {

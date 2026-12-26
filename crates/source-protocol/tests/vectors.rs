@@ -344,6 +344,66 @@ fn vectors() -> Value {
             },
             &[],
         ),
+        app(
+            "app hello that speaks the finer steps of a conversion (feature steps)",
+            AppMessage::Hello {
+                protocols: vec![1],
+                features: vec![FEATURE_MANAGED.into(), FEATURE_STEPS.into()],
+                app: AppInfo {
+                    version: "0.1.0".into(),
+                    language: "en".into(),
+                },
+                dirs: Dirs {
+                    cache: "/cache/plugins/example".into(),
+                    data: "/data/plugin-data/example".into(),
+                    store: None,
+                },
+            },
+        ),
+        plugin(
+            "progress: converting the songs' music (feature steps)",
+            PluginMessage::Progress {
+                op: 4,
+                step: Step::ConvertingMusic,
+                done: Some(2),
+                total: Some(5),
+                bytes: None,
+            },
+            &[],
+        ),
+        plugin(
+            "progress: working out the charts' timing (feature steps)",
+            PluginMessage::Progress {
+                op: 4,
+                step: Step::WorkingOutTiming,
+                done: None,
+                total: None,
+                bytes: None,
+            },
+            &[],
+        ),
+        plugin(
+            "progress: making the songs' pictures (feature steps)",
+            PluginMessage::Progress {
+                op: 4,
+                step: Step::MakingPictures,
+                done: Some(0),
+                total: Some(2),
+                bytes: None,
+            },
+            &[],
+        ),
+        plugin(
+            "progress: comparing the converted charts with the source's (feature steps)",
+            PluginMessage::Progress {
+                op: 4,
+                step: Step::ComparingCharts,
+                done: Some(3),
+                total: Some(8),
+                bytes: None,
+            },
+            &[],
+        ),
         refused("an empty stream ends cleanly", "plugin", &[], "end"),
         refused(
             "a cut length",

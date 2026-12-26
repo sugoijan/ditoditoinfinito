@@ -2,8 +2,11 @@
 //! since round DC): the attempt's code large in the theme's face, grouped
 //! as the browser's page asks for it, on a plate the width of its place;
 //! at its right end, small, Copy, or Copied for [`COPIED_FOR`] seconds
-//! once it was pressed (a click, a tap, Enter, a pad's confirm: the screen
-//! that shows it asks its shell to copy the code, `UiRequest::CopyText`).
+//! once the code is on the clipboard: pressed (a click, a tap, Enter, a
+//! pad's confirm), the screen that shows it asks its shell to copy the
+//! code (`UiRequest::CopyText`), and says what became of it on the
+//! shell's word ([`Copied`]): where the clipboard refused it, a sentence
+//! under the plate ([`refusal`]), the code still there to read and type.
 //! The sign-in dialog, the Twitch access trip's dialog
 //! ([`super::online_home::SignInDialog`]) and an invite's page
 //! ([`super::online`], through the page's [`super::page::Block::Code`])
@@ -11,10 +14,12 @@
 
 use ddi_actor::Actor;
 use ddi_l10n::UiText;
-use ddi_l10n::msg::room as m;
+use ddi_l10n::msg::{common, room as m};
 
 use super::Env;
 use crate::look::{self, Spec, call};
+use crate::message::Message;
+use crate::request::{Copying, UiRequest};
 
 /// How long the plate says the code was copied, in seconds.
 pub const COPIED_FOR: f64 = 2.0;
@@ -40,7 +45,13 @@ pub fn plate(env: &Env, name: &str, code: &str, copied: bool, [cx, cy]: [f32; 2]
     vec![plate, text, hint]
 }
 
-/// The plate's small words: Copy, or Copied a moment after a press.
+/// The sentence under the plate where the clipboard refused the code.
+pub fn refusal() -> UiText {
+    common::copy_refused()
+}
+
+/// The plate's small words: Copy, or Copied a moment after the code was
+/// copied.
 pub fn words(copied: bool) -> UiText {
     if copied {
         m::sign_in_code_copied()
@@ -49,27 +60,64 @@ pub fn words(copied: bool) -> UiText {
     }
 }
 
-/// When the code was last copied (a screen's clock), so that its plate
-/// says Copied for [`COPIED_FOR`] seconds.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct Copied(Option<f64>);
+/// What the shell said of a code's copy.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Said {
+    /// On the clipboard, since this time on a screen's clock.
+    Copied(f64),
+    Refused,
+}
+
+/// What became of the code's last copy, on the shell's word alone: its
+/// plate says Copied for [`COPIED_FOR`] seconds once the code is on the
+/// clipboard, and [`refusal`] is said under it where the clipboard
+/// refused the code, until another press.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Copied {
+    copying: Copying,
+    said: Option<Said>,
+}
 
 impl Copied {
     /// Whether the plate says Copied now.
     pub fn shown(&self) -> bool {
-        self.0.is_some()
+        matches!(self.said, Some(Said::Copied(_)))
     }
 
-    /// Pressed at `now`: its moment begun (again); whether the words
-    /// changed (they had said Copy).
-    pub fn press(&mut self, now: f64) -> bool {
-        self.0.replace(now).is_none()
+    /// Whether [`refusal`] is said now.
+    pub fn refused(&self) -> bool {
+        self.said == Some(Said::Refused)
     }
 
-    /// Its moment over at `now`: Copy again; whether the words changed.
+    /// The plate pressed: what to ask of the shell for `code`. A refusal
+    /// said of the press before goes; Copied stays its moment (the code
+    /// is on the clipboard).
+    pub fn press(&mut self, code: String) -> UiRequest {
+        if self.refused() {
+            self.said = None;
+        }
+        self.copying.ask(code)
+    }
+
+    /// A message heard at `now`: whether it was the shell's word on the
+    /// last press ([`Copying::answered`]).
+    pub fn heard(&mut self, message: &Message, now: f64) -> bool {
+        let Some(copied) = self.copying.answered(message) else {
+            return false;
+        };
+        self.said = Some(if copied {
+            Said::Copied(now)
+        } else {
+            Said::Refused
+        });
+        true
+    }
+
+    /// Copied's moment over at `now`: Copy again; whether the words
+    /// changed.
     pub fn expire(&mut self, now: f64) -> bool {
-        if self.0.is_some_and(|t| now - t >= COPIED_FOR) {
-            self.0 = None;
+        if matches!(self.said, Some(Said::Copied(t)) if now - t >= COPIED_FOR) {
+            self.said = None;
             return true;
         }
         false
@@ -79,16 +127,52 @@ impl Copied {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::request::copy_answer;
+
+    fn number(r: &UiRequest) -> Option<u32> {
+        match r {
+            UiRequest::CopyText(_, n) => *n,
+            _ => None,
+        }
+    }
+
+    /// The plate pressed: its request's number.
+    fn press(c: &mut Copied) -> Option<u32> {
+        let asked = c.press("K7M-X3Q".into());
+        assert!(matches!(&asked, UiRequest::CopyText(t, Some(_)) if t == "K7M-X3Q"));
+        number(&asked)
+    }
 
     #[test]
-    fn copied_lasts_its_moment_and_a_press_begins_it_again() {
+    fn copied_lasts_its_moment_from_the_answer_and_another_begins_it_again() {
         let mut c = Copied::default();
-        assert!(!c.shown());
-        assert!(c.press(1.0));
-        assert!(!c.press(2.5), "already said");
+        let first = press(&mut c);
+        assert!(!c.shown() && !c.refused(), "not said yet");
+        assert!(c.heard(&copy_answer(true, first), 1.0));
+        assert!(c.shown());
+        let second = press(&mut c);
+        assert!(c.shown(), "still on the clipboard");
+        assert!(c.heard(&copy_answer(true, second), 2.5));
         assert!(!c.expire(4.4));
         assert!(c.shown());
         assert!(c.expire(4.5));
         assert!(!c.shown() && !c.expire(9.0));
+    }
+
+    #[test]
+    fn a_refusal_is_said_until_another_press() {
+        let mut c = Copied::default();
+        let first = press(&mut c);
+        let second = press(&mut c);
+        assert!(
+            !c.heard(&copy_answer(true, first), 1.0),
+            "an earlier press's"
+        );
+        assert!(!c.shown() && !c.refused());
+        assert!(c.heard(&copy_answer(false, second), 1.0));
+        assert!(c.refused() && !c.shown());
+        assert!(!c.expire(60.0) && c.refused());
+        press(&mut c);
+        assert!(!c.refused());
     }
 }

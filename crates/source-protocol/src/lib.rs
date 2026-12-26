@@ -49,6 +49,14 @@ pub const VERSIONS: &[u32] = &[VERSION];
 /// its own.
 pub const FEATURE_MANAGED: &str = "managed";
 
+/// Finer steps of a conversion ([`Step::ConvertingMusic`],
+/// [`Step::WorkingOutTiming`], [`Step::MakingPictures`],
+/// [`Step::ComparingCharts`]), a minor addition to version 1. The app's
+/// Hello names it where the app speaks it; a plugin tells an app that does
+/// not the step each is part of ([`Step::for_game`]), and need not name it
+/// in its own.
+pub const FEATURE_STEPS: &str = "steps";
+
 /// The minor additions to version 1 this crate speaks (the app's Hello
 /// names them).
-pub const FEATURES: &[&str] = &[FEATURE_MANAGED];
+pub const FEATURES: &[&str] = &[FEATURE_MANAGED, FEATURE_STEPS];

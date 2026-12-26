@@ -2140,8 +2140,9 @@ impl<L: SkinLoad> Stills<L> {
     /// One that would ask for what is not here yet (the music a generated
     /// background is drawn on, the song's picture a scene shows: read or
     /// fetched for a chooser that shows them, never for one not opened) is
-    /// passed over. A skin other than the one the stills' preview holds
-    /// is readied only once that one is let go.
+    /// passed over. The skin the stills' preview holds stays on it until
+    /// the still's own is put on, which finds its textures there where
+    /// they are the same (`Renderer::install_noteskin`).
     fn take_ahead(&mut self) -> bool {
         if !self.ahead_open {
             return false;
@@ -2159,16 +2160,7 @@ impl<L: SkinLoad> Stills<L> {
         }
         let (music, picture) = (self.music().is_some(), self.picture().is_some());
         let may = |j: &Job| (music || !j.wants_music()) && (picture || !j.wants_picture());
-        if !self.queue.pull_ahead(may) {
-            return false;
-        }
-        let want = self.queue.jobs.iter().find(|j| !j.part && j.ahead).map(|j| j.want.clone());
-        let other = |w: &SkinWant| want.as_ref().is_some_and(|want| w != want);
-        let needs_skin = self.queue.jobs.front().is_some_and(|j| j.compose.is_none() && !matches!(j.draws, Draws::Generated(..)));
-        if needs_skin && self.skin.shown().is_some_and(|(w, _)| other(w)) {
-            self.let_go_skin();
-        }
-        true
+        self.queue.pull_ahead(may)
     }
 
     /// This frame's turn of drawing ahead (round PL; code review 4): a
@@ -4153,6 +4145,25 @@ mod tests {
         assert!(s.queue.shown_pending());
         s.set_play(true);
         assert!(s.skin_kept(), "a screen's own still keeps its skin");
+    }
+
+    /// A still drawn ahead in another skin than the one before: that one
+    /// stays on the stills' preview until its own is put on, which finds
+    /// its textures there where they are the same.
+    #[test]
+    fn the_skin_before_stays_until_the_next_is_put_on() {
+        let mut s = readied(&Settings::default());
+        let mut job = jobs_of(&pictures("chooser-still/row", 1, 0)).remove(0);
+        job.want.key = Some("bundled:Delta".into());
+        assert!(s.skin.shown().is_some_and(|(w, _)| *w != job.want));
+        s.queue.set_ahead(vec![job]);
+        s.set_ahead_open(true);
+        assert!(s.take_ahead());
+        assert!(s.queue.next().is_some_and(|j| j.ahead));
+        assert!(
+            s.skin_kept() && !s.release,
+            "there until the next is put on"
+        );
     }
 
     /// Round S6A (simplification 3): a skin still being put on the

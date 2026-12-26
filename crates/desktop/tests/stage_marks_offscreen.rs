@@ -1,20 +1,20 @@
 //! Round A1's pictures of the local player's own battle marks on a
 //! battle stage's results, offscreen on this machine's GPU in the game's
-//! theme: both looks (chips and icons), with no mark, one and all four,
-//! on the Stage and Stats tabs, at 1280×720, a phone held upright
+//! theme: with no mark, one and all four, on the Stage and Stats tabs, at 1280×720, a phone held upright
 //! (390×844) and sideways (844×390), with 4 and 11 players; Combined's
-//! one table and Japanese at 1280×720; the icons with their names shown
-//! (the focus walk on them). Checked by the debug state; without a GPU
-//! adapter (CI) only the pictures are skipped.
+//! one table at 1280×720; in Japanese at each size, and with
+//! their names shown (the focus walk on them); these named ones at a
+//! screen's own density too (2 on the desktop, 3 on a phone), with a short
+//! name and with one that leaves the icons no room after it. Checked by the
+//! debug state; without a GPU adapter (CI) only the pictures are skipped.
 //!
-//! `DDI_OFFSCREEN_PPM=<dir>` keeps them, named so the two looks of a case
-//! sort together: `<players>-<marks>-<w>x<h>-<lang>-<mode>-<n><tab>-<look>.png`.
+//! `DDI_OFFSCREEN_PPM=<dir>` keeps them:
+//! `<players>-<marks>-<w>x<h>-<lang>-<mode>-<n><tab>.png`.
 
 mod common;
 use common::stage::{self, How, room, view};
 use ddi_library::announcer::BattleMark;
-use ddi_ui::Ui;
-use ddi_ui::screens::results::{MarksLook, StageView, picture_marks_as};
+use ddi_ui::screens::results::StageView;
 use ddi_ui::state::room::{SharedRoom, StageOrder};
 
 /// `players` (with the player) in a match of three, its first stage
@@ -43,23 +43,9 @@ fn marks_tag(marks: &[BattleMark]) -> String {
     format!("m{}", marks.len())
 }
 
-/// The results of `room`'s `stage` at `size` in `lang`, in `look`, at
-/// rest on its first tab (after the keys' Left).
-fn opened(
-    room: &SharedRoom,
-    stage: &StageOrder,
-    size: [u32; 2],
-    lang: &str,
-    look: MarksLook,
-) -> (Ui, ddi_ui::screens::Env) {
-    picture_marks_as(Some(look));
-    stage::opened(room, stage, size, lang, false)
-}
-
 /// The tabs the marks show on pictured (Stage and Stats; Combined has no
-/// Stage tab: its one table is the Standings'), in `look`; the debug
-/// state at the end.
-#[allow(clippy::too_many_arguments)]
+/// Stage tab: its one table is the Standings'); the debug state at the
+/// end.
 fn pictures_of(
     pictures: &mut common::gpu::Pictures,
     (room, stage): &(SharedRoom, StageOrder),
@@ -68,10 +54,8 @@ fn pictures_of(
     size: [u32; 2],
     lang: &str,
     mode: &str,
-    look: MarksLook,
 ) -> StageView {
-    let (mut ui, env) = opened(room, stage, size, lang, look);
-    let look_tag = format!("{look:?}").to_lowercase();
+    let (mut ui, env) = stage::opened(room, stage, size, lang, false);
     let tag = format!(
         "p{players:02}-{}-{}x{}-{lang}-{mode}",
         marks_tag(marks),
@@ -90,7 +74,7 @@ fn pictures_of(
             continue;
         }
         stage::show_tab(&mut ui, &env, n, size, &tag);
-        pictures.shot(&mut ui, size, &format!("{tag}-{n}{tab}-{look_tag}.png"));
+        pictures.shot(&mut ui, size, &format!("{tag}-{n}{tab}.png"));
     }
     view(&env)
 }
@@ -100,8 +84,23 @@ fn named_icons(
     pictures: &mut common::gpu::Pictures,
     (room, stage): &(SharedRoom, StageOrder),
     size: [u32; 2],
+    lang: &str,
+    (density, tag): (u32, &str),
 ) {
-    let (mut ui, env) = opened(room, stage, size, "en", MarksLook::Icons);
+    let (mut ui, env) = stage::opened(room, stage, size, lang, false);
+    ui.handle(ddi_ui::UiEvent::Resize {
+        size: size.map(|v| v as f32),
+        ratio: density as f32,
+    });
+    common::ui::frames(&mut ui, 0.5);
+    let shot = size.map(|v| v * density);
+    let rest = format!(
+        "p04-m4-{}x{}-{lang}-1split-0stage{tag}.png",
+        size[0], size[1]
+    );
+    if density > 1 {
+        pictures.shot(&mut ui, shot, &rest);
+    }
     assert_eq!(serde_json::to_value(view(&env).tab).unwrap(), "stage");
     for _ in 0..20 {
         if ui.focused() == Some("Marks") {
@@ -122,19 +121,18 @@ fn named_icons(
     assert_eq!(ui.focused(), Some("Marks"), "{size:?}");
     common::ui::frames(&mut ui, 0.3);
     let name = format!(
-        "p04-m4-{}x{}-en-1split-0stage-icons-named.png",
+        "p04-m4-{}x{}-{lang}-1split-0stage{tag}-named.png",
         size[0], size[1]
     );
-    pictures.shot(&mut ui, size, &name);
+    pictures.shot(&mut ui, shot, &name);
 }
 
 #[test]
-fn the_player_s_marks_pictured_in_both_looks() {
+fn the_player_s_marks_pictured() {
     use ddi_ui::state::settings::{Settings, StageResults};
     let mut pictures = common::gpu::Pictures::new();
     let sizes = [[1280u32, 720u32], [390, 844], [844, 390]];
     let sets: [&[BattleMark]; 3] = [&[], &[BattleMark::Knockout], &BattleMark::ALL];
-    let looks = [MarksLook::Chips, MarksLook::Icons];
     let set_mode = |combined: bool| {
         let mut settings = Settings::load();
         settings.stage_results = if combined {
@@ -149,58 +147,48 @@ fn the_player_s_marks_pictured_in_both_looks() {
         for marks in sets {
             let c = case(players, marks);
             for size in sizes {
-                for look in looks {
-                    let v = pictures_of(
-                        &mut pictures,
-                        &c,
-                        players,
-                        marks,
-                        size,
-                        "en",
-                        "1split",
-                        look,
-                    );
-                    let names: Vec<&str> = marks.iter().map(|m| m.name()).collect();
-                    assert_eq!(v.marks, names);
-                    assert_eq!(v.marks_line.is_some(), !marks.is_empty());
-                    for row in &v.rows {
-                        assert_eq!(row.marks.is_empty(), !row.me || marks.is_empty());
-                    }
+                let v = pictures_of(&mut pictures, &c, players, marks, size, "en", "1split");
+                let names: Vec<&str> = marks.iter().map(|m| m.name()).collect();
+                assert_eq!(v.marks, names);
+                assert_eq!(v.marks_line.is_some(), !marks.is_empty());
+                for row in &v.rows {
+                    assert_eq!(row.marks.is_empty(), !row.me || marks.is_empty());
                 }
             }
         }
     }
     let all = case(4, &BattleMark::ALL);
-    for look in looks {
-        pictures_of(
-            &mut pictures,
-            &all,
-            4,
-            &BattleMark::ALL,
-            [1280, 720],
-            "ja",
-            "1split",
-            look,
-        );
+    for marks in [&sets[1], &sets[2]] {
+        let c = case(4, marks);
+        for size in sizes {
+            pictures_of(&mut pictures, &c, 4, marks, size, "ja", "1split");
+        }
     }
     for size in sizes {
-        named_icons(&mut pictures, &all, size);
+        for lang in ["en", "ja"] {
+            named_icons(&mut pictures, &all, size, lang, (1, ""));
+            let density = if size[0] == 1280 { 2 } else { 3 };
+            named_icons(&mut pictures, &all, size, lang, (density, "-dense"));
+            let long = match lang {
+                "ja" => "とても長い名前のプレイヤーです",
+                _ => "Saltglass Rook of the Juniper Drift Society",
+            };
+            all.0.borrow_mut().set_own_name(Some(long.into()));
+            named_icons(&mut pictures, &all, size, lang, (density, "-dense-long"));
+            all.0.borrow_mut().set_own_name(None);
+        }
     }
     set_mode(true);
-    for look in looks {
-        let v = pictures_of(
-            &mut pictures,
-            &all,
-            4,
-            &BattleMark::ALL,
-            [1280, 720],
-            "en",
-            "2combined",
-            look,
-        );
-        assert!(!v.split);
-    }
+    let v = pictures_of(
+        &mut pictures,
+        &all,
+        4,
+        &BattleMark::ALL,
+        [1280, 720],
+        "en",
+        "2combined",
+    );
+    assert!(!v.split);
     set_mode(false);
-    picture_marks_as(None);
     assert!(ddi_l10n::set_language("en"));
 }

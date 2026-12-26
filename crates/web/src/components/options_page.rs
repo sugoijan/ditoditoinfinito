@@ -836,6 +836,8 @@ impl OptionsPlatform for Web {
         if let Some(f) = self.0.field.borrow().as_ref() {
             *f.borrow_mut() = Some(model.preview_settings());
         }
+        // The log's level, which a reset changes too.
+        crate::logging::follow(&model.settings);
     }
 
     fn motion(&self, _model: &OptionsModel) {

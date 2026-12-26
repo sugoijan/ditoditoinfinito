@@ -769,6 +769,52 @@ fn resets_ask_first() {
     assert!(r.logged("remove Songs"));
 }
 
+/// A reset of the settings is in effect at once, as a launch would have
+/// it: the language (the notice and the screen in it), Basic's words, the
+/// judgment words, the chart ratings and whether the player's level is
+/// asked for.
+#[test]
+fn a_reset_of_the_settings_is_in_effect_at_once() {
+    use crate::state::expected::level;
+    use crate::state::ratings::{Source, source};
+    use crate::state::settings::{AnnouncerRemarks, ChartRatings, JudgmentWords};
+    use ddi_l10n::judgments::words;
+    for row in ["reset.settings", "reset.everything"] {
+        let settings = Settings {
+            level: Level::Advanced,
+            language: Some("ja".into()),
+            judgment_words: JudgmentWords::Game,
+            chart_ratings: ChartRatings::Msd,
+            announcer_remarks: AnnouncerRemarks::Hybrid,
+            ..Settings::default()
+        };
+        settings.choose_language();
+        let mut r = rig_stored([1280.0, 720.0], DESIGN, settings, None);
+        r.h.key("Enter", "Enter");
+        r.h.run(0.3);
+        r.section("General");
+        r.row(row);
+        assert_eq!(ddi_l10n::current().tag, "ja");
+        assert_eq!((source(), level::wanted()), (Source::Msd, true));
+        assert_eq!(words(), JudgmentWords::Game.words());
+        r.h.key("Enter", "Enter");
+        r.h.run(0.2);
+        r.h.tap(PointerKind::Mouse, "Confirm");
+        r.h.run(0.3);
+        assert_eq!(stored(), Settings::default(), "{row}");
+        assert_eq!(ddi_l10n::current().tag, "en", "{row}");
+        assert_eq!((source(), level::wanted()), (Source::Estimate, false), "{row}");
+        assert_eq!(words(), JudgmentWords::English.words(), "{row}");
+        assert!(!ddi_l10n::advanced(), "{row}");
+        if row == "reset.settings" {
+            assert_eq!(r.state.borrow().notice, "Settings reset.");
+        }
+        // The screen under the dialog too.
+        let texts = r.h.texts().join(" ");
+        assert!(texts.contains("Reset") && !texts.contains("リセット"), "{row}: {texts}");
+    }
+}
+
 #[test]
 fn rows_scroll_to_the_focused_one_and_by_wheel_and_drag() {
     let mut r = rig([1280.0, 720.0], DESIGN);
@@ -1791,9 +1837,10 @@ fn the_shares_dialog_lists_copies_and_deletes() {
     rig.h.tap(PointerKind::Mouse, "Copy");
     assert!(
         rig.h
-            .requested(|r| matches!(r, UiRequest::CopyText(t) if t == "https://w/#/s/abc12345"))
+            .requested(|r| matches!(r, UiRequest::CopyText(t, _) if t == "https://w/#/s/abc12345"))
             > 0
     );
+    rig.h.assert_only_a_refused_copy_is_said();
     // Delete asks twice; the platform deletes and lists again.
     rig.h.tap(PointerKind::Mouse, "Delete");
     rig.h.run(0.1);
@@ -2374,6 +2421,63 @@ fn stills_of(id: &str, reduced: bool) -> super::chooser::Stills {
         .expect("stills asked for")
 }
 
+/// Round SM3: on a phone held sideways every chooser's tile fits the
+/// chooser's room with the outline around it (a note of two lines and more
+/// took the outline's bottom off), and says all its words that the spec's
+/// lines have room for; each reached by keys, in both languages.
+#[test]
+fn a_choosers_tiles_fit_a_phone_held_sideways() {
+    use super::chooser::{ChooserDialog, Host};
+    use super::options_choosers::Entry;
+    storage::install(Rc::new(MemoryStore::default()));
+    let size = [844.0, 390.0];
+    let model = OptionsModel::new(Settings::default(), World::default());
+    let mut choosers = 0;
+    for language in ["en", "ja"] {
+        assert!(ddi_l10n::set_language(language));
+        let ids: Vec<String> = (model.data_at(Level::Advanced).sections.iter())
+            .flat_map(|s| s.options.iter().map(|o| o.id.clone()))
+            .collect();
+        for id in ids {
+            let Some(Entry::Tiles(spec)) = super::options_choosers::entry(&model, &id) else {
+                continue;
+            };
+            let env = Env::new(Rc::new(Plain), Rc::new(|s: &str| s.to_string()));
+            let area = OptionsScreen::chooser_area_on(&env, size, 1.0, true);
+            let host = Host {
+                pick: Rc::new(|_, _, _| {}),
+                respec: Rc::new(|| None),
+                sound: None,
+                clock: None,
+            };
+            let mut h = Harness::new(super::COMPACT, size, 1.0, TextMode::Mirror);
+            let tiles = spec.tiles.len();
+            h.push(ChooserDialog::new(env, spec, area, host));
+            // It opens on the chosen tile: from the first one, every tile.
+            for _ in 1..tiles {
+                h.key("ArrowLeft", "ArrowLeft");
+            }
+            for i in 0..tiles {
+                h.run(0.2);
+                let tile = format!("Tile{i}");
+                assert_eq!(h.ui.focused(), Some(tile.as_str()), "{id}, {language}");
+                let [_, top, _, bottom] = h.ui.bounds_of(&tile, "Plate").unwrap();
+                let clip = h.actor("GridClip");
+                let (y, room) = (clip.current().pos[1], clip.clip.unwrap());
+                assert!(
+                    top >= y + room[1] + 6.0 && bottom <= y + room[3] - 6.0,
+                    "{id}, {tile}, {language}: {top} to {bottom} in {:?}",
+                    [y + room[1], y + room[3]]
+                );
+                h.key("ArrowRight", "ArrowRight");
+            }
+            choosers += 1;
+        }
+    }
+    assert!(ddi_l10n::set_language("en"));
+    assert!(choosers > 40, "{choosers}");
+}
+
 /// Round PX-M: an open Reduced motion chooser says what the system says
 /// as the shell tells it a change (the rows sent again): its first tile's
 /// words and its sentence follow, with nothing reopened.
@@ -2439,6 +2543,166 @@ fn an_open_reduced_motion_chooser_follows_the_system() {
         first(),
         Some(String::from(ddi_l10n::msg::options::reduced_motion_system_unknown()))
     );
+}
+
+/// The outputs a system lists, by their ids: `b` the speakers, `c` a
+/// display, any other a pair of headphones.
+fn outputs_of(ids: &[&str]) -> Option<crate::state::settings::SoundOutputs> {
+    let output = |&id: &&str| crate::state::settings::SoundOutput {
+        id: id.into(),
+        name: match id {
+            "b" => "Speakers",
+            "c" => "Display",
+            _ => "Headphones",
+        }
+        .into(),
+    };
+    Some(crate::state::settings::SoundOutputs {
+        default: Some("Speakers".into()),
+        list: ids.iter().map(output).collect(),
+    })
+}
+
+/// The open Sound output chooser as its list changes under it: the focus
+/// stays on the output it is on, told by its id (one of its name may take
+/// its name's number), and at its place where that one went; what is
+/// picked there is what it says.
+#[test]
+fn the_outputs_chooser_keeps_its_focus_on_its_output_as_the_list_changes() {
+    use super::chooser::{Area, ChooserDialog, Host};
+    use super::options::OPTIONS_CHANGED;
+    use super::options_choosers::Entry;
+    use super::options_model::SOUND_OUTPUT;
+    use crate::message::Message;
+    storage::install(Rc::new(MemoryStore::default()));
+    assert!(ddi_l10n::set_language("en"));
+    let world = World {
+        platform: super::data::Platform::Desktop,
+        outputs: outputs_of(&["b", "m", "n"]),
+        ..World::default()
+    };
+    let settings = Settings {
+        level: Level::Advanced,
+        ..Settings::default()
+    };
+    let model = Rc::new(RefCell::new(OptionsModel::new(settings, world)));
+    let fold: FoldFn = Rc::new(|s: &str| s.to_string());
+    let env = Env::new(Rc::new(Plain), fold);
+    let entry = |m: &Rc<RefCell<OptionsModel>>| {
+        let entry = super::options_choosers::entry(&m.borrow(), SOUND_OUTPUT);
+        match entry {
+            Some(Entry::Tiles(spec)) => Some(spec),
+            _ => None,
+        }
+    };
+    let (m, p) = (model.clone(), model.clone());
+    let host = Host {
+        pick: Rc::new(move |id, value, _| {
+            p.borrow_mut().change(id, value);
+        }),
+        respec: Rc::new(move || entry(&m)),
+        sound: None,
+        clock: None,
+    };
+    let area = Area {
+        screen: [1280.0, 720.0],
+        zoom: 1.0,
+        panel: [32.0, 80.0, 1216.0, 592.0],
+        upright: false,
+    };
+    let mut h = Harness::new(DESIGN, [1280.0, 720.0], 1.0, TextMode::Mirror);
+    let spec = entry(&model).expect("its chooser");
+    h.push(ChooserDialog::new(env.clone(), spec, area, host));
+    h.run(0.2);
+    let on = |h: &Harness| {
+        let state = env.state.borrow();
+        let c = state.chooser.as_ref().expect("open");
+        assert_eq!(h.ui.focused(), Some(&*format!("Tile{}", c.focus)));
+        (c.focus, c.tiles[c.focus].clone())
+    };
+    let tell = |h: &mut Harness, ids: &[&str]| {
+        model.borrow_mut().world.outputs = outputs_of(ids);
+        h.ui.broadcast(Message::new(OPTIONS_CHANGED));
+        h.run(0.2);
+    };
+    let at = |i: usize, name: &str| (i, name.to_string());
+    assert_eq!(on(&h), at(0, "System default"));
+    h.key("ArrowRight", "ArrowRight");
+    h.key("ArrowRight", "ArrowRight");
+    assert_eq!(on(&h), at(2, "Headphones"));
+    // One comes before it, and one of its name takes its name.
+    tell(&mut h, &["c", "b", "m", "n"]);
+    assert_eq!(on(&h), at(3, "Headphones"));
+    tell(&mut h, &["a", "b", "m", "n"]);
+    assert_eq!(on(&h), at(3, "Headphones (2)"));
+    // Listed in another order, one before it gone.
+    tell(&mut h, &["m", "b", "n"]);
+    assert_eq!(on(&h), at(1, "Headphones"));
+    // The same names, another output under one of them.
+    tell(&mut h, &["k", "b", "m"]);
+    assert_eq!(on(&h), at(3, "Headphones (2)"));
+    // It goes: its place, the last there is.
+    tell(&mut h, &["k", "b"]);
+    assert_eq!(on(&h), at(2, "Speakers"));
+    // The one it is on is the one Enter chooses.
+    tell(&mut h, &["k", "c", "b"]);
+    assert_eq!(on(&h), at(3, "Speakers"));
+    h.key("Enter", "Enter");
+    let chosen = model.borrow().settings.sound_output.clone();
+    assert_eq!(chosen.map(|o| o.id).as_deref(), Some("b"));
+}
+
+/// Where the choices stay in place and one only says something else, or
+/// two have one name, the focus stays where it is.
+#[test]
+fn a_choosers_focus_stays_at_its_place_where_its_choices_do() {
+    use super::chooser::{Area, ChooserDialog, Host, Picture, Spec, Tile};
+    use super::options::OPTIONS_CHANGED;
+    use crate::message::Message;
+    let fold: FoldFn = Rc::new(|s: &str| s.to_string());
+    let env = Env::new(Rc::new(Plain), fold);
+    let spec_of = |names: &[&str]| {
+        let names = names.iter().map(|&n| ddi_l10n::UiText::data(n));
+        let row = super::options_model::choice("row", "Row", names, 0, "");
+        let tiles = (0..row.values().len())
+            .map(|i| Tile::of(&row, i, String::new(), Picture::words()))
+            .collect();
+        Spec::of_row(&row, tiles, [120.0, 0.0], 0)
+    };
+    let next = Rc::new(RefCell::new(None));
+    let n = next.clone();
+    let host = Host {
+        pick: Rc::new(|_, _, _| {}),
+        respec: Rc::new(move || n.borrow().clone()),
+        sound: None,
+        clock: None,
+    };
+    let area = Area {
+        screen: [1280.0, 720.0],
+        zoom: 1.0,
+        panel: [32.0, 80.0, 1216.0, 592.0],
+        upright: false,
+    };
+    let mut h = Harness::new(DESIGN, [1280.0, 720.0], 1.0, TextMode::Mirror);
+    let spec = spec_of(&["A", "B", "B"]);
+    h.push(ChooserDialog::new(env.clone(), spec, area, host));
+    h.run(0.2);
+    h.key("ArrowRight", "ArrowRight");
+    h.key("ArrowRight", "ArrowRight");
+    assert_eq!(h.ui.focused(), Some("Tile2"));
+    let mut tell = |names: &[&str]| {
+        *next.borrow_mut() = Some(spec_of(names));
+        h.ui.broadcast(Message::new(OPTIONS_CHANGED));
+        h.run(0.2);
+        h.ui.focused().map(str::to_string)
+    };
+    // Two of one name; every name another (a language).
+    assert_eq!(tell(&["A2", "B", "B"]).as_deref(), Some("Tile2"));
+    assert_eq!(tell(&["X", "Y", "Z"]).as_deref(), Some("Tile2"));
+    assert_eq!(tell(&["X", "Y", "Z2"]).as_deref(), Some("Tile2"));
+    assert_eq!(tell(&["X", "Y", "Z"]).as_deref(), Some("Tile2"));
+    // One listed late, before it.
+    assert_eq!(tell(&["W", "X", "Y", "Z"]).as_deref(), Some("Tile3"));
 }
 
 /// Each chooser's entry says which of its tiles move (round CH3): every
@@ -5166,6 +5430,7 @@ fn a_known_devices_dial_forgets_it() {
         facts: Some(ddi_platform::DeviceFacts::Described(id.into())),
         offset: 0.012,
         calibrated: true,
+        asked: None,
         last_seen: 0.0,
     };
     let settings = Settings {
@@ -5222,6 +5487,7 @@ fn the_devices_in_use_are_marked_among_the_known() {
         facts: None,
         offset: 0.012,
         calibrated,
+        asked: None,
         last_seen,
     };
     let settings = Settings {
@@ -5302,6 +5568,173 @@ fn the_devices_in_use_are_marked_among_the_known() {
     );
 }
 
+/// An output's unreported twin, which holds the sound check's mark alone
+/// (`crate::state::sound_check`), is no device of the list, nor of
+/// calibration's page and the default's Forget; it is one while it is the
+/// one in use, and an output that never says a delay is one like any other.
+#[test]
+fn an_outputs_unreported_twin_is_not_listed() {
+    use crate::screens::calibration::{InUse, doc, set_in_use};
+    use crate::state::settings::OffsetProfile;
+    use crate::state::sound_check::Asked;
+    let known = |id: &str, asked: Option<Asked>, calibrated: bool| OffsetProfile {
+        id: id.into(),
+        label: id.into(),
+        facts: None,
+        offset: 0.0,
+        calibrated,
+        asked,
+        last_seen: 0.0,
+    };
+    let twin = known("audio:CoreAudio:Headset:44100:0", Some(Asked::Set), false);
+    let settings = Settings {
+        level: Level::Advanced,
+        audio_profiles: vec![
+            twin.clone(),
+            known("audio:CoreAudio:Headset:44100:205", Some(Asked::Set), true),
+            // Asked about as it says nothing, ever.
+            known("audio:CoreAudio:Odd:44100:0", Some(Asked::Fine), false),
+            // Only seen, with no check.
+            known("audio:CoreAudio:Speakers:44100:0", None, false),
+            known("audio:CoreAudio:Speakers:44100:60", Some(Asked::Fine), false),
+            // Calibrated as it said nothing.
+            known("audio:CoreAudio:TV:44100:0", Some(Asked::Set), true),
+            known("audio:CoreAudio:TV:44100:60", Some(Asked::Set), true),
+        ],
+        ..Settings::default()
+    };
+    let listed = |settings: &Settings| {
+        let data = OptionsModel::new(settings.clone(), World::default()).data_at(Level::Advanced);
+        (data.sections.iter().flat_map(|s| &s.options))
+            .filter(|o| o.id.starts_with("profile.audio."))
+            .map(|o| (o.id["profile.audio.".len()..].parse().expect("a place"), o.current))
+            .collect::<std::collections::BTreeMap<usize, bool>>()
+    };
+    let places = |on: Option<usize>, all: std::ops::Range<usize>| {
+        all.map(|i| (i, on == Some(i))).collect::<std::collections::BTreeMap<usize, bool>>()
+    };
+    set_in_use(InUse::default());
+    assert_eq!(listed(&settings), places(None, 1..7));
+    set_in_use(InUse {
+        audio: Some(twin.id.clone()),
+        display: None,
+    });
+    assert_eq!(listed(&settings), places(Some(0), 0..7));
+    set_in_use(InUse::default());
+    // Calibration's page, at Advanced.
+    let lines = |s: &Settings| {
+        let doc = ddi_l10n::at_level(true, || doc(s, 250.0, &[], &InUse::default()));
+        let text = format!("{:?}", doc.blocks);
+        text.matches("Audio: Headset").count()
+    };
+    assert_eq!(lines(&settings), 1);
+    // The output it is of forgotten: a device like any other, to forget too.
+    let mut alone = settings;
+    alone.audio_profiles.truncate(1);
+    assert_eq!((listed(&alone), lines(&alone)), (places(None, 0..1), 1));
+}
+
+/// A device's Forget forgets it whole: the profiles that are no device of
+/// their own beside it go with it, or its card would only change to one of
+/// theirs, with its offset; another device's stay.
+#[test]
+fn a_device_s_forget_takes_its_twins() {
+    use crate::screens::calibration::{InUse, set_in_use};
+    use crate::state::settings::OffsetProfile;
+    use crate::state::sound_check::Asked;
+    let known = |id: &str, offset: f64, calibrated: bool| OffsetProfile {
+        id: id.into(),
+        label: id.into(),
+        facts: None,
+        offset,
+        calibrated,
+        asked: Some(Asked::Set),
+        last_seen: 0.0,
+    };
+    let settings = Settings {
+        level: Level::Advanced,
+        audio_profiles: vec![
+            known("audio:CoreAudio:Headset:44100:0", 0.15, false),
+            known("audio:CoreAudio:Headset:44100:215", 0.15, false),
+            known("audio:CoreAudio:Headset:44100:185", 0.15, true),
+            known("audio:CoreAudio:Headset:44100:200", 0.15, false),
+            known("audio:CoreAudio:Odd:44100:0", 0.1, false),
+            known("audio:CoreAudio:Odd:44100:90", 0.1, true),
+        ],
+        ..Settings::default()
+    };
+    set_in_use(InUse::default());
+    let mut model = OptionsModel::new(settings, World::default());
+    let listed = |model: &OptionsModel| {
+        let data = model.data_at(Level::Advanced);
+        (data.sections.iter().flat_map(|s| &s.options))
+            .filter(|o| o.id.starts_with("profile.audio."))
+            .map(|o| o.id.clone())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(listed(&model), ["profile.audio.2", "profile.audio.5"]);
+    model.action("forget.audio.2", 0);
+    let left: Vec<_> = (model.settings.audio_profiles.iter())
+        .map(|p| p.id.as_str())
+        .collect();
+    let odd = ["audio:CoreAudio:Odd:44100:0", "audio:CoreAudio:Odd:44100:90"];
+    assert_eq!(left, odd);
+    assert_eq!(listed(&model).len(), 1);
+}
+
+/// Calibration's Reset takes every mark: the twin goes, or it would be a
+/// second device by it, and the others stay as not calibrated.
+#[test]
+fn after_calibrations_reset_an_output_is_one_device() {
+    use crate::screens::calibration::{InUse, doc, reset, set_in_use};
+    use crate::state::settings::OffsetProfile;
+    use crate::state::sound_check::Asked;
+    let known = |id: &str, calibrated: bool| OffsetProfile {
+        id: id.into(),
+        label: id.into(),
+        facts: None,
+        offset: 0.15,
+        calibrated,
+        asked: Some(Asked::Set),
+        last_seen: 0.0,
+    };
+    let mut settings = Settings {
+        level: Level::Advanced,
+        audio_profiles: vec![
+            known("audio:CoreAudio:Headset:44100:0", false),
+            known("audio:CoreAudio:Headset:44100:205", true),
+            // One that never says a delay.
+            known("audio:CoreAudio:Odd:44100:0", true),
+        ],
+        ..Settings::default()
+    };
+    set_in_use(InUse::default());
+    reset(&mut settings);
+    let left: Vec<_> = (settings.audio_profiles.iter())
+        .map(|p| (p.id.as_str(), p.offset, p.calibrated, p.asked))
+        .collect();
+    let reset_one = |id| (id, 0.0, false, None);
+    assert_eq!(
+        left,
+        [
+            reset_one("audio:CoreAudio:Headset:44100:205"),
+            reset_one("audio:CoreAudio:Odd:44100:0"),
+        ]
+    );
+    let doc = ddi_l10n::at_level(true, || doc(&settings, 250.0, &[], &InUse::default()));
+    let text = format!("{:?}", doc.blocks);
+    assert_eq!(text.matches("Audio: Headset").count(), 1, "{text}");
+    let model = OptionsModel::new(settings, World::default());
+    let rows = model.data_at(Level::Advanced);
+    let listed = (rows.sections.iter().flat_map(|s| &s.options))
+        .filter(|o| o.id.starts_with("profile.audio."))
+        .count();
+    assert_eq!(listed, 2);
+    let forget = super::options_dials::spec(&model, "audio_offset").and_then(|d| d.action);
+    let two = ddi_l10n::msg::options::offset_forget_audio_description(2.0);
+    assert_eq!(forget.expect("devices to forget").line, String::from(two));
+}
+
 /// A default offset's dial has Forget (round PX-J) where the game knows
 /// devices of its kind: every one of them forgotten, so that each plays
 /// on the default, the devices of the other kind and the defaults kept,
@@ -5316,6 +5749,7 @@ fn a_default_offsets_dial_forgets_the_devices_of_its_kind() {
         facts: Some(ddi_platform::DeviceFacts::Described(id.into())),
         offset: 0.012,
         calibrated: true,
+        asked: None,
         last_seen: 0.0,
     };
     for (row, kind) in [("audio_offset", "audio"), ("visual_offset", "display")] {
@@ -5611,6 +6045,44 @@ fn every_still_settings_asks_for_is_in_the_list_drawn_ahead() {
     }
 }
 
+/// Round TXB2: on a phone, whose home's tiles show no picture, the home
+/// asks for the player's skin's still alone, as does the list drawn
+/// ahead: the very one Arrows' card shows, so Look's comes no later.
+#[test]
+fn a_phones_home_asks_for_the_arrows_cards_still_alone() {
+    for size in [[390.0, 844.0], [844.0, 390.0]] {
+        let mut r = rig_home(size, super::COMPACT, Level::Basic, None);
+        let plan = super::options::ahead::plan(&r.env, &r.model, r.h.ui.viewport(), true);
+        r.h.run(1.5);
+        let mut home = stills_from(&r, 0);
+        home.dedup();
+        assert_eq!(
+            home.len(),
+            1,
+            "{size:?}: {:?}",
+            home.iter().map(|s| &s.source).collect::<Vec<_>>()
+        );
+        let ahead: Vec<_> = plan
+            .iter()
+            .filter(|p| p.tier == super::options::ahead::Tier::Home)
+            .map(|p| &p.still)
+            .collect();
+        assert_eq!(ahead, [&home[0]], "{size:?}");
+        // Into the first section, then to Look.
+        let from = r.h.requests.len();
+        r.h.key("Enter", "Enter");
+        r.h.run(0.5);
+        r.section("Look");
+        r.h.run(0.5);
+        let look = stills_from(&r, from);
+        assert!(
+            look.contains(&home[0]),
+            "{size:?}: Arrows' card's own: {:?} in {look:?}",
+            home[0]
+        );
+    }
+}
+
 /// Round S6B: Settings' frame looks for the flask only where a card
 /// shows it (it looked through the whole screen every frame), and moves
 /// it there as before.
@@ -5889,7 +6361,7 @@ fn diagnostics_are_shown_and_copied_only_on_copy() {
     ] {
         assert!(texts.iter().any(|t| t == line), "{line} in {texts:?}");
     }
-    let copies = |r: &Rig| r.h.requested(|q| matches!(q, UiRequest::CopyText(_)));
+    let copies = |r: &Rig| r.h.requested(|q| matches!(q, UiRequest::CopyText(..)));
     assert_eq!(copies(&r), 0, "nothing copied by opening it");
     r.h.tap(PointerKind::Mouse, "Close");
     r.h.run(0.3);
@@ -5910,7 +6382,7 @@ fn diagnostics_are_shown_and_copied_only_on_copy() {
         "{copy}"
     );
     assert_eq!(
-        r.h.requested(|q| matches!(q, UiRequest::CopyText(t) if *t == copy)),
+        r.h.requested(|q| matches!(q, UiRequest::CopyText(t, _) if *t == copy)),
         1
     );
     assert_eq!(copies(&r), 1);
@@ -5924,7 +6396,6 @@ fn diagnostics_are_shown_and_copied_only_on_copy() {
 #[test]
 fn diagnostics_say_what_the_clipboard_did() {
     use super::options_diagnostics::{DIAGNOSTICS, DIAGNOSTICS_DIALOG};
-    use crate::request::{COPY_REFUSED, TEXT_COPIED};
     ddi_l10n::set_language("en");
     let mut r = rig([1280.0, 720.0], DESIGN);
     r.section("General");
@@ -5934,16 +6405,17 @@ fn diagnostics_say_what_the_clipboard_did() {
     assert_eq!(r.top(), DIAGNOSTICS_DIALOG);
     let refused = String::from(ddi_l10n::msg::common::copy_refused());
     let says = |r: &Rig, text: &str| r.h.texts().iter().any(|t| t == text);
-    let answer = |r: &mut Rig, name: &str| {
-        r.h.ui.broadcast(crate::Message::new(name));
+    let answer = |r: &mut Rig, copied: bool| {
+        r.h.answer_copy(copied);
         r.h.run(0.1);
     };
-    answer(&mut r, TEXT_COPIED);
+    r.h.ui.broadcast(crate::request::copy_answer(true, None));
+    r.h.run(0.1);
     assert!(!says(&r, "Copied"), "no Copy pressed yet");
     r.h.tap(PointerKind::Mouse, "Copy");
     r.h.run(0.1);
     assert!(says(&r, "Copy") && !says(&r, "Copied"), "not yet said");
-    answer(&mut r, COPY_REFUSED);
+    answer(&mut r, false);
     assert!(says(&r, &refused), "{:?}", r.h.texts());
     assert!(says(&r, "Copy") && !says(&r, "Copied"));
     assert_eq!(r.top(), DIAGNOSTICS_DIALOG);
@@ -5951,12 +6423,88 @@ fn diagnostics_say_what_the_clipboard_did() {
     // Pressed again, and this time the text is on the clipboard.
     r.h.tap(PointerKind::Mouse, "Copy");
     r.h.run(0.1);
-    answer(&mut r, TEXT_COPIED);
+    answer(&mut r, true);
     assert!(says(&r, "Copied"), "{:?}", r.h.texts());
     assert!(!says(&r, &refused));
     // A later answer to no Copy changes nothing.
-    answer(&mut r, COPY_REFUSED);
+    answer(&mut r, false);
     assert!(says(&r, "Copied") && !says(&r, &refused));
+}
+
+/// The Diagnostics dialog, open.
+fn diagnostics_open() -> Rig {
+    use super::options_diagnostics::{DIAGNOSTICS, DIAGNOSTICS_DIALOG};
+    ddi_l10n::set_language("en");
+    let mut r = rig([1280.0, 720.0], DESIGN);
+    r.section("General");
+    r.row(DIAGNOSTICS);
+    r.h.key("Enter", "Enter");
+    r.h.run(0.3);
+    assert_eq!(r.top(), DIAGNOSTICS_DIALOG);
+    r
+}
+
+/// Copy pressed in a dialog: the number its request carries. (A touch: a
+/// mouse left over the cards would focus the card under it once the
+/// dialog is gone.)
+fn copy_pressed(r: &mut Rig) -> Option<u32> {
+    let before = r.h.requests.len();
+    r.h.tap(PointerKind::Touch, "Copy");
+    r.h.run(0.1);
+    let number = r.h.requests[before..].iter().find_map(|q| match q {
+        UiRequest::CopyText(_, number) => *number,
+        _ => None,
+    });
+    assert!(number.is_some(), "a copy asked, its answer waited for");
+    number
+}
+
+/// What a dialog says of its Copy: `(Copied, refused)`.
+fn copy_said(r: &Rig) -> (bool, bool) {
+    let refused = String::from(ddi_l10n::msg::common::copy_refused());
+    let says = |text: &str| r.h.texts().iter().any(|t| t == text);
+    (says("Copied"), says(&refused))
+}
+
+/// Copy pressed again before the shell answered the first press (a
+/// browser answers later): the first press's answer is passed over, the
+/// second's said.
+#[test]
+fn a_second_copy_is_not_answered_by_the_firsts_answer() {
+    use crate::request::copy_answer;
+    let mut r = diagnostics_open();
+    let first = copy_pressed(&mut r);
+    let second = copy_pressed(&mut r);
+    assert_ne!(first, second);
+    r.h.ui.broadcast(copy_answer(false, first));
+    r.h.run(0.1);
+    assert_eq!(copy_said(&r), (false, false), "still waited for");
+    r.h.ui.broadcast(copy_answer(true, second));
+    r.h.run(0.1);
+    assert_eq!(copy_said(&r), (true, false));
+}
+
+/// A dialog closed before the shell answered its Copy: the answer, landing
+/// on a second dialog whose own Copy waits, is passed over.
+#[test]
+fn a_dialogs_copy_is_not_answered_by_a_closed_dialogs_answer() {
+    use crate::request::copy_answer;
+    let mut r = diagnostics_open();
+    let closed = copy_pressed(&mut r);
+    r.h.tap(PointerKind::Touch, "Close");
+    r.h.run(0.3);
+    let dialog = super::options_diagnostics::DIAGNOSTICS_DIALOG;
+    assert_ne!(r.top(), dialog);
+    r.h.key("Enter", "Enter");
+    r.h.run(0.3);
+    assert_eq!(r.top(), dialog);
+    let own = copy_pressed(&mut r);
+    r.h.ui.broadcast(copy_answer(true, closed));
+    r.h.run(0.1);
+    assert_eq!(copy_said(&r), (false, false), "the closed dialog's");
+    r.h.ui.broadcast(copy_answer(false, own));
+    r.h.run(0.1);
+    assert_eq!(copy_said(&r), (false, true));
 }
 
 /// A controller's press on Copy where the clipboard needs a gesture (the
@@ -5975,7 +6523,7 @@ fn diagnostics_say_a_controllers_copy_was_refused() {
     assert_eq!(r.top(), DIAGNOSTICS_DIALOG);
     let refused = String::from(ddi_l10n::msg::common::copy_refused());
     let says = |r: &Rig, text: &str| r.h.texts().iter().any(|t| t == text);
-    let copies = |r: &Rig| r.h.requested(|q| matches!(q, UiRequest::CopyText(_)));
+    let copies = |r: &Rig| r.h.requested(|q| matches!(q, UiRequest::CopyText(..)));
     // To Copy by the controller (Close is chosen first), then its press.
     for _ in 0..3 {
         if r.h.ui.focused() == Some("Copy") {
@@ -5999,12 +6547,89 @@ fn diagnostics_say_a_controllers_copy_was_refused() {
     r.h.key("Enter", "Enter");
     r.h.run(0.1);
     assert_eq!(copies(&r), 1);
-    r.h.ui
-        .broadcast(crate::Message::new(crate::request::TEXT_COPIED));
+    r.h.answer_copy(true);
     r.h.run(0.1);
     assert!(
         says(&r, "Copied") && !says(&r, &refused),
         "{:?}",
         r.h.texts()
+    );
+}
+
+/// The Shares dialog's sentence that the clipboard refused a link stays
+/// while it is about the share chosen: through Open (the link opened
+/// outside the game) and that share's row pressed again. It goes with
+/// another row, another page, Delete and the next Copy, at once.
+#[test]
+fn a_refused_share_link_is_said_until_what_it_was_about_changes() {
+    use super::data::{ShareRow, SharesState, SharesView};
+    ddi_l10n::set_language("en");
+    let shares = (0..12)
+        .map(|i| ShareRow {
+            link: format!("https://w/#/s/s{i}"),
+            summary: ddi_library::share::ShareSummary {
+                id: format!("s{i}"),
+                pack: format!("Pack {i}"),
+                songs: 1,
+                bytes: 1e6,
+                created_at: 0,
+                expires_at: None,
+                finished: true,
+                mine: true,
+            },
+        })
+        .collect();
+    let feed = Rc::new(RefCell::new(SharesView {
+        state: SharesState::Ready,
+        admin: false,
+        shares,
+        error: None,
+    }));
+    let mut h = super::test_kit::harness();
+    h.push(super::options_dialogs::SharesDialog::new(
+        super::test_kit::env(),
+        feed,
+        Rc::new(|_| {}),
+        Rc::new(|_, _| false),
+    ));
+    h.run(0.3);
+    let refused = String::from(ddi_l10n::msg::common::copy_refused());
+    let says = |h: &Harness| h.texts().contains(&refused);
+    let press = |h: &mut Harness, name: &str| {
+        h.tap(PointerKind::Mouse, name);
+        h.run(0.1);
+    };
+    for (then, stays) in [
+        ("Open", true),
+        ("Row0", true),
+        ("Row1", false),
+        ("Older", false),
+        ("Newer", false),
+        ("Delete", false),
+        ("Copy", false),
+    ] {
+        press(&mut h, "Copy");
+        h.answer_copy(false);
+        h.run(0.1);
+        assert!(says(&h), "refused, before {then}");
+        press(&mut h, then);
+        assert_eq!(says(&h), stays, "after {then}");
+        // What is drawn is what a dialog built anew would draw.
+        h.ui.broadcast(crate::Message::new(options_shell::SHARES_CHANGED));
+        h.run(0.1);
+        assert_eq!(says(&h), stays, "built again after {then}");
+    }
+    // An answer still waited for goes the same way.
+    press(&mut h, "Row0");
+    for (then, said) in [("Open", true), ("Row1", false)] {
+        press(&mut h, "Copy");
+        press(&mut h, then);
+        h.answer_copy(false);
+        h.run(0.1);
+        assert_eq!(says(&h), said, "answered after {then}");
+    }
+    assert_eq!(
+        h.requested(|r| matches!(r, UiRequest::OpenUrl(l) if l == "https://w/#/s/s0")),
+        2
     );
 }

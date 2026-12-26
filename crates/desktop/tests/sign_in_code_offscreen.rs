@@ -4,7 +4,7 @@
 //! dialog and the Twitch access trip's show the attempt's code large on a
 //! plate of its own in the game's look, and a click on it asks the shell
 //! to copy it (a request here: the real clipboard is never written by a
-//! test), "Copied" in its place for a moment. Since round DC an invite's
+//! test), "Copied" in its place for a moment once the shell says it is. Since round DC an invite's
 //! page shows the same plate while its Join signs in (the maintainer,
 //! 2026-11-20: "yes, the same plate"). Drawn offscreen where there is a
 //! GPU, at 1280×720 and in a small window (`DDI_OFFSCREEN_PPM=<dir>` keeps
@@ -139,11 +139,12 @@ fn the_sign_in_code_is_large_and_copied_on_a_click() {
             // box needs no measured text: without a GPU the frame is laid
             // out undrawn and the code's own box is not there to aim at).
             h.tap(PointerKind::Mouse, CODE);
+            h.answer_copy(true);
             h.run(0.3);
             let copied: Vec<&UiRequest> = h
                 .requests
                 .iter()
-                .filter(|r| matches!(r, UiRequest::CopyText(t) if t == "K7M-X3Q"))
+                .filter(|r| matches!(r, UiRequest::CopyText(t, _) if t == "K7M-X3Q"))
                 .collect();
             assert_eq!(copied.len(), 1, "{what} {size:?}");
             // Measured as the window measures (the harness's frames measure
@@ -213,11 +214,12 @@ fn an_invites_page_shows_the_sign_in_code_on_its_plate() {
             common::online::keep("sign-in-code-invite", size, lang, &p);
         }
         h.tap(PointerKind::Mouse, &plate);
+        h.answer_copy(true);
         h.run(0.3);
         let copied = h
             .requests
             .iter()
-            .filter(|r| matches!(r, UiRequest::CopyText(t) if t == "K7M-X3Q"))
+            .filter(|r| matches!(r, UiRequest::CopyText(t, _) if t == "K7M-X3Q"))
             .count();
         assert_eq!(copied, 1, "{size:?} {lang}");
         h.ui.forget_metrics();

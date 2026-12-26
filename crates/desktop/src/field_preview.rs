@@ -428,6 +428,13 @@ impl Field {
         painter: &mut Painter,
     ) {
         self.ready_skin(device, queue);
+        // Shared once it is all in, though no frame has drawn it: the next
+        // preview, still or play of the skin finds it.
+        if self.ready()
+            && let Some(preview) = &mut self.preview
+        {
+            preview.share_noteskin(device, encoder);
+        }
         if self.ahead
             && !self.drawn_ahead
             && self.ready()
@@ -476,7 +483,7 @@ impl Field {
             self.hand.release_targets();
             return;
         };
-        let ready = self.ready();
+        let ready = self.skin.drawable() && self.staging.is_none();
         let Some(preview) = &mut self.preview else {
             return;
         };

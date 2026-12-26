@@ -586,6 +586,25 @@ options-visual-offset-description = For displays without a profile. Positive: ar
 options-audio-offset-in-use = In use now (new output)
 options-visual-offset-in-use = In use now (new display)
 
+# A row of Settings → Sound on desktop, first under Known devices: which
+# of the computer's sound outputs (speakers, headphones, a screen) the
+# game plays on.
+options-sound-output = Sound output
+options-sound-output-description = Where the game's sound plays: the output the system uses, or always the one you choose. While the one you choose is not connected, the system's plays instead, and the game goes back to yours between songs.
+
+# Its first choice: whichever output the system uses. That one's name is
+# under it.
+options-sound-output-default = System default
+
+# Under the name of the output chosen, while the computer does not have it.
+options-sound-output-missing = Not connected
+
+# The name of an output that another one has too: the second one 2.
+# Variables:
+#   $name (String) - the output's name, as the system gives it ("USB Audio")
+#   $number (Number) - its number among those of that name (2, 3…)
+options-sound-output-numbered = { $name } ({ $number })
+
 # A sound output the game has met, with its offset.
 # Variables:
 #   $device (String) - the output, as devices-audio* word it ("48 kHz · ~10 ms output latency")
@@ -1027,6 +1046,30 @@ options-diagnostics-channels = Output channels: { $count }
 # Variables:
 #   $ms (String) - milliseconds ("11", "10.7")
 options-diagnostics-latency = Output latency: { $ms } ms
+# The parts the output latency above is made of, as the browser tells
+# them, then how much is really taken off a press's time for them when it
+# is judged (all of it, or nothing where a browser's figures do not hold).
+# One line, for a bug report: short technical words.
+# Variables:
+#   $base (String) - milliseconds, the browser's own buffer ("5.3")
+#   $output (String) - milliseconds, from the browser to the speakers ("16")
+#   $taken (String) - milliseconds taken off a press's time ("17", "0")
+options-diagnostics-delay-web = Delay parts: base { $base } ms · output { $output } ms · taken off { $taken } ms
+# As above, in the desktop app on macOS.
+# Variables:
+#   $buffer (String) - milliseconds, the sound buffer ("5.8")
+#   $safety (String) - milliseconds, the time the system keeps in hand before the device plays it (its "safety offset"; "1.6")
+#   $device (String) - milliseconds, the sound device's own delay ("2")
+#   $taken (String) - milliseconds taken off a press's time ("9.4")
+options-diagnostics-delay-coreaudio = Delay parts: buffer { $buffer } ms · safety { $safety } ms · device { $device } ms · taken off { $taken } ms
+# As above, in the desktop app on other systems, which tell one figure.
+# Variables:
+#   $output (String) - milliseconds, from the game to the speakers ("21.3")
+#   $taken (String) - milliseconds taken off a press's time ("21.3")
+options-diagnostics-delay-whole = Delay parts: output { $output } ms · taken off { $taken } ms
+# In place of the lines above while the sound output has not played long
+# enough to tell.
+options-diagnostics-delay-unmeasured = Delay parts: not measured yet
 # The display's refresh rate.
 # Variables:
 #   $hz (String) - hertz ("120")

@@ -1331,6 +1331,108 @@ pages-calibration-run-audio-hint = press ANY arrow key on each click; the test a
 pages-calibration-run-combined-hint = play normally; the test adjusts itself and stops once it is sure
     .advanced = play normally; the test adjusts itself and stops once it converges
 
+## The check of a sound output the game asks for by itself, once, where
+## the sound may be heard late (an experiment): the start prompt's card
+## before and after a short run of clicks the player presses along with
+## (about 560 px wide, on a phone upright 400; text wrapped). For someone
+## who only wants to play: no term of the trade in a plain wording.
+
+# The card's title (a line about 30 letters).
+pages-sound-check-title = Let's check your sound
+
+# Under the title, before the run: what will be heard and what to do.
+# Variables:
+#   $input (String) - what the player last used: "keys" (a keyboard), "pad" (a controller) or "touch" (a touch screen, where the arrows' places take the taps)
+pages-sound-check-what = { $input ->
+    [pad] You will hear a beat: three clicks, then a pause. Press any button on every click.
+    [touch] You will hear a beat: three clicks, then a pause. Tap anywhere on the arrows on every click.
+   *[keys] You will hear a beat: three clicks, then a pause. Press any key on every click.
+}
+
+# Shown with Show advanced options On, small, under it: the sound output
+# in use and why the game asks about it.
+# Variables:
+#   $device (String) - the output, as devices-audio* word it, with its reported latency ("Headset · 48 kHz · ~205 ms output latency")
+#   $why (String) - "late" (it reports a long latency) or "unknown" (it reports none)
+pages-sound-check-why = { $why ->
+    [late] { $device }. Asked once for this output: a latency this long is often not reported in full.
+   *[unknown] { $device }. Asked once for this output: it reports no latency, so nothing makes up for one.
+}
+
+# The card's second button, and after the Esc key's cap: goes on without
+# the check, which is not asked again for this output.
+pages-sound-check-skip = Skip
+
+# After the run, the button that goes on to where the player was going.
+pages-sound-check-go-on = Go on
+
+# After a run without a result, a button: runs it again.
+pages-sound-check-again = Try again
+
+# Shown with Show advanced options On, a button after the run: opens
+# Calibration's page, with its three full tests.
+pages-sound-check-full = Full calibration
+
+# The result, a sentence or two: the sound is heard later than the game
+# thought, which is now corrected.
+pages-sound-check-set = Done. Your sound arrives late here, and the game now makes up for it.
+
+# The rare other way: the sound is heard sooner than its output reports.
+pages-sound-check-set-early = Done. Your sound arrives sooner than expected here, and the game now allows for it.
+
+# The result: nothing to correct. It goes away by itself after 2 seconds.
+pages-sound-check-fine = Your sound is fine.
+
+# No press came while the clicks played.
+pages-sound-check-silent = Can't hear it? Check the volume.
+
+# The presses did not follow the clicks well enough; asked once.
+pages-sound-check-uneven = That was hard to follow. Try once more?
+
+# The same after the second run, the last.
+pages-sound-check-uneven-again = That was hard to follow. Nothing was changed.
+
+# The presses came more than 0.3 seconds after the clicks: nothing is
+# changed, something is unusual.
+pages-sound-check-too-late = The sound seems to arrive very late here. Try other headphones or speakers.
+
+# What the run was heard on did not stay the same, so it says nothing:
+# the sound moved to another device, or this one said its delay only while
+# the player was tapping, or its delay changed by much. The game does not
+# say which, so do not write that the device changed.
+pages-sound-check-device-changed = Your sound changed on the way. Try again?
+
+# Nothing came of the run. Either the sound output asked about was gone
+# before it, and the one in use is known already (or not one to ask about);
+# or it is the very one asked about, which said its delay late (or said
+# another one), and by that the game knows it already. The game does not say
+# which, so do not write that the sound moved to another device.
+pages-sound-check-not-needed = Your sound is on a device that needs no check. Nothing was changed.
+
+# The same, where the game has a timing saved for this device, which it did
+# not find before the run (a wireless one may report another delay each day)
+# and uses from now on. With Show advanced options On, that timing is under
+# it (pages-sound-check-offset).
+pages-sound-check-known = Your sound is on a device that was set up before. Its saved timing is used.
+
+# Shown with Show advanced options On, under the result.
+# Variables:
+#   $hits (Number) - how many clicks had a press
+#   $clicks (Number) - of how many counted
+#   $ms (String) - how long after the clicks the presses came, in milliseconds, signed ("+152", "-60")
+#   $spread (String) - how much they varied (a standard deviation), in milliseconds ("12")
+pages-sound-check-measured = Measured { $ms } ms, spread { $spread } ms, from { $hits } of { $clicks } clicks.
+
+# The same, after a correction, or where a saved one is used from now on.
+# Variables:
+#   $ms (String) - the output's audio offset now, in milliseconds, signed ("+152")
+pages-sound-check-offset = This output's audio offset is now { $ms } ms.
+
+# The same, after a sound too late to measure.
+# Variables:
+#   $ms (Number) - the largest offset that can be set, in milliseconds (500)
+pages-sound-check-by-hand = Nothing was set. An audio offset up to ±{ $ms } ms can be set by hand in Settings → Sound.
+
 ## The experimental settings screen (`#/experimental` on the web,
 ## `--screen experimental` on desktop; reached from Settings → General →
 ## Troubleshooting once opened): switches for testing the game, each with

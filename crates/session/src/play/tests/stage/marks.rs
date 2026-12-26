@@ -40,6 +40,11 @@ fn facts(s: &PlaySession<FakeAudio, FakeInputs>) -> Facts {
     s.battle().unwrap().mark_facts(&s.player)
 }
 
+/// The marks kept as the play's end moment read them (none before it).
+fn read_marks(s: &PlaySession<FakeAudio, FakeInputs>) -> Option<Vec<BattleMark>> {
+    s.battle()?.marks_read().map(<[_]>::to_vec)
+}
+
 fn lamp(s: &PlaySession<FakeAudio, FakeInputs>) -> Option<ddi_engine::rules::ddi::Lamp> {
     s.player.results_brief().ddi.map(|d| d.lamp)
 }
@@ -290,7 +295,7 @@ fn every_shock_dodged_and_never_in_trouble_and_none_under_a_lamp_above_clear() {
 #[test]
 fn a_shock_still_pending_at_the_end_gives_no_every_shock_dodged() {
     let song = bundled("beatucada");
-    let order = adaptive(&song, 3, 8, single_medium(&song));
+    let order = adaptive(&song, 3, 8, single(&song, ddi_chart::Difficulty::Medium));
     let (mut s, clock) = stage_session(&song, &order, true, &[]);
     s.set_voice(voice_without(&[]));
     let mut put = false;
@@ -345,28 +350,66 @@ fn a_shock_still_pending_at_the_end_gives_no_every_shock_dodged() {
     assert_eq!(ends_said(&s), [NEVER]);
 }
 
+/// A stage's end with a shock in the play's last second, as
+/// [`shock_in_the_margin`] played it.
+struct Margin {
+    s: PlaySession<FakeAudio, FakeInputs>,
+    /// The marks' records.
+    records: Vec<(String, String)>,
+    /// Song seconds: the chart's last note's end; the shock's; the first
+    /// frame its marks were read in and the first the play had finished
+    /// in, judged.
+    last: f64,
+    shock: f64,
+    read: f64,
+    finished: f64,
+}
+
+impl Margin {
+    /// The end line said, and the song second it was raised at.
+    fn end_said(&self) -> (String, f64) {
+        let ends: Vec<_> = self
+            .s
+            .announcer_trace()
+            .entries()
+            .filter_map(|e| Some((e.line.clone()?, e.at)))
+            .filter(|(f, _)| {
+                f == CLEARED || f.starts_with("battle mark") || f.starts_with("gameplay lamp")
+            })
+            .collect();
+        assert_eq!(ends.len(), 1, "one end line: {ends:?}");
+        let (line, at) = ends[0].clone();
+        (line, self.s.song_second_at(at))
+    }
+}
+
+const BREAK_FLAG: &str = "gameplay lamp break flag";
+
+/// The window a stage's shocks are judged in, seconds each side.
+fn shock_window() -> f64 {
+    ddi_engine::battle::INJECTED_MINE_V0.window(&ddi_engine::rules::presets::ddi().judge)
+}
+
 /// An Adaptive stage on Beatucada's Medium single, autoplayed, with one
-/// shock put 0.4 s past the last note of the chart the play ends on:
-/// inside the second after it ([`ddi_engine::player::END_MARGIN`]) in
-/// which the stage's end moment has come and its marks are read, while
-/// the play has not finished and still judges its shocks. Where
-/// `step_on`, its lane's key is pressed 30 ms before it. The session at
-/// its end, and the marks' records.
-fn shock_in_the_margin(
-    step_on: bool,
-) -> (PlaySession<FakeAudio, FakeInputs>, Vec<(String, String)>) {
+/// shock put `after` seconds past the last note of the chart the play
+/// ends on: every note is judged while the play has not finished and
+/// still judges its shocks ([`ddi_engine::player::END_MARGIN`]). Where
+/// `step_on`, its lane's key is pressed that long before (or after) it.
+fn shock_in_the_margin(after: f64, step_on: Option<f64>) -> Margin {
     let song = bundled("beatucada");
-    let order = adaptive(&song, 3, 8, single_medium(&song));
+    let order = adaptive(&song, 3, 8, single(&song, ddi_chart::Difficulty::Medium));
     let cap = ddi_log::testing::capture("ddi::announcer=debug");
     let (mut s, clock) = stage_session(&song, &order, true, &[]);
-    s.set_voice(voice_without(&[]));
-    let mut put = false;
+    let folders: Vec<&str> = [CLEARED, BREAK_FLAG].into_iter().chain(MARKS).collect();
+    s.set_voice(voice_of(&folders));
+    let mut shock = None;
+    let (mut read, mut finished) = (None, None);
     loop {
         *clock.borrow_mut() += 1.0 / 60.0;
         let now = *clock.borrow();
         let heard = s.player.clock().heard_now(HostTime(now));
         let last = s.player.judge().last_end_seconds().unwrap();
-        if !put && heard > last - 2.0 {
+        if shock.is_none() && heard > last - 2.0 {
             let tick = s
                 .player
                 .judge()
@@ -377,21 +420,29 @@ fn shock_in_the_margin(
                 .max()
                 .unwrap();
             let mut at = tick;
-            while s.player.timing().seconds_at(at) < last + 0.4 {
+            while s.player.timing().seconds_at(at) < last + after {
                 at = ddi_chart::Tick(at.0 + 1);
             }
             let seconds = s.player.timing().seconds_at(at);
-            assert!(seconds < last + 0.5, "{seconds} {last}");
-            let shock = ddi_engine::battle::Hazard { tick: at, lane: 0 };
-            s.player.add_hazards(&[shock]).expect("put in");
-            if step_on {
-                let key = host_of(&s, seconds - 0.03);
+            assert!(seconds < last + after + 0.02, "{seconds} {last}");
+            s.player
+                .add_hazards(&[ddi_engine::battle::Hazard { tick: at, lane: 0 }])
+                .expect("put in");
+            if let Some(ahead) = step_on {
+                let key = host_of(&s, seconds - ahead);
                 s.inputs.key(key, "ArrowLeft", true);
-                s.inputs.key(key + 0.06, "ArrowLeft", false);
+                s.inputs.key(key + 0.03, "ArrowLeft", false);
             }
-            put = true;
+            shock = Some(seconds);
         }
         let (_, event) = s.tick(HostTime(now));
+        let judged = s.player.judge_time(HostTime(now));
+        if read.is_none() && read_marks(&s).is_some() {
+            read = Some(judged);
+        }
+        if finished.is_none() && s.player.finished() {
+            finished = Some(judged);
+        }
         if event.is_some() {
             break;
         }
@@ -400,49 +451,127 @@ fn shock_in_the_margin(
     assert!(s.player.finished() && !s.player.failed());
     let records = records(&cap);
     drop(cap);
-    (s, records)
-}
-
-/// A shock still to come inside the play's last second, as its marks are
-/// read (review 8, M2): it may yet be stepped on, so never in trouble is
-/// not given while it is pending, as every shock dodged is not. Dodged
-/// (judged avoided once the play finishes) or stepped on (a hit, the
-/// life lower), the end said cleared, not never in trouble. (The lamp the
-/// end told is read at the same moment, as before: Absolute Dito, though
-/// the hit breaks it by the play's finish.)
-#[test]
-fn never_in_trouble_waits_for_no_shock_still_to_come_in_the_play() {
-    use ddi_engine::battle::HazardState;
-    use ddi_engine::rules::ddi::Lamp;
-    for (step_on, state, at_finish) in [
-        (false, HazardState::Avoided, Lamp::AbsoluteDito),
-        (true, HazardState::Hit, Lamp::BreakFlag),
-    ] {
-        let (s, records) = shock_in_the_margin(step_on);
-        let mines = s.player.hazards().unwrap().mines();
-        assert_eq!(
-            mines.last().unwrap().state,
-            state,
-            "judged once the end was told"
-        );
-        assert_eq!(lamp(&s), Some(at_finish), "{state:?}");
-        assert_eq!(
-            records,
-            [("none".to_string(), "none".to_string())],
-            "{state:?}"
-        );
-        assert_eq!(ends_said(&s), [CLEARED], "{state:?}");
+    Margin {
+        last: s.player.judge().last_end_seconds().unwrap(),
+        s,
+        records,
+        shock: shock.unwrap(),
+        read: read.expect("the marks read"),
+        finished: finished.unwrap(),
     }
 }
 
-/// Beatucada's Medium single.
-fn single_medium(song: &Song) -> usize {
+/// The stage's end waits for a shock still to come (the maintainer, after
+/// review 9: "wait for the shock before speaking"). One due inside the
+/// play's last second: nothing is said while it may land. Dodged, the end
+/// is told as its window is over, with the marks the play ends with
+/// (every shock dodged now, never in trouble); stepped on, as it is, with
+/// the lamp it left (a Break Flag, not the Absolute Dito of a moment
+/// before). The line, the marks kept and the results agree.
+#[test]
+fn a_stage_s_end_waits_for_a_shock_still_to_come() {
+    use ddi_engine::battle::HazardState;
+    use ddi_engine::rules::ddi::Lamp;
+    let both = [BattleMark::EveryShockDodged, BattleMark::NeverInTrouble];
+    let frame = 1.0 / 60.0 + 1e-6;
+    let lag = ddi_engine::player::JUDGE_LAG;
+    for (step_on, state, at_finish, said, kept) in [
+        (
+            None,
+            HazardState::Avoided,
+            Lamp::AbsoluteDito,
+            DODGED,
+            &both[..],
+        ),
+        (
+            Some(0.03),
+            HazardState::Hit,
+            Lamp::BreakFlag,
+            BREAK_FLAG,
+            &[BattleMark::NeverInTrouble][..],
+        ),
+    ] {
+        let mut m = shock_in_the_margin(0.4, step_on);
+        let mines = m.s.player.hazards().unwrap().mines();
+        assert_eq!(mines.last().unwrap().state, state);
+        assert_eq!(lamp(&m.s), Some(at_finish), "{state:?}");
+        let (line, at) = m.end_said();
+        assert_eq!(line, said, "{state:?}");
+        // As soon as it is judged, never before.
+        let settled = match step_on {
+            None => m.shock + shock_window() + lag,
+            Some(ahead) => m.shock - ahead,
+        };
+        assert!(
+            at >= settled - 1e-6 && at <= settled + 2.0 * frame,
+            "{state:?}: said at {at}, settled at {settled} (last {})",
+            m.last
+        );
+        assert!(at < m.finished, "{state:?}: before the play finishes");
+        assert!((m.read - at).abs() <= frame, "{state:?}: one moment");
+        assert_eq!(
+            m.records.len(),
+            usize::from(at_finish == Lamp::AbsoluteDito),
+            "{state:?}: {:?}",
+            m.records
+        );
+        let o = m.s.take_stage_outcome().unwrap();
+        assert_eq!(o.marks, kept, "{state:?}");
+    }
+}
+
+/// A shock whose second is past the play's end but whose window opens
+/// before it may still be stepped on (review 9, F18: it counted as never
+/// landing): the end waits for it, at the latest until the play finishes.
+/// Not stepped on it is neither dodged nor hit: never in trouble alone.
+/// Stepped on just before the end, the lamp and the life are the hit's.
+#[test]
+fn a_shock_inside_its_window_at_the_play_s_end_is_waited_for() {
+    use ddi_engine::battle::HazardState;
+    use ddi_engine::rules::ddi::Lamp;
+    let ahead = shock_window() / 2.0 + 0.02;
+    let after = ddi_engine::player::END_MARGIN + shock_window() / 2.0 - 0.02;
+    let m = shock_in_the_margin(after, None);
+    assert!(m.shock > m.last + ddi_engine::player::END_MARGIN);
+    assert_eq!(
+        m.s.player.hazards().unwrap().mines().last().unwrap().state,
+        HazardState::Pending
+    );
+    let (line, at) = m.end_said();
+    assert_eq!(line, NEVER);
+    assert_eq!(m.read, m.finished, "as it finishes");
+    assert!((at - m.finished).abs() <= 1.0 / 60.0 + 1e-6, "{at}");
+    let m = shock_in_the_margin(after, Some(ahead));
+    assert_eq!(
+        m.s.player.hazards().unwrap().mines().last().unwrap().state,
+        HazardState::Hit
+    );
+    assert_eq!(lamp(&m.s), Some(Lamp::BreakFlag));
+    assert_eq!(m.end_said().0, BREAK_FLAG);
+}
+
+/// One whose window opens only after the play's end never lands: the end
+/// is told at the last note, as with no shock at all.
+#[test]
+fn a_shock_past_the_play_s_end_is_not_waited_for() {
+    let after = ddi_engine::player::END_MARGIN + shock_window() + 0.05;
+    let m = shock_in_the_margin(after, None);
+    let (line, at) = m.end_said();
+    assert_eq!(line, NEVER, "every shock dodged is not known");
+    assert!(
+        at > m.last && at < m.last + 0.2 && at < m.finished - 0.5,
+        "{at} {} {}",
+        m.last,
+        m.finished
+    );
+}
+
+/// The single of `song` on `difficulty`.
+fn single(song: &Song, difficulty: ddi_chart::Difficulty) -> usize {
     song.charts
         .iter()
         .position(|c| {
-            c.layout == "dance-single"
-                && c.difficulty == ddi_chart::Difficulty::Medium
-                && c.derivation.is_none()
+            c.layout == "dance-single" && c.difficulty == difficulty && c.derivation.is_none()
         })
         .unwrap()
 }
@@ -540,7 +669,7 @@ fn a_knockout_in_a_stage_of_two_is_said_in_place_of_the_last_one_standing() {
     let s = voiced(&song, &order, 0.0, &[], voice_of(&folders));
     assert_eq!(lamp(&s), Some(ddi_engine::rules::ddi::Lamp::AbsoluteDito));
     let b = s.battle().unwrap();
-    assert!(b.won() && b.won_by_knockout());
+    assert!(b.won());
     let f = facts(&s);
     let earned = marks::earned(&f);
     assert_eq!(earned[0], BattleMark::Knockout, "{f:?}");
@@ -570,6 +699,18 @@ fn a_knockout_in_a_stage_of_two_is_said_in_place_of_the_last_one_standing() {
             BattleMark::Knockout
         ))]
     );
+    // Told in the very frame that decided the stage: only online waits.
+    let lag = ddi_engine::player::JUDGE_LAG;
+    let decided = host_of(&s, b.decided_at().unwrap() + lag);
+    let at = s
+        .battle_told()
+        .iter()
+        .find(|t| t.event == ddi_library::announcer::Battle::LastOneStanding)
+        .map(|t| t.at);
+    assert!(
+        at.is_some_and(|at| (at - decided).abs() < 0.001),
+        "{at:?} {decided}"
+    );
     // A pack without the knockout's line: the last one standing, its
     // fallback, and still nothing at the end (the mark falls back on
     // cleared, dropped).
@@ -587,6 +728,103 @@ fn a_knockout_in_a_stage_of_two_is_said_in_place_of_the_last_one_standing() {
     drop(cap);
 }
 
+/// A checkpoint runs `JUDGE_LAG` behind the song, a CPU's own presses are
+/// judged at once: the CPU here goes out some milliseconds after a
+/// checkpoint that has still to run as the stage is decided, and that
+/// commits the player's first attack against it. A knockout, said and
+/// kept: the win's line waits for the checkpoint, never longer than the
+/// lag and a frame.
+#[test]
+fn a_checkpoint_still_to_run_as_the_cpu_goes_out_counts_for_the_knockout() {
+    let song = bundled("some-things-must");
+    let mut room = attacks_room_seeded(1, 1, 36);
+    let order = begin_at(&song, &mut room, &mut 0, HARD);
+    let folders: Vec<&str> = [STANDING, CLEARED].into_iter().chain(MARKS).collect();
+    let mut s = voiced(&song, &order, -0.012, &[], voice_of(&folders));
+    let b = s.battle().unwrap();
+    // The stage was decided before the checkpoint could run, and its
+    // attack is the only one the CPU was sent.
+    let out = b.opponent_player(0).unwrap().gauge_failed_at().unwrap();
+    let decided = b.decided_at().unwrap();
+    let f = facts(&s);
+    let [sent] = &f.sent[..] else {
+        panic!("{f:?}");
+    };
+    let committed = sent.committed_us as f64 / 1e6;
+    assert!(
+        decided < committed && committed <= out,
+        "{decided} {committed} {out}"
+    );
+    assert!(marks::knockout(&f.sent));
+    assert_eq!(said_by(&s), [KNOCKOUT]);
+    let told = s
+        .battle_told()
+        .iter()
+        .find(|t| t.event == ddi_library::announcer::Battle::LastOneStanding)
+        .map(|t| t.at)
+        .unwrap();
+    let lag = ddi_engine::player::JUDGE_LAG;
+    let waited = told - host_of(&s, decided + lag);
+    assert!((0.0..lag + 1.0 / 60.0).contains(&waited), "{waited}");
+    let marks = s.take_stage_outcome().unwrap().marks;
+    assert_eq!(marks.first(), Some(&BattleMark::Knockout), "{marks:?}");
+}
+
+/// The same wait, and the winner's own gauge empties during it (nearly
+/// out, their last press comes too late for its note): having won, they
+/// are still in, so the checkpoint runs in the next frame and the win's
+/// line is said then, not a second later.
+#[test]
+fn a_winner_s_gauge_emptying_while_a_checkpoint_is_due_holds_no_line() {
+    /// The checkpoint, the only note the last press can be for, and that
+    /// press, past the note's last moment.
+    const CHECKPOINT: f64 = 10.5;
+    const LAST_NOTE: f64 = CHECKPOINT - 0.093_75;
+    const LAST_PRESS: f64 = CHECKPOINT + 0.024;
+    /// The autoplayer's presses kept from the start: the misses after
+    /// them leave life for one miss less than there are.
+    const PRESSES: usize = 20;
+    let song = bundled("some-things-must");
+    let challenge = single(&song, ddi_chart::Difficulty::Challenge);
+    let mut room = attacks_room_seeded(1, 1, 50);
+    let order = begin_at(&song, &mut room, &mut 0, challenge);
+    let (mut s, clock) = stage_session(&song, &order, true, &[]);
+    let presses = &mut s.auto.as_mut().unwrap().events;
+    let last = *presses
+        .iter()
+        .find(|p| (p.press - LAST_NOTE).abs() < 0.001)
+        .unwrap();
+    presses.truncate(PRESSES);
+    presses.push(ddi_engine::autoplay::Press {
+        press: LAST_PRESS,
+        release: LAST_PRESS + 0.05,
+        ..last
+    });
+    let line_told = |s: &PlaySession<FakeAudio, FakeInputs>| {
+        let line = ddi_library::announcer::Battle::LastOneStanding;
+        s.battle_told().iter().any(|t| t.event == line)
+    };
+    let won = loop {
+        *clock.borrow_mut() += 1.0 / 60.0;
+        let now = *clock.borrow();
+        assert!(s.tick(HostTime(now)).1.is_none(), "the stage ended");
+        if s.battle().unwrap().won() {
+            break now;
+        }
+    };
+    // Won with the checkpoint still to run, the gauge not empty yet.
+    let b = s.battle().unwrap();
+    let out = b.opponent_player(0).unwrap().gauge_failed_at().unwrap();
+    assert!((CHECKPOINT..CHECKPOINT + 0.03).contains(&out), "{out}");
+    assert!(b.checkpoint_due_by(out) && !line_told(&s));
+    assert_eq!(s.player.gauge_failed_at(), None);
+    *clock.borrow_mut() += 1.0 / 60.0;
+    s.tick(HostTime(won + 1.0 / 60.0));
+    // Emptied in the very next frame, which says the line.
+    assert!(s.player.gauge_failed_at().is_some() && !s.player.failed());
+    assert!(!s.battle().unwrap().checkpoint_due_by(out) && line_told(&s));
+}
+
 /// A stage of three or more: the last one standing is said, though the
 /// player's attack knocked the last one out, and the mark is dropped at
 /// the end (review 8): seven one-star CPUs on Hard, as the first test's.
@@ -597,7 +835,7 @@ fn a_stage_of_more_than_two_says_the_last_one_standing_and_drops_the_mark() {
     let folders: Vec<&str> = [STANDING, CLEARED].into_iter().chain(MARKS).collect();
     let s = voiced(&song, &order, 0.0, &[], voice_of(&folders));
     let b = s.battle().unwrap();
-    assert!(b.won() && !b.won_by_knockout());
+    assert!(b.won());
     assert_eq!(marks::earned(&facts(&s))[0], BattleMark::Knockout);
     assert_eq!(said_by(&s), [STANDING]);
     let asked = entries_of(&s, KNOCKOUT);
@@ -615,10 +853,47 @@ fn a_stage_of_two_won_with_no_attack_active_says_the_last_one_standing() {
     let folders: Vec<&str> = [STANDING, CLEARED].into_iter().chain(MARKS).collect();
     let s = voiced(&song, &order, 0.0, &[], voice_of(&folders));
     let b = s.battle().unwrap();
-    assert!(b.won() && !b.won_by_knockout());
+    assert!(b.won());
     assert!(!marks::knockout(&facts(&s).sent), "{:?}", facts(&s));
     assert_eq!(said_by(&s), [STANDING]);
     assert!(entries_of(&s, KNOCKOUT).iter().all(outcome_told));
+}
+
+/// Once the stage is won, by the last one standing's line (seven CPUs) or
+/// the knockout's in a stage of two, a lamp above a plain Clear is still
+/// told at the end of the player's own play (autoplayed a little late: a
+/// full combo), after the winning line; the tests above have the rest (a
+/// mark and Absolute Dito's cleared are not). A pack that lacks the lamp's
+/// lines, whose last fallback is cleared, says nothing there.
+#[test]
+fn a_lamp_above_clear_is_told_after_a_win_and_never_as_cleared() {
+    let song = bundled("beatucada");
+    let lamps = [
+        "gameplay lamp full combo",
+        "gameplay lamp great flag",
+        "gameplay lamp glorious full combo",
+        "gameplay lamp glorious flag",
+        "gameplay lamp amazing full combo",
+    ];
+    let folders: Vec<&str> = [STANDING, CLEARED].into_iter().chain(MARKS).collect();
+    let all: Vec<&str> = folders.iter().copied().chain(lamps).collect();
+    // (In the stage of two an attack is on the other as they go out only
+    // for a player this little late.)
+    for (cpus, late, won) in [(7, 0.03, STANDING), (1, 0.012, KNOCKOUT)] {
+        let order = on_hard(&song, cpus, 1);
+        let s = voiced(&song, &order, late, &[], voice_of(&all));
+        assert!(s.battle().unwrap().won());
+        let l = lamp(&s).unwrap();
+        assert!(l >= ddi_engine::rules::ddi::Lamp::FullCombo, "{l:?}");
+        let line = crate::announcer::moments::lamp_line(l).expect("not the top lamp");
+        assert_eq!(said_by(&s), [won.to_string(), line.folder()], "{l:?}");
+        // Without the lamps' lines: cleared's place, dropped.
+        let s = voiced(&song, &order, late, &[], voice_of(&folders));
+        assert_eq!(said_by(&s), [won], "{l:?}");
+        let asked = entries_of(&s, &line.folder());
+        assert_eq!(asked.len(), 1, "{asked:?}");
+        assert!(outcome_told(&asked[0]), "{:?}", asked[0]);
+    }
 }
 
 // ---- Round A1: the marks reach the stage's results ----
@@ -628,9 +903,8 @@ fn a_stage_of_two_won_with_no_attack_active_says_the_last_one_standing() {
 /// the announcer said (the highest alone, in cleared's place), whether it
 /// spoke at all, and where a lamp above Clear was told instead; the
 /// client's table of the stage has them, the same, and the room is told
-/// nothing of them. The marks are those of the end moment: a shock still
-/// due then gives neither never in trouble nor every shock dodged, as the
-/// announcer's record says.
+/// nothing of them. The marks are those of the end moment, which waits for
+/// a shock still to come, as the announcer's record says.
 #[test]
 fn every_mark_earned_goes_to_the_stage_s_results_whatever_was_said() {
     let song = bundled("beatucada");
@@ -659,10 +933,14 @@ fn every_mark_earned_goes_to_the_stage_s_results_whatever_was_said() {
     assert!(reported.taken.is_ok(), "{:?}", reported.taken);
     let table = practice.stage_table(order.stage).expect("its table");
     assert_eq!(table.marks, both);
-    // A shock still due at the end moment: the marks as read then, none.
-    let (mut s, records) = shock_in_the_margin(false);
-    assert_eq!(records, [("none".to_string(), "none".to_string())]);
-    assert_eq!(s.take_stage_outcome().unwrap().marks, []);
+    // A shock still to come past the last note, dodged: the marks as the
+    // play ends with them.
+    let mut m = shock_in_the_margin(0.4, None);
+    assert_eq!(
+        m.records,
+        [(marks::names(&both), "every shock dodged".to_string())]
+    );
+    assert_eq!(m.s.take_stage_outcome().unwrap().marks, both);
 }
 
 /// A stage of two won by a knockout, its line said in place of the last
@@ -674,13 +952,22 @@ fn a_stage_of_two_won_by_a_knockout_keeps_the_knockout_for_its_results() {
     let order = on_hard(&song, 1, 1);
     let folders: Vec<&str> = [STANDING, CLEARED].into_iter().chain(MARKS).collect();
     let mut s = voiced(&song, &order, 0.0, &[], voice_of(&folders));
-    assert!(s.battle().unwrap().won_by_knockout());
+    assert!(s.battle().unwrap().won());
     assert_eq!(said_by(&s), [KNOCKOUT]);
     let marks = s.take_stage_outcome().unwrap().marks;
     assert_eq!(marks.first(), Some(&BattleMark::Knockout), "{marks:?}");
     let mut sorted = marks.clone();
     sorted.sort();
     assert_eq!(sorted, marks, "in the marks' order");
+    // The same battle asked with a play that failed (nothing pressed): the
+    // knockout is a feat still, and no mark of a failed play's.
+    let (mut failed, clock) = stage_session(&song, &order, false, &[]);
+    assert!(run_until(&mut failed, &clock, 60.0, 400.0).is_some());
+    assert!(failed.player.failed());
+    let b = s.battle().unwrap();
+    let feats = marks::earned(&b.mark_facts(&failed.player));
+    assert!(feats.contains(&BattleMark::Knockout), "{feats:?}");
+    assert_eq!(b.marks_now(&failed.player), []);
 }
 
 /// No marks for a play left before its end (a forfeit), one out of the
@@ -708,6 +995,7 @@ fn a_play_left_out_or_watched_has_no_marks() {
         o.mine
     );
     assert_eq!(o.marks, []);
+    assert_eq!(s.battle().unwrap().marks_now(&s.player), []);
     // Watched.
     let mut watching = attacks_room(3, 8);
     let mut now = 0;
@@ -717,6 +1005,39 @@ fn a_play_left_out_or_watched_has_no_marks() {
     let o = s.take_stage_outcome().unwrap();
     assert!(o.watched);
     assert_eq!(o.marks, []);
+    assert_eq!(s.battle().unwrap().marks_now(&s.player), []);
+}
+
+/// Two stages of a match reported to their room, the first's marks kept,
+/// the second with none (the player out of it): its table has none, the
+/// first's still its own (review 9, F29).
+#[test]
+fn a_stage_reported_without_marks_has_none_of_the_stage_before() {
+    let song = bundled("beatucada");
+    let mut practice = attacks_room(3, 8);
+    let rules = MatchRules {
+        stages: 2,
+        ..practice.rules().clone()
+    };
+    practice.save_rules(rules).unwrap();
+    let mut now = 0;
+    let mut tables = Vec::new();
+    for auto in [true, false] {
+        let order = begin_at(&song, &mut practice, &mut now, LONG);
+        let (mut s, clock) = stage_session(&song, &order, auto, &[]);
+        assert!(run_until(&mut s, &clock, 60.0, 400.0).is_some(), "it ends");
+        assert_eq!(s.player.failed(), !auto);
+        let o = s.take_stage_outcome().expect("its outcome");
+        let marks = o.marks.clone();
+        assert_eq!(marks.is_empty(), !auto, "{marks:?}");
+        let reported = crate::battle::report_outcome(&mut practice, o);
+        assert!(reported.taken.is_ok(), "{:?}", reported.taken);
+        practice.results_shown();
+        tables.push((order.stage, marks));
+    }
+    for (stage, marks) in tables {
+        assert_eq!(practice.stage_table(stage).expect("its table").marks, marks);
+    }
 }
 
 /// A play that fails inside its last second, after its marks were read at
@@ -756,7 +1077,7 @@ fn a_play_failing_after_its_end_moment_keeps_no_marks() {
         }
         let (_, event) = s.tick(HostTime(now));
         if read.is_none()
-            && let Some(marks) = s.stage_marks.clone()
+            && let Some(marks) = read_marks(&s)
         {
             // The end moment: the marks read, the play neither failed
             // nor finished, a second at most left of it.
@@ -798,4 +1119,57 @@ fn a_play_failing_after_its_end_moment_keeps_no_marks() {
         o.mine
     );
     assert_eq!(o.marks, [], "none kept by a play that failed");
+}
+
+/// A play left inside its last second, after its end moment read a mark:
+/// its outcome is a forfeit's and keeps none, though the play neither
+/// failed nor lost the mark. Left by the player (the stage goes on
+/// between the CPUs and is watched to its end), or cut short by the
+/// system.
+#[test]
+fn a_play_left_after_its_end_moment_keeps_no_marks() {
+    let song = bundled("beatucada");
+    let mut practice = attacks_room(3, 8);
+    let mut now = 0;
+    let order = begin_at(&song, &mut practice, &mut now, LONG);
+    for interrupted in [false, true] {
+        let (mut s, clock) = stage_session(&song, &order, true, &[]);
+        let mut read: Option<Vec<BattleMark>> = None;
+        let event = loop {
+            *clock.borrow_mut() += 1.0 / 60.0;
+            let now = *clock.borrow();
+            let (_, event) = s.tick(HostTime(now));
+            if let Some(event) = event {
+                break event;
+            }
+            if read.is_none()
+                && let Some(marks) = read_marks(&s)
+            {
+                assert!(!s.player.failed() && !s.player.finished());
+                if interrupted {
+                    s.inputs.interrupted = true;
+                } else {
+                    s.leave();
+                }
+                read = Some(marks);
+            }
+            assert!(now < 400.0, "the stage never ended");
+        };
+        let what = format!("interrupted: {interrupted}");
+        assert_eq!(
+            read.as_deref(),
+            Some(&[BattleMark::EveryShockDodged, BattleMark::NeverInTrouble][..]),
+            "{what}"
+        );
+        assert_eq!(
+            matches!(event, SessionEvent::Interrupted),
+            interrupted,
+            "{what}"
+        );
+        assert!(interrupted || matches!(event, SessionEvent::Aborted { .. }));
+        let o = s.take_stage_outcome().expect("its outcome");
+        assert_eq!(o.mine, ddi_room::Run::Forfeit, "{what}");
+        assert!(!o.watched, "{what}");
+        assert_eq!(o.marks, [], "{what}");
+    }
 }

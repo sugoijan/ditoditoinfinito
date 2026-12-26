@@ -108,6 +108,137 @@ fn skin_dir() -> std::path::PathBuf {
     dir
 }
 
+/// Components whose ids hold what a part's path
+/// (`file#component/part/frame`) is written with: one's part 0 written as
+/// another's part 1, frame 0, and one no element asks for whose id is the
+/// end of theirs; and two gradients with such ids.
+const ODD_IDS: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64">
+  <defs>
+    <linearGradient id="fade/1"><stop offset="0" stop-color="#ff00ff"/><stop offset="1" stop-color="#ff00ff"/></linearGradient>
+    <linearGradient id="fade#2"><stop offset="0" stop-color="#00ffff"/><stop offset="1" stop-color="#00ffff"/></linearGradient>
+    <symbol id="set/1" viewBox="0 0 64 64"><rect id="body" width="64" height="64" fill="#ff0000"/></symbol>
+    <symbol id="set#2" viewBox="0 0 64 64"><rect width="64" height="64" fill="#00ff00"/></symbol>
+    <symbol id="set" viewBox="0 0 64 64"><rect width="64" height="64" fill="#0000ff"/>
+      <g id="framed" data-frames=""><rect width="64" height="64" fill="#ffff00"/></g></symbol>
+    <symbol id="2" viewBox="0 0 64 64"><rect width="64" height="64" fill="#ffffff"/></symbol>
+  </defs>
+</svg>"##;
+
+const ODD_IDS_LUA: &str = r##"local ret = ... or {}
+local oldRedir, oldLoad = ret.Redir, ret.Load
+local ids = {["tap note"] = "set/1", receptor = "set#2", explosion = "set"}
+ret.Redir = function(button, element)
+    if ids[string.lower(element)] then return button, element end
+    return oldRedir(button, element)
+end
+ret.Load = function()
+    local id = ids[string.lower(Var "Element")]
+    if id == "set/1" then
+        local paint = Def.Material {
+            File = "paint.wgsl", Params = {"#00ffff"}, Images = {"odd.svg#fade/1", "odd.svg#fade#2"},
+        }
+        return Def.Component {File = "odd.svg", Id = id, Parts = {body = {Material = paint}}}
+    end
+    if id then return Def.Component {File = "odd.svg", Id = id} end
+    return oldLoad()
+end
+return ret
+"##;
+
+/// A skin of `lua`, `svg` in its file `file`, and a plain image whose
+/// name holds a `#`, read for every image it draws.
+fn read_skin(name: &str, lua: &str, file: &str, svg: &str) -> ddi_desktop::play::skins::Prepared {
+    common::indexes();
+    let dir = std::env::temp_dir().join(format!("ddi-{name}-skin-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    for (file, text) in [
+        (file, svg),
+        ("paint.wgsl", WGSL),
+        ("NoteSkin.lua", lua),
+        ("metrics.ini", "[Global]\nFallbackNoteSkin=Peters-DDR\n"),
+    ] {
+        std::fs::write(dir.join(file), text).unwrap();
+    }
+    let glow = image::RgbaImage::from_pixel(1, 1, image::Rgba([1, 2, 3, 255]));
+    glow.save(dir.join("Glow #2.png")).unwrap();
+    let skin = ddi_desktop::library::noteskins::DiskSkin {
+        game: "dance".into(),
+        name: name.into(),
+        dir: dir.clone(),
+        bundled: false,
+        variant_of: None,
+    };
+    let key = skin.key();
+    let mut skins = vec![skin];
+    skins.extend(ddi_desktop::library::noteskins::bundled());
+    let layout = Layout::dance_single();
+    let made = ddi_desktop::play::skins::prepare_authoring(&key, &layout, Env::default(), &skins)
+        .expect("the skin loads");
+    let _ = std::fs::remove_dir_all(&dir);
+    made
+}
+
+/// A component is drawn whatever its id holds, each its own picture, and
+/// one nobody asked for is not; a gradient is a material's ramp whatever
+/// its own holds.
+#[test]
+fn a_components_id_may_hold_a_slash_or_a_hash() {
+    let made = read_skin("Odd", ODD_IDS_LUA, "odd.svg", ODD_IDS);
+    assert_eq!(made.load_error, None);
+    assert_eq!(made.play.notes, Vec::<String>::new());
+    let drawn = made.report.images.iter().filter(|i| i.path.contains('#'));
+    assert_eq!(drawn.count(), 6);
+    let part = |id, n, frame| ddi_noteskin::component::part_path("odd.svg", id, n, frame);
+    let ramp = |id| ddi_noteskin::component::ramp_path("odd.svg", id);
+    for (path, color) in [
+        (part("set/1", 0, None), [255, 0, 0, 255]),
+        (part("set#2", 0, None), [0, 255, 0, 255]),
+        (part("set", 0, None), [0, 0, 255, 255]),
+        (part("set", 1, Some(0)), [255, 255, 0, 255]),
+        (ramp("fade/1"), [255, 0, 255, 255]),
+        (ramp("fade#2"), [0, 255, 255, 255]),
+    ] {
+        assert_eq!(first_pixel(&made, &path), Some(color), "{path}");
+    }
+}
+
+const NAMED_LUA: &str = r##"local ret = ... or {}
+local oldRedir, oldLoad = ret.Redir, ret.Load
+ret.Redir = function(button, element)
+    if string.lower(element) == "tap note" then return button, element end
+    return oldRedir(button, element)
+end
+ret.Load = function()
+    if string.lower(Var "Element") ~= "tap note" then return oldLoad() end
+    local paint = Def.Material {
+        File = "paint.wgsl", Params = {"#00ffff"}, Images = {"Glow #2.png", "arrow#ramp"},
+    }
+    return Def.Component {File = "arrow.svg", Id = "arrow", Parts = {body = {Material = paint}}}
+end
+return ret
+"##;
+
+/// A material samples a plain image whose file's name holds a `#`, and a
+/// gradient of an SVG named without its extension.
+#[test]
+fn a_materials_image_may_hold_a_hash_in_its_name() {
+    let made = read_skin("Named", NAMED_LUA, "arrow.svg", SVG);
+    assert_eq!(made.load_error, None);
+    assert_eq!(first_pixel(&made, "Glow #2.png"), Some([1, 2, 3, 255]));
+    assert_eq!(first_pixel(&made, "arrow.svg#ramp"), Some([0, 255, 0, 255]));
+    assert_eq!(made.play.notes, Vec::<String>::new());
+}
+
+/// The first pixel of the image at `path` as its texture draws it.
+fn first_pixel(made: &ddi_desktop::play::skins::Prepared, path: &str) -> Option<[u8; 4]> {
+    let mut keys = made.play.texture_keys().iter();
+    let at = keys.position(
+        |k| matches!(k, ddi_noteskin::build::TextureKey::Skin { path: p, .. } if p == path),
+    )?;
+    made.images[at].as_ref()?.data.first_chunk().copied()
+}
+
 #[test]
 fn a_component_skin_reads_and_draws() {
     common::indexes();

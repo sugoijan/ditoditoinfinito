@@ -63,7 +63,8 @@ common-calibrate = Calibrate
 
 # Said under a dialog's text when its Copy was pressed and the system's
 # clipboard refused the text (a browser that does not let the page write
-# to it). A whole sentence; the dialog stays, and Copy can be pressed
+# to it); also under the large sign-in code (room-sign-in-code-copy). A
+# whole sentence; what was to be copied stays, and Copy can be pressed
 # again.
 common-copy-refused = The text could not be copied.
 

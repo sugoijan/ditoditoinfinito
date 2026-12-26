@@ -672,10 +672,8 @@ fn start_decoder(inner: &Rc<RefCell<Inner>>, media: Media) -> Result<(), String>
         let weak = weak.clone();
         spawn_local(async move {
             if let Some(inner) = weak.upgrade() {
-                let message = get(&e, "message")
-                    .as_string()
-                    .unwrap_or_else(|| format!("{e:?}"));
-                fail(&inner, format!("the browser's decoder failed: {message}"));
+                let e = super::error_words(&e);
+                fail(&inner, format!("the browser's decoder failed: {e}"));
             }
         });
     });

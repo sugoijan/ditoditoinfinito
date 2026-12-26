@@ -221,13 +221,15 @@ impl OptionsScreen {
         self.home.places = home_places(&self.env, screen, compact, self.tiles());
     }
 
-    /// The images files give the home's drawings on a screen of `vp`,
-    /// at the sides they are asked for (round VF, `Planner::images`):
-    /// the level's tile counted as Settings has it.
-    pub(super) fn home_images(&self, vp: ddi_actor::screen::VirtualScreen) -> Vec<(String, f32)> {
+    /// The size of the home's tiles' pictures on a screen of `vp`; `None`
+    /// where the tiles have no room for one (a phone's). The level's tile
+    /// counted as Settings has it.
+    pub(super) fn home_picture_size(
+        &self,
+        vp: ddi_actor::screen::VirtualScreen,
+    ) -> Option<[f32; 2]> {
         let (size, _, compact) = super::super::compact_fit(&self.env, vp);
-        let places = home_places(&self.env, size, compact, self.data.sections.len() + 1);
-        picture_size(places.tile[1]).map_or_else(Vec::new, |p| super::super::options_home_art::images(&self.env, p))
+        picture_size(home_places(&self.env, size, compact, self.data.sections.len() + 1).tile[1])
     }
 
     /// The home's tree: the bars, the find field and the tiles (or what
@@ -325,8 +327,7 @@ impl OptionsScreen {
             self.found_actor()
         };
         let mut clip = frame("HomeArea", vec![inner]);
-        // Room for the focused tile's ring.
-        clip.clip = Some([-6.0, -6.0, w + 6.0, h + 6.0]);
+        clip.clip = Some([0.0, 0.0, w, h]);
         call(&mut clip, "xy", &[x, y]);
         clip
     }

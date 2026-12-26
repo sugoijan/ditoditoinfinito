@@ -684,6 +684,22 @@ fn the_decisions_of_2026_12_16_come_out_as_decided() {
     assert_eq!(mark.1, "dropped", "{t:?}");
     assert!(t.iter().all(|e| e.0 != "cleared"));
     assert!(v["assumed"].as_array().unwrap().is_empty(), "Clank's own");
+    // A lamp above Clear is said there, by its own line alone: where the
+    // pack lacks it and it would come down to cleared, nothing is.
+    for (id, fate) in [
+        ("stage-lamp-after-last-standing", "said"),
+        ("stage-lamp-after-last-standing-no-line", "dropped"),
+    ] {
+        let v = run(id, None);
+        let t = trace(&v);
+        let lamp = t.iter().find(|e| e.0 == "end_lamp").unwrap();
+        assert_eq!(lamp.1, fate, "{id}: {t:?}");
+        assert!(
+            t.iter()
+                .all(|e| e.1 != "said" || e.2.as_deref() != Some("gameplay cleared")),
+            "{id}: {t:?}"
+        );
+    }
     // Review 8's follow-up: a stage of two won by a knockout says the
     // knockout's line in place of last one standing (where the pack lacks
     // it, last one standing, never cleared), settling the stage: the mark
