@@ -131,13 +131,18 @@ pub(crate) fn gesture() {
     // A preview that waited for the context (decoded before it, offline,
     // or while it was held back) starts now, in this handler (the context
     // resumes with it).
-    let waiting = STATE.with(|s| {
-        let s = s.borrow();
-        !s.playing && s.timer.is_none() && s.preview.is_some()
-    });
-    if waiting {
+    if waiting() {
         play(true);
     }
+}
+
+/// Whether the decoded preview waits to be started: none plays, and none
+/// is about to again.
+fn waiting() -> bool {
+    STATE.with(|s| {
+        let s = s.borrow();
+        !s.playing && s.timer.is_none() && s.preview.is_some()
+    })
 }
 
 /// What the page's context says of its output, for [`output`]'s wait.
@@ -457,7 +462,11 @@ async fn decode(decoder: crate::web::audio::AudioDecoder, f: Fetched) {
             return;
         }
     }
-    replay();
+    // Unless a gesture in that wait started it already ([`gesture`]): it
+    // would sound twice over itself.
+    if waiting() {
+        replay();
+    }
 }
 
 /// The preview of `entry`, whose music (or file for it) is `song`: the
