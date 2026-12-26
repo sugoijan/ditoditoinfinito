@@ -1033,7 +1033,7 @@ async fn decode(
                     );
                 }
                 by_browser += 1;
-                crate::web::image::rasterise_svg(&text, at)
+                crate::web::image::rasterize_svg(&text, at)
                     .await
                     .map(|b| (b, Outcome::ByBrowser))
             }
@@ -1123,7 +1123,7 @@ fn drawing(owner: &str, hash: &str, text: &str, at: (u32, u32)) -> Option<Drawin
         });
     }
     Some(Drawing {
-        promise: crate::web::svg::rasterise(text.to_string(), at),
+        promise: crate::web::svg::rasterize(text.to_string(), at),
         keep: Some(key),
     })
 }

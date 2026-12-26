@@ -128,13 +128,13 @@ pub(crate) async fn bitmap(
         .map_err(|e| js_err(what, e))
 }
 
-/// Rasterises an SVG (already checked, `ddi_noteskin::svg`) with the
+/// Rasterizes an SVG (already checked, `ddi_noteskin::svg`) with the
 /// browser, at `at` pixels: where the SVG worker
 /// (`svg.rs`) does not draw, and for tests comparing the two. The browser
 /// draws it through an image element, which runs no script and loads
 /// nothing, onto a canvas of the final size, so the vector art is drawn at
 /// that size rather than scaled up.
-pub(crate) async fn rasterise_svg(text: &str, at: (u32, u32)) -> Result<ImageBitmap, String> {
+pub(crate) async fn rasterize_svg(text: &str, at: (u32, u32)) -> Result<ImageBitmap, String> {
     let window = web_sys::window().ok_or("no window")?;
     let document = window.document().ok_or("no document")?;
     let (w, h) = at;
@@ -159,7 +159,7 @@ pub(crate) async fn rasterise_svg(text: &str, at: (u32, u32)) -> Result<ImageBit
             f64::from(h),
         )
         .map_err(|e| js_err("draw SVG", e))?;
-    bitmap("rasterise SVG", |options| match options {
+    bitmap("rasterize SVG", |options| match options {
         Some(o) => {
             window.create_image_bitmap_with_html_canvas_element_and_image_bitmap_options(&canvas, o)
         }

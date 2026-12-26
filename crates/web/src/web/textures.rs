@@ -178,12 +178,12 @@ async fn read(source: &str) -> Result<File, String> {
 /// The SVG `text`, checked, drawn at `size`.
 async fn draw(text: String, size: (u32, u32)) -> Result<ImageBitmap, String> {
     if let Ok(value) =
-        wasm_bindgen_futures::JsFuture::from(super::svg::rasterise(text.clone(), size)).await
+        wasm_bindgen_futures::JsFuture::from(super::svg::rasterize(text.clone(), size)).await
         && let Some((bitmap, _)) = super::svg::drawn(&value)
     {
         return Ok(bitmap);
     }
-    super::image::rasterise_svg(&text, size).await
+    super::image::rasterize_svg(&text, size).await
 }
 
 fn delay_ms() -> Option<u32> {

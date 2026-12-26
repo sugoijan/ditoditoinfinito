@@ -9,7 +9,7 @@
 //! The module is fetched and compiled once a session and handed to each
 //! worker, as the Opus worker's is (`opus.rs`); its files carry their
 //! content's hash (`xtask stage-svg`, index.html's `ddi-svg-worker` meta).
-//! Where no worker starts (its files missing), [`rasterise`] fails, and
+//! Where no worker starts (its files missing), [`rasterize`] fails, and
 //! the caller draws with the browser instead.
 //!
 //! `window.__DDI_SVG` counts the images drawn and the time the workers
@@ -137,7 +137,7 @@ pub(crate) fn warm() {
 /// `{bitmap, hash}`, its `ImageBitmap` (colors not premultiplied) and its
 /// pixels' hash ([`drawn`] reads both). The drawing starts now; several asked for
 /// at once are drawn at once.
-pub(crate) fn rasterise(text: String, size: (u32, u32)) -> Promise {
+pub(crate) fn rasterize(text: String, size: (u32, u32)) -> Promise {
     wasm_bindgen_futures::future_to_promise(async move {
         let value = draw(text, size, false).await?;
         let drawn = Object::new();
@@ -171,7 +171,7 @@ pub(crate) fn rasterise(text: String, size: (u32, u32)) -> Promise {
     })
 }
 
-/// Why a worker refused to draw an image, when [`rasterise`]'s promise
+/// Why a worker refused to draw an image, when [`rasterize`]'s promise
 /// failed for that (the image's own fault, as desktop refuses it) rather
 /// than for want of a worker.
 pub(crate) fn refusal(error: &JsValue) -> Option<String> {
@@ -183,7 +183,7 @@ pub(crate) fn refusal(error: &JsValue) -> Option<String> {
         .map(|e| String::from(e.message()))
 }
 
-/// What [`rasterise`] gave: the bitmap, and its pixels' hash (`None` from
+/// What [`rasterize`] gave: the bitmap, and its pixels' hash (`None` from
 /// a worker that sent none).
 pub(crate) fn drawn(value: &JsValue) -> Option<(ImageBitmap, Option<u64>)> {
     let bitmap = Reflect::get(value, &"bitmap".into())
