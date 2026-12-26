@@ -108,21 +108,23 @@ fn skin_dir() -> std::path::PathBuf {
     dir
 }
 
-/// Components whose ids hold what a part's path (`file#component/part`) is
-/// written with, and ones no element asks for whose ids are the start of
-/// theirs.
+/// Components whose ids hold what a part's path
+/// (`file#component/part/frame`) is written with: one's part 0 written as
+/// another's part 1, frame 0, and one no element asks for whose id is the
+/// end of theirs.
 const ODD_IDS: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64">
   <defs>
     <symbol id="set/1" viewBox="0 0 64 64"><rect width="64" height="64" fill="#ff0000"/></symbol>
     <symbol id="set#2" viewBox="0 0 64 64"><rect width="64" height="64" fill="#00ff00"/></symbol>
-    <symbol id="set" viewBox="0 0 64 64"><rect width="64" height="64" fill="#0000ff"/></symbol>
+    <symbol id="set" viewBox="0 0 64 64"><rect width="64" height="64" fill="#0000ff"/>
+      <g id="framed" data-frames=""><rect width="64" height="64" fill="#ffff00"/></g></symbol>
     <symbol id="2" viewBox="0 0 64 64"><rect width="64" height="64" fill="#ffffff"/></symbol>
   </defs>
 </svg>"##;
 
 const ODD_IDS_LUA: &str = r##"local ret = ... or {}
 local oldRedir, oldLoad = ret.Redir, ret.Load
-local ids = {["tap note"] = "set/1", receptor = "set#2"}
+local ids = {["tap note"] = "set/1", receptor = "set#2", explosion = "set"}
 ret.Redir = function(button, element)
     if ids[string.lower(element)] then return button, element end
     return oldRedir(button, element)
@@ -135,8 +137,8 @@ end
 return ret
 "##;
 
-/// A component is drawn whatever its id holds, and one nobody asked for
-/// is not.
+/// A component is drawn whatever its id holds, each its own picture, and
+/// one nobody asked for is not.
 #[test]
 fn a_components_id_may_hold_a_slash_or_a_hash() {
     common::indexes();
@@ -166,19 +168,26 @@ fn a_components_id_may_hold_a_slash_or_a_hash() {
     let _ = std::fs::remove_dir_all(&dir);
     assert_eq!(made.load_error, None);
     assert_eq!(made.play.notes, Vec::<String>::new());
-    let mut parts: Vec<_> = made
-        .report
-        .images
-        .iter()
-        .filter(|i| i.path.contains('#'))
-        .map(|i| (i.path.as_str(), i.outcome.clone()))
-        .collect();
-    parts.sort_by_key(|(path, _)| *path);
-    let kept = ddi_noteskin::report::Outcome::Kept;
-    assert_eq!(
-        parts,
-        [("odd.svg#set#2/0", kept.clone()), ("odd.svg#set/1/0", kept)]
-    );
+    let drawn = made.report.images.iter().filter(|i| i.path.contains('#'));
+    assert_eq!(drawn.count(), 4);
+    let part = |id, n, frame| ddi_noteskin::component::part_path("odd.svg", id, n, frame);
+    for (path, color) in [
+        (part("set/1", 0, None), [255, 0, 0, 255]),
+        (part("set#2", 0, None), [0, 255, 0, 255]),
+        (part("set", 0, None), [0, 0, 255, 255]),
+        (part("set", 1, Some(0)), [255, 255, 0, 255]),
+    ] {
+        assert_eq!(first_pixel(&made, &path), Some(color), "{path}");
+    }
+}
+
+/// The first pixel of the image at `path` as its texture draws it.
+fn first_pixel(made: &ddi_desktop::play::skins::Prepared, path: &str) -> Option<[u8; 4]> {
+    let mut keys = made.play.texture_keys().iter();
+    let at = keys.position(
+        |k| matches!(k, ddi_noteskin::build::TextureKey::Skin { path: p, .. } if p == path),
+    )?;
+    made.images[at].as_ref()?.data.first_chunk().copied()
 }
 
 #[test]
