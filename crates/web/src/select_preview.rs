@@ -430,6 +430,11 @@ async fn decode(decoder: crate::web::audio::AudioDecoder, f: Fetched) {
     // the browser holds back decodes as well, and plays at the gesture).
     if crate::web::autoplay::may_start() {
         decoder.resume().await;
+        // The player moved on in that wait (a context held back for long):
+        // a song left is not decoded for nothing.
+        if !current() {
+            return;
+        }
     }
     // The MP3 alignment stops when the player moved on.
     let buffer = match decoder.decode_while(&f.bytes, f.target, current).await {
