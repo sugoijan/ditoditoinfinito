@@ -95,6 +95,8 @@ pub fn kind_of(raw: &str) -> Option<FailureKind> {
     } else if has(&[
         "NetworkError",
         "Failed to fetch",
+        // WebKit's words for a fetch that failed.
+        "TypeError: Load failed",
         "Connection refused",
         "connection refused",
         "os error 61)",
@@ -113,11 +115,24 @@ pub fn kind_of(raw: &str) -> Option<FailureKind> {
         "InvalidData",
         "stream did not contain valid UTF-8",
         "corrupt",
-    ]) {
+    ]) || names_a_place(raw)
+    {
         Some(Unreadable)
     } else {
         None
     }
+}
+
+/// Whether `raw` names the place a reader stopped at as the JSON reader
+/// does ("… at line 183 column 17"): data cut short or not what it
+/// should be.
+fn names_a_place(raw: &str) -> bool {
+    let digit = |c: char| c.is_ascii_digit();
+    raw.split(" at line ").skip(1).any(|rest| {
+        rest.trim_start_matches(digit)
+            .strip_prefix(" column ")
+            .is_some_and(|column| column.starts_with(digit))
+    })
 }
 
 /// `raw`, an error as the system wrote it, as the screens show it: its
@@ -202,9 +217,23 @@ mod tests {
                 Some(Denied),
             ),
             ("TypeError: Failed to fetch", Some(Network)),
+            // WebKit's words for the same.
+            (
+                "GET songs/index.json: TypeError: Load failed",
+                Some(Network),
+            ),
             ("connection timed out", Some(Timeout)),
             ("HTTP 404 Not Found", Some(NotFound)),
             ("JsValue(NotReadableError: …)", Some(Unreadable)),
+            // The JSON reader's, with the place it stopped at.
+            (
+                "songs/index.json: EOF while parsing a string at line 183 column 17",
+                Some(Unreadable),
+            ),
+            ("expected value at line 1 column 1", Some(Unreadable)),
+            // Words that name no such place say nothing.
+            ("it stopped at line three", None),
+            ("a load failed", None),
             (
                 &format!("{FILES_REFUSED}: Error preparing Blob/File data"),
                 Some(FilesRefused),
