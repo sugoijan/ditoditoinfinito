@@ -145,37 +145,46 @@ end
 return ret
 "##;
 
-/// A component is drawn whatever its id holds, each its own picture, and
-/// one nobody asked for is not; a gradient is a material's ramp whatever
-/// its own holds.
-#[test]
-fn a_components_id_may_hold_a_slash_or_a_hash() {
+/// A skin of `lua`, `svg` in its file `file`, and a plain image whose
+/// name holds a `#`, read for every image it draws.
+fn read_skin(name: &str, lua: &str, file: &str, svg: &str) -> ddi_desktop::play::skins::Prepared {
     common::indexes();
-    let dir = std::env::temp_dir().join(format!("ddi-odd-ids-skin-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("ddi-{name}-skin-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
-    for (name, text) in [
-        ("odd.svg", ODD_IDS),
+    for (file, text) in [
+        (file, svg),
         ("paint.wgsl", WGSL),
-        ("NoteSkin.lua", ODD_IDS_LUA),
+        ("NoteSkin.lua", lua),
         ("metrics.ini", "[Global]\nFallbackNoteSkin=Peters-DDR\n"),
     ] {
-        std::fs::write(dir.join(name), text).unwrap();
+        std::fs::write(dir.join(file), text).unwrap();
     }
-    let odd = ddi_desktop::library::noteskins::DiskSkin {
+    let glow = image::RgbaImage::from_pixel(1, 1, image::Rgba([1, 2, 3, 255]));
+    glow.save(dir.join("Glow #2.png")).unwrap();
+    let skin = ddi_desktop::library::noteskins::DiskSkin {
         game: "dance".into(),
-        name: "Odd".into(),
+        name: name.into(),
         dir: dir.clone(),
         bundled: false,
         variant_of: None,
     };
-    let key = odd.key();
-    let mut skins = vec![odd];
+    let key = skin.key();
+    let mut skins = vec![skin];
     skins.extend(ddi_desktop::library::noteskins::bundled());
     let layout = Layout::dance_single();
     let made = ddi_desktop::play::skins::prepare_authoring(&key, &layout, Env::default(), &skins)
         .expect("the skin loads");
     let _ = std::fs::remove_dir_all(&dir);
+    made
+}
+
+/// A component is drawn whatever its id holds, each its own picture, and
+/// one nobody asked for is not; a gradient is a material's ramp whatever
+/// its own holds.
+#[test]
+fn a_components_id_may_hold_a_slash_or_a_hash() {
+    let made = read_skin("Odd", ODD_IDS_LUA, "odd.svg", ODD_IDS);
     assert_eq!(made.load_error, None);
     assert_eq!(made.play.notes, Vec::<String>::new());
     let drawn = made.report.images.iter().filter(|i| i.path.contains('#'));
@@ -192,6 +201,33 @@ fn a_components_id_may_hold_a_slash_or_a_hash() {
     ] {
         assert_eq!(first_pixel(&made, &path), Some(color), "{path}");
     }
+}
+
+const NAMED_LUA: &str = r##"local ret = ... or {}
+local oldRedir, oldLoad = ret.Redir, ret.Load
+ret.Redir = function(button, element)
+    if string.lower(element) == "tap note" then return button, element end
+    return oldRedir(button, element)
+end
+ret.Load = function()
+    if string.lower(Var "Element") ~= "tap note" then return oldLoad() end
+    local paint = Def.Material {
+        File = "paint.wgsl", Params = {"#00ffff"}, Images = {"Glow #2.png", "arrow#ramp"},
+    }
+    return Def.Component {File = "arrow.svg", Id = "arrow", Parts = {body = {Material = paint}}}
+end
+return ret
+"##;
+
+/// A material samples a plain image whose file's name holds a `#`, and a
+/// gradient of an SVG named without its extension.
+#[test]
+fn a_materials_image_may_hold_a_hash_in_its_name() {
+    let made = read_skin("Named", NAMED_LUA, "arrow.svg", SVG);
+    assert_eq!(made.load_error, None);
+    assert_eq!(first_pixel(&made, "Glow #2.png"), Some([1, 2, 3, 255]));
+    assert_eq!(first_pixel(&made, "arrow.svg#ramp"), Some([0, 255, 0, 255]));
+    assert_eq!(made.play.notes, Vec::<String>::new());
 }
 
 /// The first pixel of the image at `path` as its texture draws it.

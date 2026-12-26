@@ -707,7 +707,16 @@ impl<'gc> Convert<'_, 'gc> {
                     self.note(format!("{where_}: a material takes at most 2 Images"));
                     break;
                 }
-                let (file, id) = split_image_name(&name);
+                let (file, id) = match split_image_name(&name) {
+                    // A plain file, its own name holding a `#`.
+                    (file, Some(_))
+                        if !file.to_ascii_lowercase().ends_with(".svg")
+                            && self.is_file(t, &name) =>
+                    {
+                        (name.as_str(), None)
+                    }
+                    parted => parted,
+                };
                 let Some(found) = resolve(self, file) else {
                     continue;
                 };
@@ -888,6 +897,12 @@ impl<'gc> Convert<'_, 'gc> {
             dir?
         };
         Some(format!("{dir}{file}"))
+    }
+
+    /// Whether the skin has `file`, as `t` names it.
+    fn is_file(&self, t: Table<'gc>, file: &str) -> bool {
+        self.relative_path(t, file, true)
+            .is_some_and(|p| self.host.skin.resolve_path(&p).is_ok())
     }
 
     /// The entries of `t`: the array from 1 on, then the rest (as
